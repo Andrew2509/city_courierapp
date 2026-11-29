@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:city_courierapp/models/shipping/schedule_time_config.dart';
 import 'package:city_courierapp/models/shipping/tracking_model.dart';
 import 'package:city_courierapp/screens/home/tracking/tracking_detail_screen.dart';
@@ -765,6 +766,71 @@ void main() {
       final proofCard = find.byKey(const Key('pickup_proof_photo_card'));
       await tester.ensureVisible(proofCard);
       expect(find.text('30 Nov 2026, 09:45'), findsOneWidget);
+    });
+  });
+
+  group('TrackingDetailScreen - Estimasi Tiba', () {
+    testWidgets('eta_shown_when_available', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final estimatedDelivery = DateTime.parse(
+        '2026-11-29T12:00:00Z',
+      ).toLocal();
+      final mockTrackingData = {
+        'tracking_number': 'CC-ETA-001',
+        'status': 'delivering',
+        'status_label': 'Dalam Pengantaran',
+        'estimated_delivery': '2026-11-29T12:00:00Z',
+        'timeline': [],
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TrackingDetailScreen(
+            trackingData: mockTrackingData,
+            trackingNumber: 'CC-ETA-001',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final etaFinder = find.byKey(const Key('tracking_eta_text'));
+      expect(etaFinder, findsOneWidget);
+      expect(
+        tester.widget<Text>(etaFinder).data,
+        'Estimasi tiba: ${DateFormat('d MMM yyyy, HH:mm').format(estimatedDelivery)}',
+      );
+      expect(
+        tester.widget<Text>(etaFinder).style?.color,
+        const Color(0xFFEA580C),
+      );
+    });
+
+    testWidgets('eta_hidden_when_missing', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final mockTrackingData = {
+        'tracking_number': 'CC-ETA-002',
+        'status': 'delivering',
+        'status_label': 'Dalam Pengantaran',
+        'timeline': [],
+      };
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TrackingDetailScreen(
+            trackingData: mockTrackingData,
+            trackingNumber: 'CC-ETA-002',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('tracking_eta_text')), findsNothing);
     });
   });
 }

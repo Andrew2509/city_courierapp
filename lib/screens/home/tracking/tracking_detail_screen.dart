@@ -1921,6 +1921,19 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                         ),
                       ],
                     ),
+                    if (_tracking?.estimatedDelivery != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Estimasi tiba: ${DateFormat('d MMM yyyy, HH:mm').format(_tracking!.estimatedDelivery!)}',
+                          key: const Key('tracking_eta_text'),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: orangeAccent,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 10),
 
                     // Notice Banner Kurir / Status
