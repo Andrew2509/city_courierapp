@@ -2974,7 +2974,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       case 'pickup_proof':
         return 'Bukti Penjemputan';
       case 'delivery_proof':
-        return 'Bukti Penerimaan';
+        return 'Bukti Pengantaran';
       default:
         return fallbackLabel;
     }
@@ -3009,7 +3009,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
               ? item.description!.trim()
               : 'Kurir telah menjemput paket.',
           photoType: _timelineProofTypeLabel(photoType, 'Bukti Penjemputan'),
-          documentedAt: item.photoTakenAt,
+          documentedAt: item.photoTakenAt ?? item.createdAt,
         );
       case 'delivered':
       case 'received':
@@ -3034,8 +3034,8 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
           description: item.description?.trim().isNotEmpty ?? false
               ? item.description!.trim()
               : 'Paket telah diterima oleh penerima.',
-          photoType: _timelineProofTypeLabel(photoType, 'Bukti Penerimaan'),
-          documentedAt: item.photoTakenAt,
+          photoType: _timelineProofTypeLabel(photoType, 'Bukti Pengantaran'),
+          documentedAt: item.photoTakenAt ?? item.createdAt,
         );
       default:
         return null;

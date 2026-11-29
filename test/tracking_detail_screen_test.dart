@@ -690,7 +690,7 @@ void main() {
       expect(proofCard, findsOneWidget);
       expect(find.text('Ketuk untuk memperbesar'), findsOneWidget);
       expect(find.text('Foto bukti belum tersedia'), findsNothing);
-      expect(find.text('Bukti Penerimaan'), findsOneWidget);
+      expect(find.text('Bukti Pengantaran'), findsOneWidget);
       expect(find.text('delivery_proof'), findsNothing);
 
       final cardImage = tester.widget<Image>(
@@ -699,6 +699,47 @@ void main() {
       final imageUrl = (cardImage.image as NetworkImage).url;
       expect(imageUrl, contains('pod-timeline-url.jpg'));
       expect(imageUrl, isNot(contains('pod-fallback.jpg')));
+    });
+
+    testWidgets('delivery_proof_falls_back_to_timeline_time', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TrackingDetailScreen(
+            trackingNumber: 'CC-POD-TIME-FALLBACK',
+            trackingData: {
+              'tracking_number': 'CC-POD-TIME-FALLBACK',
+              'status': 'delivered',
+              'status_label': 'Terkirim',
+              'timeline': [
+                {
+                  'status': 'delivered',
+                  'label': 'Paket Diterima',
+                  'description': 'Paket telah diterima oleh penerima.',
+                  'timestamp': '2026-11-30T10:00:00',
+                  'photo_url': 'delivery-proofs/pod-time-fallback.jpg',
+                },
+              ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proofCard = find.byKey(const Key('delivery_proof_photo_card'));
+      await tester.ensureVisible(proofCard);
+      expect(
+        find.descendant(
+          of: proofCard,
+          matching: find.text('30 Nov 2026, 10:00'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Bukti Pengantaran'), findsOneWidget);
+      expect(find.text('Foto Bukti Penerimaan'), findsOneWidget);
     });
 
     testWidgets('missing_proof_shows_exact_message', (tester) async {
