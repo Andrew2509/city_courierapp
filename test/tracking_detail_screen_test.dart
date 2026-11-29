@@ -614,5 +614,152 @@ void main() {
         expect(find.text('Foto Bukti Penerimaan'), findsNWidgets(2));
       },
     );
+
+    testWidgets('pickup_proof_shows_on_picked_up_timeline_item', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TrackingDetailScreen(
+            trackingNumber: 'CC-PICKUP-001',
+            trackingData: {
+              'tracking_number': 'CC-PICKUP-001',
+              'status': 'picked_up',
+              'status_label': 'Paket Dijemput',
+              'timeline': [
+                {
+                  'status': 'picked_up',
+                  'label': 'Paket Dijemput',
+                  'description': 'Kurir telah menjemput paket.',
+                  'timestamp': '2026-11-30T09:00:00',
+                  'photo_url': 'pickup-proofs/pickup-001.jpg',
+                },
+              ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proofCard = find.byKey(const Key('pickup_proof_photo_card'));
+      await tester.ensureVisible(proofCard);
+      expect(proofCard, findsOneWidget);
+      expect(find.text('Foto Bukti Penjemputan'), findsOneWidget);
+      expect(find.text('Bukti Penjemputan'), findsOneWidget);
+    });
+
+    testWidgets('delivery_proof_uses_timeline_photo_url', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TrackingDetailScreen(
+            trackingNumber: 'CC-POD-TIMELINE-URL',
+            trackingData: {
+              'tracking_number': 'CC-POD-TIMELINE-URL',
+              'status': 'delivered',
+              'status_label': 'Terkirim',
+              'delivery_proof_photo_url': 'delivery-proofs/pod-fallback.jpg',
+              'timeline': [
+                {
+                  'status': 'delivered',
+                  'label': 'Paket Diterima',
+                  'description': 'Paket telah diterima oleh penerima.',
+                  'timestamp': '2026-11-30T10:00:00',
+                  'photo_url': 'delivery-proofs/pod-timeline-url.jpg',
+                },
+              ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proofCard = find.byKey(const Key('delivery_proof_photo_card'));
+      await tester.ensureVisible(proofCard);
+      expect(proofCard, findsOneWidget);
+      expect(find.text('Ketuk untuk memperbesar'), findsOneWidget);
+      expect(find.text('Foto bukti belum tersedia'), findsNothing);
+
+      final cardImage = tester.widget<Image>(
+        find.descendant(of: proofCard, matching: find.byType(Image)),
+      );
+      final imageUrl = (cardImage.image as NetworkImage).url;
+      expect(imageUrl, contains('pod-timeline-url.jpg'));
+      expect(imageUrl, isNot(contains('pod-fallback.jpg')));
+    });
+
+    testWidgets('missing_proof_shows_exact_message', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TrackingDetailScreen(
+            trackingNumber: 'CC-PICKUP-NO-PHOTO',
+            trackingData: {
+              'tracking_number': 'CC-PICKUP-NO-PHOTO',
+              'status': 'picked_up',
+              'status_label': 'Paket Dijemput',
+              'timeline': [
+                {
+                  'status': 'picked_up',
+                  'label': 'Paket Dijemput',
+                  'description': 'Kurir telah menjemput paket.',
+                  'timestamp': '2026-11-30T09:00:00',
+                },
+              ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proofCard = find.byKey(const Key('pickup_proof_photo_card'));
+      await tester.ensureVisible(proofCard);
+      expect(proofCard, findsOneWidget);
+      expect(find.text('Foto bukti belum tersedia'), findsOneWidget);
+    });
+
+    testWidgets('pickup_proof_renders_documented_photo_time', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: TrackingDetailScreen(
+            trackingNumber: 'CC-PICKUP-TIME',
+            trackingData: {
+              'tracking_number': 'CC-PICKUP-TIME',
+              'status': 'picked_up',
+              'status_label': 'Paket Dijemput',
+              'timeline': [
+                {
+                  'status': 'picked_up',
+                  'label': 'Paket Dijemput',
+                  'description': 'Kurir telah menjemput paket.',
+                  'timestamp': '2026-11-30T09:00:00',
+                  'photo_url': 'pickup-proofs/pickup-002.jpg',
+                  'photo_taken_at': '2026-11-30T09:45:00',
+                },
+              ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proofCard = find.byKey(const Key('pickup_proof_photo_card'));
+      await tester.ensureVisible(proofCard);
+      expect(find.text('30 Nov 2026, 09:45'), findsOneWidget);
+    });
   });
 }

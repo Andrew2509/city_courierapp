@@ -2957,23 +2957,66 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
   }
 
   Widget? _buildTimelineMedia(TrackingTimelineItem item) {
-    switch (item.status.toLowerCase()) {
+    final status = item.status
+        .replaceAllMapped(
+          RegExp(r'([a-z])([A-Z])'),
+          (match) => '${match.group(1)}_${match.group(2)}',
+        )
+        .toLowerCase();
+    final timelinePhoto = item.photoUrl?.trim() ?? '';
+    final hasTimelinePhoto = timelinePhoto.isNotEmpty;
+    final photoType = item.photoType?.trim();
+
+    switch (status) {
+      case 'picked_up':
+        if (!hasTimelinePhoto) {
+          return _buildMissingTimelinePhotoCard(
+            key: const Key('pickup_proof_photo_card'),
+            title: 'Foto Bukti Penjemputan',
+            description: 'Foto bukti belum tersedia',
+            placeholderIcon: Icons.photo_camera_outlined,
+          );
+        }
+        return _buildTimelinePhotoCard(
+          timelinePhoto,
+          key: const Key('pickup_proof_photo_card'),
+          title: 'Foto Bukti Penjemputan',
+          description: item.description?.trim().isNotEmpty ?? false
+              ? item.description!.trim()
+              : 'Kurir telah menjemput paket.',
+          photoType: photoType != null && photoType.isNotEmpty
+              ? photoType
+              : 'Bukti Penjemputan',
+          documentedAt: item.photoTakenAt,
+        );
       case 'delivered':
       case 'received':
-        final proofPhoto = _tracking?.deliveryProofPhotoUrl?.trim();
-        return proofPhoto != null && proofPhoto.isNotEmpty
-            ? _buildTimelinePhotoCard(
-                proofPhoto,
-                key: const Key('delivery_proof_photo_card'),
-                title: 'Foto Bukti Penerimaan',
-                description: 'Paket telah diterima oleh penerima.',
-              )
-            : _buildMissingTimelinePhotoCard(
-                key: const Key('delivery_proof_photo_card'),
-                title: 'Foto Bukti Penerimaan',
-                description: 'Foto bukti belum tersedia pada data tracking.',
-                placeholderIcon: Icons.photo_camera_outlined,
-              );
+        final fallbackPhoto = _tracking?.deliveryProofPhotoUrl?.trim();
+        final proofPhoto = hasTimelinePhoto
+            ? timelinePhoto
+            : (fallbackPhoto != null && fallbackPhoto.isNotEmpty
+                  ? fallbackPhoto
+                  : null);
+        if (proofPhoto == null) {
+          return _buildMissingTimelinePhotoCard(
+            key: const Key('delivery_proof_photo_card'),
+            title: 'Foto Bukti Penerimaan',
+            description: 'Foto bukti belum tersedia',
+            placeholderIcon: Icons.photo_camera_outlined,
+          );
+        }
+        return _buildTimelinePhotoCard(
+          proofPhoto,
+          key: const Key('delivery_proof_photo_card'),
+          title: 'Foto Bukti Penerimaan',
+          description: item.description?.trim().isNotEmpty ?? false
+              ? item.description!.trim()
+              : 'Paket telah diterima oleh penerima.',
+          photoType: photoType != null && photoType.isNotEmpty
+              ? photoType
+              : null,
+          documentedAt: item.photoTakenAt,
+        );
       default:
         return null;
     }
@@ -3068,6 +3111,8 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     required Key key,
     required String title,
     required String description,
+    String? photoType,
+    DateTime? documentedAt,
   }) {
     final photoUrl = _resolvePublicImageUrl(rawUrl);
     return Semantics(
@@ -3075,7 +3120,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       button: true,
       child: InkWell(
         key: key,
-        onTap: () => _showDeliveryProofPhoto(photoUrl),
+        onTap: () => _showDeliveryProofPhoto(photoUrl, title: title),
         borderRadius: BorderRadius.circular(12),
         child: Ink(
           padding: const EdgeInsets.all(10),
@@ -3136,6 +3181,27 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                         color: Color(0xFF64748B),
                       ),
                     ),
+                    if (photoType != null && photoType.isNotEmpty) ...[
+                      SizedBox(height: 3),
+                      Text(
+                        photoType,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFC2410C),
+                        ),
+                      ),
+                    ],
+                    if (documentedAt != null) ...[
+                      SizedBox(height: 3),
+                      Text(
+                        DateFormat('d MMM yyyy, HH:mm').format(documentedAt),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF94A3B8),
+                        ),
+                      ),
+                    ],
                     SizedBox(height: 5),
                     Row(
                       children: [
@@ -3236,7 +3302,10 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     );
   }
 
-  Future<void> _showDeliveryProofPhoto(String photoUrl) {
+  Future<void> _showDeliveryProofPhoto(
+    String photoUrl, {
+    String title = 'Foto Bukti Penerimaan',
+  }) {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -3250,10 +3319,10 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Foto Bukti Penerimaan',
-                      style: TextStyle(
+                      title,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF0F172A),
