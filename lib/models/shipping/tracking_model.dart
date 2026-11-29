@@ -168,6 +168,9 @@ class TrackingModel {
   final String? cancelledByLabel;
   final String? cancellationReason;
   final String? qrCodeUrl;
+  /// Foto bukti penerimaan yang diunggah kurir saat pesanan selesai.
+  /// Ini berbeda dari foto profil kurir.
+  final String? deliveryProofPhotoUrl;
   final String? shippingMethod;
   final String? dropPointName;
   final String? dropPointAddress;
@@ -220,6 +223,7 @@ class TrackingModel {
     this.cancelledByLabel,
     this.cancellationReason,
     this.qrCodeUrl,
+    this.deliveryProofPhotoUrl,
     this.shippingMethod,
     this.dropPointName,
     this.dropPointAddress,
@@ -264,6 +268,7 @@ class TrackingModel {
     String? cancelledByLabel,
     String? cancellationReason,
     String? qrCodeUrl,
+    String? deliveryProofPhotoUrl,
     String? shippingMethod,
     String? dropPointName,
     String? dropPointAddress,
@@ -307,6 +312,8 @@ class TrackingModel {
       cancelledByLabel: cancelledByLabel ?? this.cancelledByLabel,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       qrCodeUrl: qrCodeUrl ?? this.qrCodeUrl,
+      deliveryProofPhotoUrl:
+          deliveryProofPhotoUrl ?? this.deliveryProofPhotoUrl,
       shippingMethod: shippingMethod ?? this.shippingMethod,
       dropPointName: dropPointName ?? this.dropPointName,
       dropPointAddress: dropPointAddress ?? this.dropPointAddress,
@@ -329,6 +336,20 @@ class TrackingModel {
         final dt = DateTime.tryParse(v);
         return dt != null && dt.isUtc ? dt.toLocal() : dt;
       }
+      return null;
+    }
+
+    String? firstNonEmpty(Iterable<dynamic> values) {
+      for (final value in values) {
+        final text = value?.toString().trim() ?? '';
+        if (text.isNotEmpty) return text;
+      }
+      return null;
+    }
+
+    Map<String, dynamic>? asStringMap(dynamic value) {
+      if (value is Map<String, dynamic>) return value;
+      if (value is Map) return Map<String, dynamic>.from(value);
       return null;
     }
 
@@ -419,12 +440,21 @@ class TrackingModel {
     // Backend mengembalikan array logs dengan field:
     //   status, location, description, created_at
     List<TrackingTimelineItem> timeline = [];
+    Map<String, dynamic>? deliveredTimelineEntry;
     final logsData = json['logs'] ?? json['timeline'] ?? json['status_history'] ?? json['history'];
     if (logsData is List) {
       timeline = logsData
           .whereType<Map<String, dynamic>>()
           .map((e) => TrackingTimelineItem.fromJson(e))
           .toList();
+      for (final entry in logsData.whereType<Map>()) {
+        final item = Map<String, dynamic>.from(entry);
+        final status = item['status']?.toString().toLowerCase();
+        if (status == 'delivered' || status == 'received') {
+          deliveredTimelineEntry = item;
+          break;
+        }
+      }
     }
 
     // ── Status ──
@@ -473,6 +503,39 @@ class TrackingModel {
     final cancelledByLabel = json['cancelled_by_label']?.toString();
     final cancellationReason = json['cancellation_reason']?.toString();
     final qrCodeUrl = json['qr_code_url']?.toString();
+    final rawDeliveryProof =
+        json['delivery_proof'] ?? json['proof_of_delivery'];
+    final deliveryProof = asStringMap(rawDeliveryProof);
+    final delivery = asStringMap(json['delivery']);
+    final order = asStringMap(json['order']);
+    final deliveryProofPhotoUrl = firstNonEmpty([
+      json['delivery_proof_photo_url'],
+      json['delivery_proof_url'],
+      json['proof_of_delivery_url'],
+      json['proof_photo_url'],
+      json['delivery_photo_url'],
+      json['delivery_proof_photo_path'],
+      json['delivery_photo'],
+      json['proof_photo'],
+      rawDeliveryProof is Map ? null : rawDeliveryProof,
+      deliveryProof?['photo_url'],
+      deliveryProof?['image_url'],
+      deliveryProof?['file_url'],
+      deliveryProof?['url'],
+      deliveryProof?['photo'],
+      deliveryProof?['path'],
+      delivery?['proof_photo_url'],
+      delivery?['photo_url'],
+      delivery?['photo'],
+      deliveredTimelineEntry?['delivery_proof_photo_url'],
+      deliveredTimelineEntry?['proof_photo_url'],
+      deliveredTimelineEntry?['photo_url'],
+      deliveredTimelineEntry?['photo'],
+      order?['delivery_proof_photo_url'],
+      order?['delivery_proof_url'],
+      order?['proof_photo_url'],
+      order?['delivery_photo_url'],
+    ]);
     final dropPointMap = json['drop_point'] is Map
         ? Map<String, dynamic>.from(json['drop_point'] as Map)
         : null;
@@ -523,6 +586,7 @@ class TrackingModel {
       cancelledByLabel: cancelledByLabel,
       cancellationReason: cancellationReason,
       qrCodeUrl: qrCodeUrl,
+      deliveryProofPhotoUrl: deliveryProofPhotoUrl,
       shippingMethod: shippingMethod,
       dropPointName: dropPointName,
       dropPointAddress: dropPointAddress,
