@@ -637,6 +637,7 @@ void main() {
                   'description': 'Kurir telah menjemput paket.',
                   'timestamp': '2026-11-30T09:00:00',
                   'photo_url': 'pickup-proofs/pickup-001.jpg',
+                  'photo_type': 'pickup_proof',
                 },
               ],
             },
@@ -650,6 +651,7 @@ void main() {
       expect(proofCard, findsOneWidget);
       expect(find.text('Foto Bukti Penjemputan'), findsOneWidget);
       expect(find.text('Bukti Penjemputan'), findsOneWidget);
+      expect(find.text('pickup_proof'), findsNothing);
     });
 
     testWidgets('delivery_proof_uses_timeline_photo_url', (tester) async {
@@ -673,6 +675,7 @@ void main() {
                   'description': 'Paket telah diterima oleh penerima.',
                   'timestamp': '2026-11-30T10:00:00',
                   'photo_url': 'delivery-proofs/pod-timeline-url.jpg',
+                  'photo_type': 'delivery_proof',
                 },
               ],
             },
@@ -686,6 +689,8 @@ void main() {
       expect(proofCard, findsOneWidget);
       expect(find.text('Ketuk untuk memperbesar'), findsOneWidget);
       expect(find.text('Foto bukti belum tersedia'), findsNothing);
+      expect(find.text('Bukti Penerimaan'), findsOneWidget);
+      expect(find.text('delivery_proof'), findsNothing);
 
       final cardImage = tester.widget<Image>(
         find.descendant(of: proofCard, matching: find.byType(Image)),

@@ -2956,6 +2956,17 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     );
   }
 
+  String _timelineProofTypeLabel(String? rawType, String fallbackLabel) {
+    switch (rawType?.trim().toLowerCase()) {
+      case 'pickup_proof':
+        return 'Bukti Penjemputan';
+      case 'delivery_proof':
+        return 'Bukti Penerimaan';
+      default:
+        return fallbackLabel;
+    }
+  }
+
   Widget? _buildTimelineMedia(TrackingTimelineItem item) {
     final status = item.status
         .replaceAllMapped(
@@ -2984,9 +2995,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
           description: item.description?.trim().isNotEmpty ?? false
               ? item.description!.trim()
               : 'Kurir telah menjemput paket.',
-          photoType: photoType != null && photoType.isNotEmpty
-              ? photoType
-              : 'Bukti Penjemputan',
+          photoType: _timelineProofTypeLabel(photoType, 'Bukti Penjemputan'),
           documentedAt: item.photoTakenAt,
         );
       case 'delivered':
@@ -3012,9 +3021,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
           description: item.description?.trim().isNotEmpty ?? false
               ? item.description!.trim()
               : 'Paket telah diterima oleh penerima.',
-          photoType: photoType != null && photoType.isNotEmpty
-              ? photoType
-              : null,
+          photoType: _timelineProofTypeLabel(photoType, 'Bukti Penerimaan'),
           documentedAt: item.photoTakenAt,
         );
       default:
