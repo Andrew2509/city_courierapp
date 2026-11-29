@@ -763,6 +763,9 @@ class TrackingTimelineItem {
   final String? location;
   final String? description;
   final DateTime? createdAt;
+  final String? photoUrl;
+  final String? photoType;
+  final DateTime? photoTakenAt;
   final bool isCurrent;
 
   const TrackingTimelineItem({
@@ -771,6 +774,9 @@ class TrackingTimelineItem {
     this.location,
     this.description,
     this.createdAt,
+    this.photoUrl,
+    this.photoType,
+    this.photoTakenAt,
     this.isCurrent = false,
   });
 
@@ -791,6 +797,9 @@ class TrackingTimelineItem {
       location: json['location']?.toString(),
       description: json['description']?.toString(),
       createdAt: parseDate(json['created_at']) ?? parseDate(json['timestamp']),
+      photoUrl: json['photo_url']?.toString(),
+      photoType: json['photo_type']?.toString(),
+      photoTakenAt: parseDate(json['photo_taken_at']),
       isCurrent: json['is_current'] ?? false,
     );
   }
