@@ -1,7 +1,5 @@
 import 'package:city_courierapp/core/config/app_typography.dart';
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
-import 'package:city_courierapp/screens/wallet/customer_refund_screen.dart';
-import 'package:city_courierapp/screens/wallet/customer_withdrawal_screen.dart';
 import 'package:city_courierapp/screens/wallet/topup_amount_screen.dart';
 import 'package:city_courierapp/screens/wallet/wallet_transaction_detail_screen.dart';
 import 'package:city_courierapp/screens/wallet/wallet_transactions_screen.dart';
@@ -115,72 +113,59 @@ class _CustomerWalletDashboardScreenState
                 ],
               )
             : _biometricLocked
-                ? Column(
-                    children: [
-                      _buildOrangeHeaderStandalone(topInset, canPop),
-                      Expanded(child: _buildBiometricLockState()),
-                    ],
-                  )
-                : _error != null
-                    ? Column(
-                        children: [
-                          _buildOrangeHeaderStandalone(topInset, canPop),
-                          Expanded(
-                            child: WalletErrorState(
-                              message: _error!,
-                              onRetry: _load,
-                            ),
-                          ),
-                        ],
-                      )
-                    : RefreshIndicator(
-                        color: CityWalletUi.primaryColor,
-                        onRefresh: _load,
-                        child: ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
+            ? Column(
+                children: [
+                  _buildOrangeHeaderStandalone(topInset, canPop),
+                  Expanded(child: _buildBiometricLockState()),
+                ],
+              )
+            : _error != null
+            ? Column(
+                children: [
+                  _buildOrangeHeaderStandalone(topInset, canPop),
+                  Expanded(
+                    child: WalletErrorState(message: _error!, onRetry: _load),
+                  ),
+                ],
+              )
+            : RefreshIndicator(
+                color: CityWalletUi.primaryColor,
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Stack(
+                      children: [
+                        WalletOrangeBannerBackground(height: topInset + 206),
+                        Column(
                           children: [
-                            Stack(
-                              children: [
-                                WalletOrangeBannerBackground(
-                                  height: topInset + 206,
-                                ),
-                                Column(
-                                  children: [
-                                    SizedBox(height: topInset),
-                                    _buildHeaderRow(canPop),
-                                    const SizedBox(height: 8),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          if (_wallet!.isFrozen)
-                                            _buildFrozenBanner(),
-                                          _buildBalanceCard(),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: topInset),
+                            _buildHeaderRow(canPop),
+                            const SizedBox(height: 8),
                             Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              child: _buildQuickActions(),
-                            ),
-                            const SizedBox(height: 16),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(16, 0, 16, 28),
-                              child: _buildRecentTransactionsSection(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Column(
+                                children: [
+                                  if (_wallet!.isFrozen) _buildFrozenBanner(),
+                                  _buildBalanceCard(),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+                      child: _buildRecentTransactionsSection(),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -231,11 +216,7 @@ class _CustomerWalletDashboardScreenState
             ),
             IconButton(
               onPressed: _loading ? null : _load,
-              icon: const Icon(
-                Icons.refresh,
-                color: Colors.white,
-                size: 21,
-              ),
+              icon: const Icon(Icons.refresh, color: Colors.white, size: 21),
               tooltip: 'Muat ulang',
             ),
           ],
@@ -343,8 +324,9 @@ class _CustomerWalletDashboardScreenState
       rightStatLabel: 'Total masuk',
       rightStatAmount: w.totalCredited,
       primaryIcon: Icons.add_circle_outline,
-      primaryLabel:
-          w.topupProviderEnabled ? 'Top-Up Saldo' : 'Top-Up Dinonaktifkan Admin',
+      primaryLabel: w.topupProviderEnabled
+          ? 'Top-Up Saldo'
+          : 'Top-Up Dinonaktifkan Admin',
       onPrimaryPressed: !canTopup
           ? null
           : () async {
@@ -364,43 +346,13 @@ class _CustomerWalletDashboardScreenState
     );
   }
 
-  Widget _buildQuickActions() {
-    return Row(
-      children: [
-        _actionChip(Icons.history_rounded, 'Riwayat', _openTransactions),
-        const SizedBox(width: 10),
-        _actionChip(Icons.outbond_outlined, 'Tarik Dana', () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => CustomerWithdrawalScreen(
-                wallet: _wallet!,
-                service: _service,
-              ),
-            ),
-          );
-          _load();
-        }),
-        const SizedBox(width: 10),
-        _actionChip(Icons.assignment_return_outlined, 'Refund', () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => CustomerRefundScreen(service: _service),
-            ),
-          );
-          _load();
-        }),
-      ],
-    );
-  }
-
   Widget _buildRecentTransactionsSection() {
     return WalletDashboardHistoryCard(
       onSeeAll: _openTransactions,
       isEmpty: _recentTx.isEmpty,
       emptyTitle: 'Belum ada transaksi wallet',
-      emptySubtitle: 'Top-up, pembayaran, dan refund Anda akan tercatat di sini.',
+      emptySubtitle:
+          'Top-up, pembayaran, dan refund Anda akan tercatat di sini.',
       children: _recentTx
           .map(
             (tx) => WalletTxTile(
@@ -415,52 +367,6 @@ class _CustomerWalletDashboardScreenState
             ),
           )
           .toList(),
-    );
-  }
-
-  Widget _actionChip(IconData icon, String label, VoidCallback onTap) {
-    return Expanded(
-      child: Container(
-        decoration: CityWalletUi.cardDecoration(context, radius: 16),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-              child: Column(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: CityWalletUi.primaryColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      icon,
-                      color: CityWalletUi.primaryColor,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption.copyWith(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: CityWalletUi.ink(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

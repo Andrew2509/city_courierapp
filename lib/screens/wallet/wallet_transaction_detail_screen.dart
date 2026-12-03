@@ -38,8 +38,7 @@ class WalletTransactionDetailScreen extends StatelessWidget {
       'approved' ||
       'pending' ||
       'requested' ||
-      'reserved' =>
-        Icons.schedule_rounded,
+      'reserved' => Icons.schedule_rounded,
       _ => Icons.close_rounded,
     };
     final statusHeading = switch (normalized) {
@@ -76,15 +75,19 @@ class WalletTransactionDetailScreen extends StatelessWidget {
       backgroundColor: CityWalletUi.scaffoldBg(context),
       appBar: CityWalletUi.buildAppBar(context, title: 'Detail Transaksi'),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        padding: const EdgeInsets.only(bottom: 20),
         child: WalletReceiptPaper(
           subtitle: _typeLabel(tx.type),
           statusColor: statusColor,
           statusIcon: statusIcon,
           statusHeading: statusHeading,
+          statusPillLabel: WalletStatusChip.labelFor(tx.status),
           timestampText: timestampText,
           amountLabel: amountLabel,
-          amountText: formatRupiah(tx.amount),
+          amountText: '${tx.isCredit ? '+' : '-'}${formatRupiah(tx.amount)}',
+          amountColor: tx.isCredit
+              ? CityWalletUi.successGreen
+              : CityWalletUi.ink(context),
           rows: rows,
           infoMessage: infoMessage,
         ),

@@ -22,7 +22,8 @@ class TransactionDetailScreen extends StatefulWidget {
   });
 
   @override
-  State<TransactionDetailScreen> createState() => _TransactionDetailScreenState();
+  State<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
 }
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
@@ -80,10 +81,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         if (!mounted) return;
         setState(() => _isSyncing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
         );
       }
       return;
@@ -130,9 +128,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         content: Text(
           result['success'] == true
               ? 'Status terbaru: $_statusLabel'
-              : (result['message']?.toString() ?? 'Gagal memeriksa status penarikan'),
+              : (result['message']?.toString() ??
+                    'Gagal memeriksa status penarikan'),
         ),
-        backgroundColor: result['success'] == true ? const Color(0xFF16A34A) : Colors.red,
+        backgroundColor: result['success'] == true
+            ? const Color(0xFF16A34A)
+            : Colors.red,
       ),
     );
   }
@@ -183,7 +184,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       'Nominal: $sign${formatRupiah(item.amount.abs())}',
       if ((_providerReference ?? '').isNotEmpty)
         'No. Referensi: $_providerReference',
-      if (item.createdAt != null) 'Tanggal: ${_formatShortWithWib(item.createdAt!)}',
+      if (item.createdAt != null)
+        'Tanggal: ${_formatShortWithWib(item.createdAt!)}',
     ];
     Clipboard.setData(ClipboardData(text: lines.join('\n'))).catchError((_) {});
     CityWalletUi.showSnackBar(
@@ -197,7 +199,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final normalized = _normalizedStatus(_status);
-    final canSync = item.isWithdrawal &&
+    final canSync =
+        item.isWithdrawal &&
         (item.withdrawalId != null || item.payoutId != null) &&
         const ['pending', 'processing'].contains(normalized);
 
@@ -205,13 +208,13 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       backgroundColor: CityWalletUi.scaffoldBg(context),
       appBar: CityWalletUi.buildAppBar(context, title: 'Detail Transaksi'),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        padding: const EdgeInsets.only(bottom: 24),
         child: Column(
           children: [
             _buildReceiptPaper(item, normalized),
             if (canSync)
               Padding(
-                padding: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -240,7 +243,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: CityWalletUi.primaryColor,
-                          side: BorderSide(color: CityWalletUi.lineColor(context)),
+                          side: BorderSide(
+                            color: CityWalletUi.lineColor(context),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -251,10 +256,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Status akhir penarikan mengikuti hasil verifikasi resmi dari penyedia pembayaran.',
-                      style: CityWalletUi.captionStyle(context).copyWith(
-                        fontSize: 11.5,
-                        height: 1.4,
-                      ),
+                      style: CityWalletUi.captionStyle(
+                        context,
+                      ).copyWith(fontSize: 11.5, height: 1.4),
                     ),
                   ],
                 ),
@@ -317,7 +321,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     }
 
     final amountCardLabel = item.orderId != null
-        ? 'Pendapatan Order #${item.orderId}'
+        ? 'Pendapatan order #${item.orderId} siap dicairkan'
         : item.title;
 
     return WalletReceiptPaper(
@@ -325,11 +329,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       statusColor: statusColor,
       statusIcon: statusIcon,
       statusHeading: statusHeading,
+      statusPillLabel: _statusLabel,
       timestampText: item.createdAt != null
           ? CityWalletUi.formatShortDateTime(item.createdAt!, includeWib: true)
           : null,
       amountLabel: amountCardLabel,
-      amountText: formatRupiah(item.amount.abs()),
+      amountText:
+          '${item.isIncoming ? '+' : '-'}${formatRupiah(item.amount.abs())}',
+      amountColor: item.isIncoming
+          ? CityWalletUi.successGreen
+          : CityWalletUi.ink(context),
       rows: rows,
       infoMessage: _resolveInfoMessage(item),
     );

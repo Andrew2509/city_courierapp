@@ -51,54 +51,34 @@ class CityWalletUi {
   static Color mutedInk(BuildContext context) =>
       isDark(context) ? Colors.grey.shade500 : inkMuted;
 
-  static Color lineColor(BuildContext context) => isDark(context)
-      ? Colors.white.withValues(alpha: 0.08)
-      : borderColor;
+  static Color lineColor(BuildContext context) =>
+      isDark(context) ? Colors.white.withValues(alpha: 0.08) : borderColor;
 
-  static Color divider(BuildContext context) => isDark(context)
-      ? Colors.white.withValues(alpha: 0.06)
-      : dividerColor;
+  static Color divider(BuildContext context) =>
+      isDark(context) ? Colors.white.withValues(alpha: 0.06) : dividerColor;
 
   static Color disabledSurface(BuildContext context) =>
       isDark(context) ? const Color(0xFF334155) : disabledBg;
 
-  static TextStyle appBarTitleStyle(BuildContext context) =>
-      AppTypography.titleMedium.copyWith(
-        fontSize: 17,
-        fontWeight: FontWeight.bold,
-        color: ink(context),
-      );
+  static TextStyle appBarTitleStyle(BuildContext context) => AppTypography
+      .titleMedium
+      .copyWith(fontSize: 17, fontWeight: FontWeight.bold, color: ink(context));
 
-  static TextStyle sectionTitleStyle(BuildContext context) =>
-      AppTypography.titleSmall.copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.bold,
-        color: ink(context),
-      );
+  static TextStyle sectionTitleStyle(BuildContext context) => AppTypography
+      .titleSmall
+      .copyWith(fontSize: 15, fontWeight: FontWeight.bold, color: ink(context));
 
-  static TextStyle cardTitleStyle(BuildContext context) =>
-      AppTypography.titleSmall.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: ink(context),
-      );
+  static TextStyle cardTitleStyle(BuildContext context) => AppTypography
+      .titleSmall
+      .copyWith(fontSize: 14, fontWeight: FontWeight.bold, color: ink(context));
 
-  static TextStyle bodyStyle(BuildContext context) =>
-      AppTypography.bodySmall.copyWith(
-        fontSize: 13,
-        color: secondaryInk(context),
-      );
+  static TextStyle bodyStyle(BuildContext context) => AppTypography.bodySmall
+      .copyWith(fontSize: 13, color: secondaryInk(context));
 
   static TextStyle captionStyle(BuildContext context) =>
-      AppTypography.caption.copyWith(
-        fontSize: 12,
-        color: mutedInk(context),
-      );
+      AppTypography.caption.copyWith(fontSize: 12, color: mutedInk(context));
 
-  static String formatShortDateTime(
-    DateTime value, {
-    bool includeWib = false,
-  }) {
+  static String formatShortDateTime(DateTime value, {bool includeWib = false}) {
     const months = [
       'Jan',
       'Feb',
@@ -121,21 +101,21 @@ class CityWalletUi {
   }
 
   static TextStyle get buttonTextStyle => AppTypography.titleSmall.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-      );
+    fontSize: 14,
+    fontWeight: FontWeight.bold,
+  );
 
   static BoxDecoration heroCardDecoration() => BoxDecoration(
-        gradient: primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      );
+    gradient: primaryGradient,
+    borderRadius: BorderRadius.circular(20),
+    boxShadow: [
+      BoxShadow(
+        color: primaryColor.withValues(alpha: 0.25),
+        blurRadius: 16,
+        offset: const Offset(0, 8),
+      ),
+    ],
+  );
 
   static BoxDecoration cardDecoration(
     BuildContext context, {
@@ -243,10 +223,7 @@ class CityWalletUi {
         icon: Icon(Icons.arrow_back, color: inkColor, size: 22),
         tooltip: 'Kembali',
       ),
-      title: Text(
-        title,
-        style: appBarTitleStyle(context),
-      ),
+      title: Text(title, style: appBarTitleStyle(context)),
       actions: actions,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -372,8 +349,9 @@ class CityWalletUi {
     bool enabled = true,
     BuildContext? context,
   }) {
-    final disabledFill =
-        context != null ? disabledSurface(context) : disabledBg;
+    final disabledFill = context != null
+        ? disabledSurface(context)
+        : disabledBg;
     final disabledFg = context != null ? mutedInk(context) : inkMuted;
     return ElevatedButton.styleFrom(
       backgroundColor: enabled ? primaryColor : disabledFill,
@@ -414,16 +392,16 @@ class CityWalletUi {
   }
 
   static ButtonStyle get textButtonStyle => TextButton.styleFrom(
-        foregroundColor: primaryColor,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: AppTypography.titleSmall.copyWith(
-          fontSize: 12.5,
-          fontWeight: FontWeight.bold,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      );
+    foregroundColor: primaryColor,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    minimumSize: Size.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    textStyle: AppTypography.titleSmall.copyWith(
+      fontSize: 12.5,
+      fontWeight: FontWeight.bold,
+    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  );
 
   /// Bottom bar sticky bergaya bawaan aplikasi, lengkap dengan safe area
   /// dan catatan keamanan opsional di bawah tombol.
@@ -464,10 +442,9 @@ class CityWalletUi {
                   child: Text(
                     securityNote,
                     textAlign: TextAlign.center,
-                    style: captionStyle(context).copyWith(
-                      fontSize: 11,
-                      height: 1.35,
-                    ),
+                    style: captionStyle(
+                      context,
+                    ).copyWith(fontSize: 11, height: 1.35),
                   ),
                 ),
               ],
@@ -662,8 +639,10 @@ class WalletStatusChip extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Text(
         displayLabel,
         style: AppTypography.caption.copyWith(
@@ -693,8 +672,12 @@ class WalletTxTile extends StatelessWidget {
     final isCredit = tx.isCredit;
     final dark = CityWalletUi.isDark(context);
     final normalized = tx.status.toLowerCase();
-    final isSuccess = const {'completed', 'settled', 'paid', 'success'}
-        .contains(normalized);
+    final isSuccess = const {
+      'completed',
+      'settled',
+      'paid',
+      'success',
+    }.contains(normalized);
 
     final content = Material(
       color: Colors.transparent,
@@ -714,16 +697,16 @@ class WalletTxTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isCredit
                       ? (dark
-                          ? const Color(0xFF064E3B)
-                          : const Color(0xFFECFDF5))
+                            ? const Color(0xFF064E3B)
+                            : const Color(0xFFECFDF5))
                       : CityWalletUi.primaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   isCredit
                       ? (compactDashboardStyle
-                          ? Icons.save_alt_rounded
-                          : Icons.south_west_rounded)
+                            ? Icons.save_alt_rounded
+                            : Icons.south_west_rounded)
                       : Icons.north_east_rounded,
                   color: isCredit
                       ? CityWalletUi.successGreen
@@ -742,10 +725,9 @@ class WalletTxTile extends StatelessWidget {
                           : tx.type.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: CityWalletUi.cardTitleStyle(context).copyWith(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: CityWalletUi.cardTitleStyle(
+                        context,
+                      ).copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
                     ),
                     SizedBox(height: compactDashboardStyle ? 3 : 4),
                     if (compactDashboardStyle)
@@ -762,8 +744,9 @@ class WalletTxTile extends StatelessWidget {
                                     : tx.referenceId!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: CityWalletUi.captionStyle(context)
-                                    .copyWith(fontSize: 11.5),
+                                style: CityWalletUi.captionStyle(
+                                  context,
+                                ).copyWith(fontSize: 11.5),
                               ),
                             ),
                           if (!isSuccess)
@@ -793,8 +776,9 @@ class WalletTxTile extends StatelessWidget {
                                 tx.referenceId!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: CityWalletUi.captionStyle(context)
-                                    .copyWith(fontSize: 11),
+                                style: CityWalletUi.captionStyle(
+                                  context,
+                                ).copyWith(fontSize: 11),
                               ),
                             ),
                         ],
@@ -883,7 +867,8 @@ class DestinationNameInquiryController extends ChangeNotifier {
     required String destinationType,
     required String channelCode,
     required String accountNumber,
-  }) inquireFn;
+  })
+  inquireFn;
 
   Timer? _debounce;
   int _seq = 0;
@@ -946,7 +931,8 @@ class DestinationNameInquiryController extends ChangeNotifier {
     if (digits.length < minLen) {
       _debounce?.cancel();
       _seq++;
-      final clearedOldAuto = !manualOverride &&
+      final clearedOldAuto =
+          !manualOverride &&
           _lastAutoFilledName != null &&
           holderController.text.trim() == _lastAutoFilledName;
       if (clearedOldAuto) {
@@ -993,15 +979,17 @@ class DestinationNameInquiryController extends ChangeNotifier {
         errorMessage = null;
 
         if (res.found && res.accountHolderName != null) {
-          final shouldFill = !manualOverride &&
+          final shouldFill =
+              !manualOverride &&
               (holderController.text.trim().isEmpty ||
                   holderController.text.trim() == _lastAutoFilledName);
           if (shouldFill) {
             final name = res.accountHolderName!;
             _lastAutoFilledName = name;
             holderController.text = name;
-            holderController.selection =
-                TextSelection.collapsed(offset: name.length);
+            holderController.selection = TextSelection.collapsed(
+              offset: name.length,
+            );
           }
         } else if (!manualOverride &&
             _lastAutoFilledName != null &&
@@ -1153,7 +1141,8 @@ class DestinationInquiryStatusBanner extends StatelessWidget {
         iconColor: CityWalletUi.errorRed,
         title: 'Gagal diverifikasi',
         titleColor: const Color(0xFF991B1B),
-        message: res.message ??
+        message:
+            res.message ??
             'Nomor rekening/e-wallet gagal diverifikasi. Periksa nomor atau isi nama secara manual.',
         messageColor: const Color(0xFF7F1D1D),
       );
@@ -1169,7 +1158,8 @@ class DestinationInquiryStatusBanner extends StatelessWidget {
         iconColor: CityWalletUi.mutedInk(context),
         title: 'Tidak tersedia',
         titleColor: CityWalletUi.ink(context),
-        message: res.message ??
+        message:
+            res.message ??
             'Kanal tujuan ini sedang tidak tersedia untuk payout Xendit.',
         messageColor: CityWalletUi.secondaryInk(context),
       );
@@ -1184,7 +1174,8 @@ class DestinationInquiryStatusBanner extends StatelessWidget {
       iconColor: const Color(0xFFB45309),
       title: 'Belum terverifikasi',
       titleColor: const Color(0xFF92400E),
-      message: res.message ??
+      message:
+          res.message ??
           'Pengecekan nama otomatis tidak tersedia pada Xendit Payouts standar. Silakan isi nama pemilik rekening/e-wallet secara manual.',
       messageColor: const Color(0xFF78350F),
     );
@@ -1259,11 +1250,7 @@ class WalletHeroIllustration extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            top: -2,
-            left: 26,
-            child: _coinCircle(size: 28),
-          ),
+          Positioned(top: -2, left: 26, child: _coinCircle(size: 28)),
           Positioned(
             top: 10,
             left: 6,
@@ -1346,11 +1333,7 @@ class WalletHeroIllustration extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            bottom: 0,
-            right: 6,
-            child: _coinCircle(size: 22),
-          ),
+          Positioned(bottom: 0, right: 6, child: _coinCircle(size: 22)),
         ],
       ),
     );
@@ -1367,10 +1350,7 @@ class WalletHeroIllustration extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(
-          color: const Color(0xFFFFF3BF),
-          width: 1.5,
-        ),
+        border: Border.all(color: const Color(0xFFFFF3BF), width: 1.5),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF9A3412).withValues(alpha: 0.25),
@@ -1400,11 +1380,7 @@ class WalletOrangeBannerBackground extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFEB5908),
-              Color(0xFFFA5A00),
-              Color(0xFFFF7A22),
-            ],
+            colors: [Color(0xFFEB5908), Color(0xFFFA5A00), Color(0xFFFF7A22)],
           ),
         ),
         child: Stack(
@@ -1481,7 +1457,9 @@ class WalletFloatingBalanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: CityWalletUi.cardBg(context),
         borderRadius: BorderRadius.circular(20),
-        border: dark ? Border.all(color: CityWalletUi.lineColor(context)) : null,
+        border: dark
+            ? Border.all(color: CityWalletUi.lineColor(context))
+            : null,
         boxShadow: dark
             ? null
             : [
@@ -1547,7 +1525,9 @@ class WalletFloatingBalanceCard extends StatelessWidget {
                     context,
                     icon: leftStatIcon,
                     label: leftStatLabel,
-                    value: hideBalance ? 'Rp ••••••' : formatRupiah(leftStatAmount),
+                    value: hideBalance
+                        ? 'Rp ••••••'
+                        : formatRupiah(leftStatAmount),
                   ),
                 ),
                 Container(
@@ -1561,8 +1541,9 @@ class WalletFloatingBalanceCard extends StatelessWidget {
                     context,
                     icon: rightStatIcon,
                     label: rightStatLabel,
-                    value:
-                        hideBalance ? 'Rp ••••••' : formatRupiah(rightStatAmount),
+                    value: hideBalance
+                        ? 'Rp ••••••'
+                        : formatRupiah(rightStatAmount),
                   ),
                 ),
               ],
@@ -1667,7 +1648,9 @@ class WalletDashboardHistoryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: CityWalletUi.cardBg(context),
         borderRadius: BorderRadius.circular(18),
-        border: dark ? Border.all(color: CityWalletUi.lineColor(context)) : null,
+        border: dark
+            ? Border.all(color: CityWalletUi.lineColor(context))
+            : null,
         boxShadow: dark
             ? null
             : [
@@ -1697,8 +1680,10 @@ class WalletDashboardHistoryCard extends StatelessWidget {
                 onTap: onSeeAll,
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1760,15 +1745,21 @@ class WalletDashboardHistoryCard extends StatelessWidget {
   }
 }
 
-/// Struk kertas bergerigi Bukti Transaksi untuk detail transaksi Kurir & Pelanggan.
+/// Bukti transaksi bergaya nota untuk detail transaksi Kurir & Pelanggan.
+///
+/// Bagian atas berupa hero oranye berisi status transaksi, lalu kertas putih
+/// bergaya nota (sudut atas membulat, tepi bawah bergerigi, garis putus-putus)
+/// yang menumpuk di atas hero tersebut.
 class WalletReceiptPaper extends StatelessWidget {
   final String subtitle;
   final Color statusColor;
   final IconData statusIcon;
   final String statusHeading;
+  final String statusPillLabel;
   final String? timestampText;
   final String amountLabel;
   final String amountText;
+  final Color amountColor;
   final List<MapEntry<String, String>> rows;
   final String infoMessage;
 
@@ -1778,241 +1769,332 @@ class WalletReceiptPaper extends StatelessWidget {
     required this.statusColor,
     required this.statusIcon,
     required this.statusHeading,
+    required this.statusPillLabel,
     this.timestampText,
     required this.amountLabel,
     required this.amountText,
+    required this.amountColor,
     required this.rows,
     required this.infoMessage,
   });
 
+  static LinearGradient _heroGradient(bool dark) => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: dark
+        ? const [Color(0xFFB45309), Color(0xFF9A3412), Color(0xFF7C2D12)]
+        : const [Color(0xFFF97A16), Color(0xFFEC5B13), Color(0xFFDB4D05)],
+  );
+
+  static Widget _heroBlob({required double size, required double alpha}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: alpha),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = CityWalletUi.isDark(context);
+    final heroIconColor = statusColor == CityWalletUi.errorRed
+        ? CityWalletUi.errorRed
+        : CityWalletUi.primaryColor;
 
-    return PhysicalShape(
-      clipper: const WalletReceiptClipper(),
-      color: CityWalletUi.cardBg(context),
-      elevation: dark ? 0 : 4,
-      shadowColor: Colors.black.withValues(alpha: 0.12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 26, 20, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    padding: dark
-                        ? const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          )
-                        : EdgeInsets.zero,
-                    decoration: dark
-                        ? BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.94),
-                            borderRadius: BorderRadius.circular(10),
-                          )
-                        : null,
-                    child: Image.asset(
-                      'assets/images/Logo City Courie.png',
-                      height: 48,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Text(
-                        'CityCourier',
-                        style: AppTypography.titleLarge.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: CityWalletUi.primaryColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Bukti Transaksi',
-                    style: AppTypography.titleMedium.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: CityWalletUi.ink(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: AppTypography.bodySmall.copyWith(
-                      fontSize: 13,
-                      color: CityWalletUi.secondaryInk(context),
-                    ),
-                  ),
-                ],
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(gradient: _heroGradient(dark)),
+          child: Stack(
+            children: [
+              Positioned(
+                top: -60,
+                right: -44,
+                child: _heroBlob(size: 190, alpha: 0.09),
               ),
-            ),
-            const SizedBox(height: 16),
-            WalletDashedDivider(color: CityWalletUi.lineColor(context)),
-            const SizedBox(height: 18),
-            Center(
-              child: Column(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: statusColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(statusIcon, size: 28, color: Colors.white),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    statusHeading,
-                    style: AppTypography.titleMedium.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: statusColor,
-                    ),
-                  ),
-                  if (timestampText != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      timestampText!,
-                      style: AppTypography.caption.copyWith(
-                        fontSize: 12.5,
-                        color: CityWalletUi.secondaryInk(context),
-                      ),
-                    ),
-                  ],
-                ],
+              Positioned(
+                top: 24,
+                left: -52,
+                child: _heroBlob(size: 140, alpha: 0.06),
               ),
-            ),
-            const SizedBox(height: 18),
-            WalletDashedDivider(color: CityWalletUi.lineColor(context)),
-            const SizedBox(height: 18),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              decoration: BoxDecoration(
-                color: dark
-                    ? CityWalletUi.primaryColor.withValues(alpha: 0.14)
-                    : const Color(0xFFFFF4EC),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    amountLabel,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.titleSmall.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: CityWalletUi.ink(context),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    amountText,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.headline1.copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      color: CityWalletUi.primaryColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Rincian Transaksi',
-              style: CityWalletUi.cardTitleStyle(context).copyWith(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (var i = 0; i < rows.length; i++) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: Text(
-                        rows[i].key,
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 13,
-                          color: CityWalletUi.secondaryInk(context),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 6,
-                      child: Text(
-                        rows[i].value,
-                        textAlign: TextAlign.right,
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: CityWalletUi.ink(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (i < rows.length - 1)
-                Divider(height: 1, color: CityWalletUi.divider(context)),
-            ],
-            const SizedBox(height: 8),
-            WalletDashedDivider(color: CityWalletUi.lineColor(context)),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 20,
-                  color: CityWalletUi.primaryColor,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 46),
+                child: SizedBox(
+                  width: double.infinity,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        'Informasi',
-                        style: AppTypography.titleSmall.copyWith(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: CityWalletUi.ink(context),
+                      Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.22),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.6),
+                            width: 2.5,
+                          ),
+                        ),
+                        child: Center(
+                          child: Container(
+                            width: 62,
+                            height: 62,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                            ),
+                            child: Icon(
+                              statusIcon,
+                              size: 36,
+                              color: heroIconColor,
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 14),
                       Text(
-                        infoMessage,
-                        style: AppTypography.bodySmall.copyWith(
-                          fontSize: 12.5,
-                          height: 1.4,
-                          color: CityWalletUi.secondaryInk(context),
+                        statusHeading,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.headline2.copyWith(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.3,
                         ),
                       ),
+                      if (timestampText != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          timestampText!,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.92),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
-      ),
+        Transform.translate(
+          offset: const Offset(0, -26),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PhysicalShape(
+              clipper: const _ReceiptClipper(),
+              color: CityWalletUi.cardBg(context),
+              elevation: dark ? 0 : 5,
+              shadowColor: Colors.black.withValues(alpha: 0.16),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'CITY COURIER',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 3,
+                        color: CityWalletUi.primaryColor,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 12,
+                        color: CityWalletUi.secondaryInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _ReceiptDashedDivider(
+                      color: CityWalletUi.lineColor(context),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      amountLabel,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: CityWalletUi.secondaryInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      amountText,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.headline1.copyWith(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                        color: amountColor,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(
+                            alpha: dark ? 0.22 : 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          statusPillLabel,
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Divider(height: 1, color: CityWalletUi.divider(context)),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Rincian Transaksi',
+                      style: CityWalletUi.cardTitleStyle(
+                        context,
+                      ).copyWith(fontSize: 14.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    for (final row in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: Text(
+                                row.key,
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 13,
+                                  color: CityWalletUi.secondaryInk(context),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              flex: 6,
+                              child: Text(
+                                row.value,
+                                textAlign: TextAlign.right,
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w700,
+                                  color: CityWalletUi.ink(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    _ReceiptDashedDivider(
+                      color: CityWalletUi.lineColor(context),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? CityWalletUi.primaryColor.withValues(alpha: 0.14)
+                            : const Color(0xFFFFF4EE),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: dark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFFFE3D3),
+                        ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.info_outline_rounded,
+                              size: 18,
+                              color: CityWalletUi.primaryColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Informasi',
+                                  style: AppTypography.titleSmall.copyWith(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: CityWalletUi.ink(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  infoMessage,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 12.5,
+                                    height: 1.45,
+                                    color: CityWalletUi.secondaryInk(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _ReceiptDashedDivider(
+                      color: CityWalletUi.lineColor(context),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Terima kasih telah menggunakan layanan City Courier.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: CityWalletUi.mutedInk(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// Bar aksi bawah Bagikan & Selesai pada detail struk transaksi.
+/// Bar aksi bawah Bagikan & Selesai pada detail nota transaksi.
 class WalletReceiptBottomActions extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onDone;
@@ -2092,24 +2174,24 @@ class WalletReceiptBottomActions extends StatelessWidget {
   }
 }
 
-class WalletDashedDivider extends StatelessWidget {
+class _ReceiptDashedDivider extends StatelessWidget {
   final Color color;
 
-  const WalletDashedDivider({super.key, required this.color});
+  const _ReceiptDashedDivider({required this.color});
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _WalletDashedLinePainter(color: color),
+      painter: _ReceiptDashedLinePainter(color: color),
       child: const SizedBox(width: double.infinity, height: 1),
     );
   }
 }
 
-class _WalletDashedLinePainter extends CustomPainter {
+class _ReceiptDashedLinePainter extends CustomPainter {
   final Color color;
 
-  const _WalletDashedLinePainter({required this.color});
+  const _ReceiptDashedLinePainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2127,42 +2209,37 @@ class _WalletDashedLinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WalletDashedLinePainter oldDelegate) =>
+  bool shouldRepaint(_ReceiptDashedLinePainter oldDelegate) =>
       oldDelegate.color != color;
 }
 
-class WalletReceiptClipper extends CustomClipper<Path> {
-  const WalletReceiptClipper();
+/// Clipper kertas nota: sudut atas membulat dan tepi bawah bergerigi.
+class _ReceiptClipper extends CustomClipper<Path> {
+  const _ReceiptClipper();
+
+  static const double _topRadius = 22;
+  static const double _toothWidth = 16;
+  static const double _toothHeight = 7;
 
   @override
   Path getClip(Size size) {
-    const toothWidth = 14.0;
-    const toothHeight = 6.0;
-    final path = Path()..moveTo(0, toothHeight);
+    final radius = _topRadius.clamp(0.0, size.width / 2);
 
-    final count = (size.width / toothWidth).floor().clamp(1, 200);
+    final path = Path()
+      ..moveTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(size.width - radius, 0)
+      ..quadraticBezierTo(size.width, 0, size.width, radius)
+      ..lineTo(size.width, size.height - _toothHeight);
+
+    final count = (size.width / _toothWidth).floor().clamp(1, 200);
     final step = size.width / count;
+    var x = size.width;
 
     for (var i = 0; i < count; i++) {
-      final startX = i * step;
-      path.quadraticBezierTo(
-        startX + step / 2,
-        0,
-        startX + step,
-        toothHeight,
-      );
-    }
-
-    path.lineTo(size.width, size.height - toothHeight);
-
-    for (var i = count - 1; i >= 0; i--) {
-      final leftX = i * step;
-      path.quadraticBezierTo(
-        leftX + step / 2,
-        size.height,
-        leftX,
-        size.height - toothHeight,
-      );
+      path.lineTo(x - step / 2, size.height);
+      path.lineTo(x - step, size.height - _toothHeight);
+      x -= step;
     }
 
     path.close();

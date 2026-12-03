@@ -1410,6 +1410,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0.5,
+        centerTitle: true,
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
@@ -1419,7 +1420,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
@@ -1447,6 +1448,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
             const SizedBox(height: 2),
             const Text(
               'Live Delivery Tracking',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF64748B),
                 fontSize: 10.5,

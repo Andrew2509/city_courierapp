@@ -49,7 +49,10 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
       _error = null;
     });
     try {
-      final res = await _service.getTransactions(page: _page, type: _typeFilter);
+      final res = await _service.getTransactions(
+        page: _page,
+        type: _typeFilter,
+      );
       if (!mounted) return;
       setState(() {
         _items.addAll(res.items);
@@ -108,8 +111,9 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
                   ),
                   selected: active,
                   showCheckmark: false,
-                  selectedColor:
-                      CityWalletUi.primaryColor.withValues(alpha: 0.10),
+                  selectedColor: CityWalletUi.primaryColor.withValues(
+                    alpha: 0.10,
+                  ),
                   backgroundColor: CityWalletUi.cardBg(context),
                   side: BorderSide(
                     color: active
@@ -139,81 +143,90 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
                     ),
                   )
                 : _error != null && _items.isEmpty
-                    ? WalletErrorState(
-                        message: _error!,
-                        onRetry: () => _load(reset: true),
-                      )
-                    : _items.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.receipt_long_outlined,
-                                    size: 46,
-                                    color: CityWalletUi.mutedInk(context),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    'Belum ada transaksi wallet',
-                                    style: CityWalletUi.cardTitleStyle(context)
-                                        .copyWith(
-                                      color: CityWalletUi.secondaryInk(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Semua aktivitas saldo akan muncul di sini.',
-                                    style: CityWalletUi.captionStyle(context),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : RefreshIndicator(
-                            color: CityWalletUi.primaryColor,
-                            onRefresh: () => _load(reset: true),
-                            child: ListView.builder(
-                              padding: const EdgeInsets.all(16),
-                              itemCount:
-                                  _items.length + (_page < _lastPage ? 1 : 0),
-                              itemBuilder: (_, index) {
-                                if (index == _items.length) {
-                                  return Padding(
-                                    padding: const EdgeInsets.only(top: 6),
-                                    child: OutlinedButton(
-                                      onPressed: () {
-                                        _page++;
-                                        _load();
-                                      },
-                                      style: CityWalletUi.secondaryButtonStyle(
-                                        borderTint:
-                                            CityWalletUi.lineColor(context),
-                                        fgColor: CityWalletUi.primaryColor,
-                                        context: context,
-                                      ),
-                                      child: const Text('Muat Lebih Banyak'),
-                                    ),
-                                  );
-                                }
-                                final tx = _items[index];
-                                return WalletTxTile(
-                                  tx: tx,
-                                  onTap: () => Navigator.push(
+                ? WalletErrorState(
+                    message: _error!,
+                    onRetry: () => _load(reset: true),
+                  )
+                : _items.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.receipt_long_outlined,
+                            size: 46,
+                            color: CityWalletUi.mutedInk(context),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Belum ada transaksi wallet',
+                            style: CityWalletUi.cardTitleStyle(context)
+                                .copyWith(
+                                  color: CityWalletUi.secondaryInk(context),
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Semua aktivitas saldo akan muncul di sini.',
+                            style: CityWalletUi.captionStyle(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: CityWalletUi.primaryColor,
+                    onRefresh: () => _load(reset: true),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _items.length + 1,
+                      itemBuilder: (_, index) {
+                        if (index == _items.length) {
+                          if (_page >= _lastPage) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              child: Center(
+                                child: Text(
+                                  'Semua transaksi sudah ditampilkan',
+                                  style: CityWalletUi.captionStyle(
                                     context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          WalletTransactionDetailScreen(
-                                        tx: tx,
-                                      ),
-                                    ),
-                                  ),
-                                );
+                                  ).copyWith(fontSize: 11.5),
+                                ),
+                              ),
+                            );
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: OutlinedButton(
+                              onPressed: () {
+                                _page++;
+                                _load();
                               },
+                              style: CityWalletUi.secondaryButtonStyle(
+                                borderTint: CityWalletUi.lineColor(context),
+                                fgColor: CityWalletUi.primaryColor,
+                                context: context,
+                              ),
+                              child: const Text('Muat Lebih Banyak'),
+                            ),
+                          );
+                        }
+                        final tx = _items[index];
+                        return WalletTxTile(
+                          tx: tx,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  WalletTransactionDetailScreen(tx: tx),
                             ),
                           ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),
