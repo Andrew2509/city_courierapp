@@ -20,8 +20,32 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   String? _receiverLoc;
   String? _senderId;
   String? _receiverId;
+  List<String> _senderFallbackIds = [];
+  List<String> _receiverFallbackIds = [];
   
   double _volumeWeight = 0.0;
+
+  double _parseDecimal(String raw) {
+    final normalized = raw.trim().replaceAll(',', '.');
+    return double.tryParse(normalized) ?? 0.0;
+  }
+
+  List<String> _extractCandidateIds(Map<String, dynamic> result) {
+    final candidates = <String>[];
+    for (final key in const [
+      'kecamatan_id',
+      'subdistrict_id',
+      'kelurahan_id',
+      'kabupaten_id',
+      'city_id',
+    ]) {
+      final val = result[key]?.toString().trim() ?? '';
+      if (val.isNotEmpty && val != 'null' && val != '0' && !candidates.contains(val)) {
+        candidates.add(val);
+      }
+    }
+    return candidates;
+  }
 
   @override
   void initState() {
@@ -32,9 +56,9 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   }
 
   void _calculateVolumeWeight() {
-    final double l = double.tryParse(_lengthController.text) ?? 0;
-    final double w = double.tryParse(_widthController.text) ?? 0;
-    final double h = double.tryParse(_heightController.text) ?? 0;
+    final double l = _parseDecimal(_lengthController.text);
+    final double w = _parseDecimal(_widthController.text);
+    final double h = _parseDecimal(_heightController.text);
     
     setState(() {
       _volumeWeight = (l * w * h) / 6000;
@@ -155,11 +179,12 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
               );
               if (!mounted) return;
               if (result != null && result is Map<String, dynamic>) {
-                final String newLoc = result['kecamatan_name'] ?? result['city_name'] ?? 'Lokasi';
-                final String newId = (result['kecamatan_id'] ?? result['subdistrict_id'] ?? result['city_id'])?.toString() ?? '';
+                final String newLoc = result['kecamatan_name'] ?? result['kabupaten_name'] ?? result['city_name'] ?? 'Lokasi';
+                final candidates = _extractCandidateIds(result);
                 setState(() {
                   _senderLoc = newLoc;
-                  _senderId = newId;
+                  _senderId = candidates.isNotEmpty ? candidates.first : '';
+                  _senderFallbackIds = candidates.length > 1 ? candidates.sublist(1) : [];
                 });
               }
             },
@@ -176,11 +201,12 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
               );
               if (!mounted) return;
               if (result != null && result is Map<String, dynamic>) {
-                final String newLoc = result['kecamatan_name'] ?? result['city_name'] ?? 'Lokasi';
-                final String newId = (result['kecamatan_id'] ?? result['subdistrict_id'] ?? result['city_id'])?.toString() ?? '';
+                final String newLoc = result['kecamatan_name'] ?? result['kabupaten_name'] ?? result['city_name'] ?? 'Lokasi';
+                final candidates = _extractCandidateIds(result);
                 setState(() {
                   _receiverLoc = newLoc;
-                  _receiverId = newId;
+                  _receiverId = candidates.isNotEmpty ? candidates.first : '';
+                  _receiverFallbackIds = candidates.length > 1 ? candidates.sublist(1) : [];
                 });
               }
             },
@@ -231,11 +257,30 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
             height: 50,
             child: ElevatedButton(
               onPressed: () {
-                if (_senderLoc == null || _receiverLoc == null) return;
-                
-                final double weight = double.tryParse(_weightController.text) ?? 0.0;
+                if (_senderLoc == null ||
+                    _receiverLoc == null ||
+                    (_senderId?.isEmpty ?? true) ||
+                    (_receiverId?.isEmpty ?? true)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Pilih lokasi pengirim dan penerima terlebih dahulu.'),
+                    ),
+                  );
+                  return;
+                }
+
+                final double weight = _parseDecimal(_weightController.text);
                 final double finalWeight = weight > _volumeWeight ? weight : _volumeWeight;
-                
+
+                if (finalWeight <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Masukkan berat barang (Kg) atau dimensi terlebih dahulu.'),
+                    ),
+                  );
+                  return;
+                }
+
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -245,6 +290,8 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
                       destination: _receiverLoc!,
                       destinationId: _receiverId!,
                       weight: finalWeight,
+                      originFallbackIds: _senderFallbackIds,
+                      destinationFallbackIds: _receiverFallbackIds,
                     ),
                   ),
                 );

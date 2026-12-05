@@ -59,6 +59,9 @@ class RajaOngkirService {
       if (response.statusCode == 401) {
         result['message'] =
             'Akses data wilayah belum diizinkan tanpa login. Silakan masuk terlebih dahulu atau coba lagi nanti.';
+      } else if (response.statusCode == 429) {
+        result['message'] =
+            'Terlalu banyak permintaan ke server. Tunggu 1 menit lalu tekan Coba Lagi.';
       } else {
         result['message'] ??= '$fallbackError (${response.statusCode})';
       }

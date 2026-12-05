@@ -8,6 +8,8 @@ class EstimationResultScreen extends StatefulWidget {
   final String destination;
   final String destinationId;
   final double weight;
+  final List<String> originFallbackIds;
+  final List<String> destinationFallbackIds;
 
   const EstimationResultScreen({
     super.key,
@@ -16,6 +18,8 @@ class EstimationResultScreen extends StatefulWidget {
     required this.destination,
     required this.destinationId,
     required this.weight,
+    this.originFallbackIds = const [],
+    this.destinationFallbackIds = const [],
   });
 
   @override
@@ -35,6 +39,40 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
     _fetchShippingCosts();
   }
 
+  List<Map<String, dynamic>> _mapParsedServices(Map<String, dynamic> response) {
+    final payload = response['data'] ??
+        response['results'] ??
+        response['rajaongkir'];
+    if (payload == null) return const [];
+
+    final parsedServices = RajaOngkirParser.parseCouriers(payload);
+    final services = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final s in parsedServices) {
+      final price = s['price'] as int? ?? 0;
+      if (price <= 0) continue;
+      final name = (s['name'] ?? '').toString();
+      final code = (s['code'] ?? '').toString();
+      final serviceName = (s['service'] ?? '').toString();
+      final key = '${name.toLowerCase()}_${serviceName.toUpperCase()}_$price';
+      if (!seen.add(key)) continue;
+      services.add({
+        'courier_name': name,
+        'courier_code': code.isNotEmpty && code.toLowerCase() != 'unknown'
+            ? code
+            : name,
+        'service': serviceName,
+        'description': s['description'],
+        'price': price,
+        'etd': s['etd'],
+        'duration': s['duration'],
+        'display_title': '$name - $serviceName',
+      });
+    }
+    services.sort((a, b) => (a['price'] as int).compareTo(b['price'] as int));
+    return services;
+  }
+
   Future<void> _fetchShippingCosts() async {
     setState(() {
       _isLoading = true;
@@ -42,45 +80,67 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
     });
 
     try {
-      final response = await RajaOngkirService.calculateCost(
-        origin: widget.originId,
-        destination: widget.destinationId,
-        weight: (widget.weight * 1000).toInt(),
-        courier: 'jne:pos:tiki:sicepat:jnt', // Fetch multiple couriers
-      );
+      final rawGrams = (widget.weight * 1000).round();
+      final weightGrams = rawGrams < 1 ? 1000 : rawGrams;
 
-      if (response['success'] == true && response['data'] != null) {
-        final List<Map<String, dynamic>> parsedServices =
-            RajaOngkirParser.parseCouriers(response['data']);
+      // Maksimal 2 percobaan (utama + 1 fallback city_id) agar tidak memicu rate limit 429
+      final pairs = <({String origin, String destination})>[
+        (origin: widget.originId.trim(), destination: widget.destinationId.trim()),
+      ];
+      final fallbackOrigin = widget.originFallbackIds.isNotEmpty
+          ? widget.originFallbackIds.last.trim()
+          : widget.originId.trim();
+      final fallbackDest = widget.destinationFallbackIds.isNotEmpty
+          ? widget.destinationFallbackIds.last.trim()
+          : widget.destinationId.trim();
+      if (fallbackOrigin.isNotEmpty &&
+          fallbackDest.isNotEmpty &&
+          (fallbackOrigin != pairs.first.origin ||
+              fallbackDest != pairs.first.destination)) {
+        pairs.add((origin: fallbackOrigin, destination: fallbackDest));
+      }
 
-        List<Map<String, dynamic>> services = [];
-        for (var s in parsedServices) {
-          services.add({
-            'courier_name': s['name'],
-            'courier_code': s['code'],
-            'service': s['service'],
-            'description': s['description'],
-            'price': s['price'],
-            'etd': s['etd'],
-            'duration': s['duration'],
-            'display_title': '${s['name']} - ${s['service']}',
-          });
+      List<Map<String, dynamic>> resolvedServices = [];
+      String? lastError;
+
+      for (final pair in pairs) {
+        final response = await RajaOngkirService.calculateCost(
+          origin: pair.origin,
+          destination: pair.destination,
+          weight: weightGrams,
+          courier: 'jne:pos:tiki:sicepat:jnt',
+        );
+
+        if (response['success'] == true && response['data'] != null) {
+          final parsed = _mapParsedServices(response);
+          if (parsed.isNotEmpty) {
+            resolvedServices = parsed;
+            break;
+          }
         }
 
-        // Sort by price (lowest first)
-        services.sort((a, b) => (a['price'] as int).compareTo(b['price'] as int));
+        lastError = response['message']?.toString();
+        final statusCode = response['status_code'];
+        // Hentikan segera jika kena rate limit (429) atau unauthorized (401)
+        if (statusCode == 429 || statusCode == 401) {
+          break;
+        }
+      }
 
+      if (!mounted) return;
+      if (resolvedServices.isNotEmpty) {
         setState(() {
-          _availableServices = services;
+          _availableServices = resolvedServices;
           _isLoading = false;
         });
       } else {
         setState(() {
-          _errorMessage = response['message'] ?? 'Gagal mengambil data ongkir';
+          _errorMessage = lastError ?? 'Gagal mengambil data ongkir';
           _isLoading = false;
         });
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _errorMessage = 'Terjadi kesalahan koneksi. Pastikan ID wilayah benar.';
         _isLoading = false;

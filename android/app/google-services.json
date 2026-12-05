@@ -14,11 +14,27 @@
       },
       "oauth_client": [
         {
+          "client_id": "433611303361-e888thv6k2n23v6uec4e61arp4kdsu7n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.city_courier",
+            "certificate_hash": "0191e2b62939e740c03d567fa4f7fe44739b6b0c"
+          }
+        },
+        {
           "client_id": "433611303361-vao9mb48qn8gbcuudmrnbn3fu1hjmhnm.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.city_courier",
             "certificate_hash": "ce113164617f8640af970bdf1868e4980a7943b2"
+          }
+        },
+        {
+          "client_id": "433611303361-vh05sf656sb9p8jnblhhs90sod46m31r.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.city_courier",
+            "certificate_hash": "fad441236b7d3bcb148a1c8802b1e27e828122cb"
           }
         },
         {

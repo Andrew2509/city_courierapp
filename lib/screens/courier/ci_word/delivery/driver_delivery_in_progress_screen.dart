@@ -240,7 +240,7 @@ class _DriverDeliveryInProgressScreenState
           // Phone row
           Row(
             children: [
-              Icon(
+              FaIcon(
                 FontAwesomeIcons.whatsapp,
                 size: 18,
                 color: CourierContactHelper.whatsappColor,

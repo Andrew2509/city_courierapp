@@ -62,3 +62,17 @@ simulation_data/
 *.docx
 ~$*
 /flutter_*.png
+
+# Release signing secrets & distribution bundle
+*.jks
+*.keystore
+android/key.properties
+android/.kotlin/
+CITY_COURIER_DISTRIBUTION/
+PPT_SIDANG_CITY_COURIER/
+
+# Temporary / non-essential workspace artifacts
+.chart-data-*/
+.city-courier-validation*.json
+STRUKTUR_DIREKTORI.txt
+docs/*.html

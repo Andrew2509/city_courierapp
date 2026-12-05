@@ -165,7 +165,9 @@ class _DriverHelpScreenState extends State<DriverHelpScreen> {
                       color: primaryColor.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(item['icon'], color: primaryColor, size: 20),
+                    child: item['icon'] is FaIconData
+                        ? FaIcon(item['icon'] as FaIconData, color: primaryColor, size: 20)
+                        : Icon(item['icon'] as IconData, color: primaryColor, size: 20),
                   ),
                   title: Text(
                     item['question'],
@@ -212,7 +214,7 @@ class _DriverHelpScreenState extends State<DriverHelpScreen> {
             ),
             const SizedBox(height: 8),
             _buildContactCard(
-              icon: FontAwesomeIcons.whatsapp,
+              faIcon: FontAwesomeIcons.whatsapp,
               title: 'WhatsApp',
               subtitle: 'Chat langsung dengan tim support',
               onTap: () => CourierContactHelper.openWhatsAppChat(
@@ -231,7 +233,8 @@ class _DriverHelpScreenState extends State<DriverHelpScreen> {
   }
 
   Widget _buildContactCard({
-    required IconData icon,
+    IconData? icon,
+    FaIconData? faIcon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -256,7 +259,9 @@ class _DriverHelpScreenState extends State<DriverHelpScreen> {
                 color: primaryColor.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: primaryColor, size: 20),
+              child: faIcon != null
+                  ? FaIcon(faIcon, color: primaryColor, size: 20)
+                  : Icon(icon, color: primaryColor, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
