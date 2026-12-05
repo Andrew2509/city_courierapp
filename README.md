@@ -72,7 +72,7 @@ Rilis APK Android (`v1.0.0`) dapat diunduh langsung dengan memindai QR Code dist
 
 | Scan QR Code | Detail Rilis Android |
 | :---: | :--- |
-| <img src="docs/assets/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0` (`CityCourier-Android-v1.0.0.apk`)<br>**Ukuran APK:** `137,36 MB` (`144.036.362 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `AD54C0A408EBD1C3FD81C02B3AF117138BB8D85B9219643FA541735D87A348A7`<br><br>[![Download APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-FF5A00?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Andrew2509/city_courierapp/releases/latest) |
+| <img src="docs/assets/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0` (`CityCourier-Android-v1.0.0.apk`)<br>**Ukuran APK:** `137,52 MB` (`144.200.342 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `56B1E6BC27D3FB0CA9438A848D45A8EEC45FE1AF91141C64EC1343A365379B0C`<br><br>[![Download APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-FF5A00?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Andrew2509/city_courierapp/releases/latest) |
 
 </div>
 
