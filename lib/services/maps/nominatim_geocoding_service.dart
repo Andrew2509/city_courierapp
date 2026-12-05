@@ -9,6 +9,7 @@ import 'geocoding_service.dart';
 /// Handles forward geocoding (search) and reverse geocoding.
 class NominatimGeocodingService implements GeocodingService {
   final http.Client client;
+  bool lastRequestFailed = false;
 
   NominatimGeocodingService({http.Client? client}) : client = client ?? http.Client();
 
@@ -19,19 +20,23 @@ class NominatimGeocodingService implements GeocodingService {
     double? longitude,
     int limit = 5,
   }) async {
+    lastRequestFailed = false;
     final queryParams = <String, String>{
       'q': query,
       'format': 'json',
       'addressdetails': '1',
+      'namedetails': '1',
+      'dedupe': '1',
       'limit': limit.toString(),
       'countrycodes': 'id',
     };
 
     if (latitude != null && longitude != null) {
-      // Define a bounding box around the coordinates (~25km) to bias results
-      final delta = 0.25;
+      // Define a bounding box around the coordinates (~30km) to bias results without locking out other cities
+      const delta = 0.30;
       queryParams['viewbox'] =
           '${longitude - delta},${latitude + delta},${longitude + delta},${latitude - delta}';
+      queryParams['bounded'] = '0';
     }
 
     final url = Uri.parse('${MapConfig.nominatimBaseUrl}/search').replace(
@@ -42,31 +47,39 @@ class NominatimGeocodingService implements GeocodingService {
       final response = await client.get(url, headers: {
         'User-Agent': 'CityCourierApp/1.0 (contact: developer@citycourier.com)',
         'Accept': 'application/json',
+        'Accept-Language': 'id,en',
       }).timeout(MapConfig.networkTimeout);
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         return data.map((item) => _mapNominatimToAddress(item)).toList();
       }
+      if (response.statusCode >= 500 || response.statusCode == 429) {
+        lastRequestFailed = true;
+      }
     } catch (e) {
-      // Nominatim search failed — caller should fallback to Photon
+      lastRequestFailed = true;
     }
     return [];
   }
 
   @override
   Future<Address?> reverseGeocode(double lat, double lng) async {
+    lastRequestFailed = false;
     final url = Uri.parse('${MapConfig.nominatimBaseUrl}/reverse').replace(queryParameters: {
       'lat': lat.toString(),
       'lon': lng.toString(),
       'format': 'json',
       'addressdetails': '1',
+      'namedetails': '1',
+      'zoom': '18',
     });
 
     try {
       final response = await client.get(url, headers: {
         'User-Agent': 'CityCourierApp/1.0 (contact: developer@citycourier.com)',
         'Accept': 'application/json',
+        'Accept-Language': 'id,en',
       }).timeout(MapConfig.networkTimeout);
 
       if (response.statusCode == 200) {
@@ -74,8 +87,11 @@ class NominatimGeocodingService implements GeocodingService {
         if (data['error'] != null) return null;
         return _mapNominatimToAddress(data);
       }
+      if (response.statusCode >= 500 || response.statusCode == 429) {
+        lastRequestFailed = true;
+      }
     } catch (e) {
-      // Nominatim reverse failed — caller should fallback to Photon
+      lastRequestFailed = true;
     }
     return null;
   }
@@ -114,6 +130,7 @@ class NominatimGeocodingService implements GeocodingService {
     final village = addressDetails['village'] ??
         addressDetails['suburb'] ??
         addressDetails['quarter'] ??
+        addressDetails['hamlet'] ??
         addressDetails['neighbourhood'];
 
     final rawName = data['name'] ??
@@ -122,7 +139,13 @@ class NominatimGeocodingService implements GeocodingService {
         addressDetails['building'] ??
         addressDetails['shop'] ??
         addressDetails['office'];
-    final road = addressDetails['road'] ?? addressDetails['pedestrian'] ?? addressDetails['path'];
+    final road = addressDetails['road'] ??
+        addressDetails['pedestrian'] ??
+        addressDetails['living_street'] ??
+        addressDetails['footway'] ??
+        addressDetails['path'] ??
+        addressDetails['alley'] ??
+        addressDetails['residential'];
 
     String? poiName;
     if (rawName != null && rawName.toString().trim().isNotEmpty) {
@@ -175,9 +198,9 @@ class NominatimGeocodingService implements GeocodingService {
       osmType: data['osm_type'],
       osmId: data['osm_id']?.toString(),
       formattedAddress: data['display_name'] ?? '',
-      houseNumber: addressDetails['house_number'],
-      streetName: road,
-      neighbourhood: addressDetails['neighbourhood'] ?? addressDetails['suburb'],
+      houseNumber: addressDetails['house_number']?.toString(),
+      streetName: road?.toString(),
+      neighbourhood: (addressDetails['neighbourhood'] ?? addressDetails['residential'] ?? addressDetails['suburb'])?.toString(),
       village: village,
       district: district,
       city: city,

@@ -691,6 +691,27 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
           'name': nameController.text.trim(),
           'phone': phoneController.text.trim(),
           'address': fullAddress.trim(),
+          if (resolvedAddress?.streetName != null &&
+              resolvedAddress!.streetName!.trim().isNotEmpty)
+            'street_name': resolvedAddress.streetName!.trim(),
+          if (resolvedAddress?.houseNumber != null &&
+              resolvedAddress!.houseNumber!.trim().isNotEmpty)
+            'house_number': resolvedAddress.houseNumber!.trim(),
+          if ((resolvedAddress?.village ?? resolvedAddress?.neighbourhood) !=
+                  null &&
+              (resolvedAddress?.village ?? resolvedAddress?.neighbourhood)!
+                  .trim()
+                  .isNotEmpty)
+            'village_name':
+                (resolvedAddress?.village ?? resolvedAddress?.neighbourhood)!
+                    .trim(),
+          if (resolvedAddress?.addressDetail != null &&
+              resolvedAddress!.addressDetail!.trim().isNotEmpty)
+            'notes': resolvedAddress.addressDetail!.trim(),
+          if (resolvedAddress != null) ...{
+            'location_source': resolvedAddress.locationSource,
+            'is_manual_address': resolvedAddress.isManualAddress,
+          },
           'city_id': selectedCity?['city_id'] ?? selectedCity?['kabupaten_id'] ?? selectedCity?['rajaongkir_city_id'],
           'city_name': selectedCity?['city_name'] ?? selectedCity?['kabupaten_name'],
           'province_id': selectedCity?['province_id'] ?? selectedCity?['provinsi_id'],

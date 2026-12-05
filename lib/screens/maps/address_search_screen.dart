@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../providers/address_search_provider.dart';
 import '../../data/models/address_model.dart';
+import '../../providers/address_search_provider.dart';
 import 'location_picker_screen.dart';
 
-/// Address search screen — searches via LocationRepository (Nominatim → Photon).
-///
-/// User types a query → debounce → search results → select → LocationPickerScreen.
+/// Halaman pencarian alamat detail (Photon + Backend + Nominatim dengan debounce,
+/// location bias, detail wilayah lengkap, dan fallback input manual pada peta).
 class AddressSearchScreen extends StatefulWidget {
-  const AddressSearchScreen({super.key});
+  final double? biasLatitude;
+  final double? biasLongitude;
+  final String title;
+
+  const AddressSearchScreen({
+    super.key,
+    this.biasLatitude,
+    this.biasLongitude,
+    this.title = 'Cari Alamat',
+  });
 
   @override
   State<AddressSearchScreen> createState() => _AddressSearchScreenState();
@@ -23,91 +31,336 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     super.dispose();
   }
 
+  Future<void> _openMapPicker({
+    Address? initialAddress,
+    bool openManualFallback = false,
+  }) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initialAddress: initialAddress,
+          openManualFallbackOnStart: openManualFallback,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      Navigator.pop(context, result);
+    }
+  }
+
+  String _buildPrimaryTitle(Address address) {
+    final street = address.streetName?.trim();
+    final house = address.houseNumber?.trim();
+    final poi = address.poiName?.trim();
+
+    if (street != null && street.isNotEmpty) {
+      if (house != null &&
+          house.isNotEmpty &&
+          !street.toLowerCase().contains('no.')) {
+        return '$street No. $house';
+      }
+      return street;
+    }
+    if (poi != null && poi.isNotEmpty) {
+      return poi;
+    }
+    return address.formattedAddress.isNotEmpty
+        ? address.formattedAddress
+        : 'Titik Lokasi';
+  }
+
+  String _buildDetailSubtitle(Address address) {
+    final parts = <String>[];
+    void addUnique(String? raw) {
+      if (raw == null) return;
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return;
+      if (!parts.any((p) => p.toLowerCase() == trimmed.toLowerCase())) {
+        parts.add(trimmed);
+      }
+    }
+
+    if (address.poiName != null &&
+        address.streetName != null &&
+        address.streetName!.trim().isNotEmpty) {
+      addUnique(address.poiName);
+    }
+    addUnique(address.neighbourhood);
+    if (address.village != null && address.village!.trim().isNotEmpty) {
+      final v = address.village!.trim();
+      addUnique(
+        v.toLowerCase().startsWith('kel') || v.toLowerCase().startsWith('desa')
+            ? v
+            : 'Kel. $v',
+      );
+    }
+    if (address.district != null && address.district!.trim().isNotEmpty) {
+      final d = address.district!.trim();
+      addUnique(d.toLowerCase().startsWith('kec') ? d : 'Kec. $d');
+    }
+    addUnique(address.city);
+    addUnique(address.province);
+    addUnique(address.postalCode);
+
+    return parts.isNotEmpty ? parts.join(', ') : address.formattedAddress;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Cari Alamat'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () {
-              context.read<AddressSearchProvider>().clearSearch();
-              _searchController.clear();
-            },
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        foregroundColor: const Color(0xFF111827),
+        title: Text(
+          widget.title,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            color: Color(0xFF111827),
           ),
+        ),
+        actions: [
+          if (_searchController.text.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () {
+                context.read<AddressSearchProvider>().clearSearch();
+                _searchController.clear();
+                setState(() {});
+              },
+            ),
         ],
       ),
       body: Column(
         children: [
-          // ── Search Input (PRD §6) ──
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: TextField(
               controller: _searchController,
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Cari alamat, jalan, tempat...',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF111827),
+              ),
+              decoration: InputDecoration(
+                hintText: 'Cari nama jalan, gang, perumahan, atau tempat...',
+                hintStyle: const TextStyle(
+                  fontSize: 13.5,
+                  color: Color(0xFF6B7280),
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: Color(0xFFFF5A00),
+                ),
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: Color(0xFFFF5A00),
+                    width: 1.5,
+                  ),
+                ),
               ),
               onChanged: (value) {
-                context.read<AddressSearchProvider>().searchAddress(value);
+                setState(() {});
+                context.read<AddressSearchProvider>().searchAddress(
+                  value,
+                  latitude: widget.biasLatitude,
+                  longitude: widget.biasLongitude,
+                );
               },
             ),
           ),
-
-          // ── Results ──
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
           Expanded(
             child: Consumer<AddressSearchProvider>(
               builder: (context, provider, child) {
-                // Loading state (PRD §32)
                 if (provider.isLoading) {
                   return const Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
+                        CircularProgressIndicator(color: Color(0xFFFF5A00)),
+                        SizedBox(height: 14),
                         Text(
-                          'Mencari alamat...',
-                          style: TextStyle(color: Colors.grey),
+                          'Mencari alamat detail...',
+                          style: TextStyle(color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   );
                 }
 
-                // Error state (PRD §34)
-                if (provider.errorMessage != null) {
+                if (provider.searchResults.isNotEmpty) {
+                  return ListView.separated(
+                    itemCount: provider.searchResults.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                    itemBuilder: (context, index) {
+                      final address = provider.searchResults[index];
+                      final title = _buildPrimaryTitle(address);
+                      final detail = _buildDetailSubtitle(address);
+
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        leading: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF4ED),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.location_on_outlined,
+                            color: Color(0xFFFF5A00),
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF111827),
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            detail,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF64748B),
+                              height: 1.35,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Color(0xFF94A3B8),
+                        ),
+                        onTap: () => _openMapPicker(initialAddress: address),
+                      );
+                    },
+                  );
+                }
+
+                if (provider.errorMessage != null ||
+                    _searchController.text.trim().length >= 3) {
+                  final isNetErr = provider.isNetworkError;
                   return Center(
-                    child: Padding(
+                    child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.search_off,
-                            size: 48,
-                            color: Colors.grey,
+                          Icon(
+                            isNetErr
+                                ? Icons.wifi_off_rounded
+                                : Icons.location_searching_rounded,
+                            size: 46,
+                            color: isNetErr
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFFFF5A00),
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            provider.errorMessage!,
+                            provider.errorMessage ??
+                                'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.',
                             style: const TextStyle(
                               fontSize: 14,
-                              color: Colors.grey,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF111827),
                             ),
                             textAlign: TextAlign.center,
                           ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Coba:\n• Periksa ejaan\n• Masukkan nama jalan\n• Masukkan nomor rumah',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
+                          const SizedBox(height: 6),
+                          Text(
+                            isNetErr
+                                ? 'Periksa koneksi internet Anda lalu coba lagi, atau tandai titik lokasi langsung pada peta.'
+                                : 'Contoh: Jalan Semolowaru, Gang Melati Sukolilo, atau Perumahan Wisma Waru Indah.',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF64748B),
                             ),
                             textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 18),
+                          if (isNetErr)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: OutlinedButton.icon(
+                                onPressed: () => context
+                                    .read<AddressSearchProvider>()
+                                    .searchAddress(
+                                      _searchController.text,
+                                      latitude: widget.biasLatitude,
+                                      longitude: widget.biasLongitude,
+                                      forceUpdate: true,
+                                    ),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Coba Lagi'),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF111827),
+                                  side: const BorderSide(
+                                    color: Color(0xFFCBD5E1),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ElevatedButton.icon(
+                            onPressed: () => _openMapPicker(),
+                            icon: const Icon(Icons.map_outlined),
+                            label: const Text('Pilih Lokasi pada Peta'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF5A00),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _openMapPicker(openManualFallback: true),
+                            icon: const Icon(
+                              Icons.edit_location_alt_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Isi Alamat Manual'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFF0095FC),
+                            ),
                           ),
                         ],
                       ),
@@ -115,107 +368,41 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
                   );
                 }
 
-                // Empty state (PRD §33)
-                if (provider.searchResults.isEmpty) {
-                  if (_searchController.text.length >= 3) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.location_off,
-                              size: 48,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Alamat tidak ditemukan',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Coba:\n• Periksa ejaan\n• Masukkan nama jalan\n• Masukkan nomor rumah\n• Pilih lokasi langsung di peta',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              onPressed: () async {
-                                final result = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const LocationPickerScreen(),
-                                  ),
-                                );
-                                if (result != null && context.mounted) {
-                                  Navigator.pop(context, result);
-                                }
-                              },
-                              icon: const Icon(Icons.map),
-                              label: const Text('Pilih Lokasi di Peta'),
-                            ),
-                          ],
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Ketik minimal 3 karakter untuk mencari nama jalan, gang, perumahan, atau wilayah.',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 13,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    );
-                  }
-
-                  return const Center(
-                    child: Text(
-                      'Masukkan minimal 3 karakter untuk mulai mencari.',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  );
-                }
-
-                // Search results (PRD §7)
-                return ListView.builder(
-                  itemCount: provider.searchResults.length,
-                  itemBuilder: (context, index) {
-                    final Address address = provider.searchResults[index];
-                    return ListTile(
-                      leading: const Icon(
-                        Icons.location_on,
-                        color: Colors.grey,
-                      ),
-                      title: Text(
-                        address.streetName ?? address.formattedAddress,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        [
-                          address.district,
-                          address.city,
-                          address.province,
-                        ].where((e) => e != null).join(', '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () async {
-                        // Navigate to location picker with selected address (PRD §13)
-                        final result = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => LocationPickerScreen(
-                              initialAddress: address,
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: () => _openMapPicker(),
+                          icon: const Icon(
+                            Icons.map_outlined,
+                            color: Color(0xFFFF5A00),
+                          ),
+                          label: const Text(
+                            'Pilih Titik Langsung di Peta',
+                            style: TextStyle(color: Color(0xFF111827)),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        );
-                        if (result != null && context.mounted) {
-                          Navigator.pop(context, result);
-                        }
-                      },
-                    );
-                  },
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),

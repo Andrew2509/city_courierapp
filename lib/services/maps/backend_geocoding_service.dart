@@ -14,6 +14,7 @@ import 'geocoding_service.dart';
 ///            → Nominatim → Photon → merged results
 class BackendGeocodingService implements GeocodingService {
   final http.Client client;
+  bool lastRequestFailed = false;
 
   // Backend base URL (same as ApiService)
   static String get _baseUrl => ApiService.baseUrl;
@@ -29,6 +30,38 @@ class BackendGeocodingService implements GeocodingService {
     double? longitude,
     int limit = 5,
   }) async {
+    return _queryEndpoint(
+      '/geocoding/search',
+      query,
+      latitude: latitude,
+      longitude: longitude,
+      limit: limit,
+    );
+  }
+
+  Future<List<Address>> autocompleteAddress(
+    String query, {
+    double? latitude,
+    double? longitude,
+    int limit = 6,
+  }) async {
+    return _queryEndpoint(
+      '/geocoding/autocomplete',
+      query,
+      latitude: latitude,
+      longitude: longitude,
+      limit: limit,
+    );
+  }
+
+  Future<List<Address>> _queryEndpoint(
+    String path,
+    String query, {
+    double? latitude,
+    double? longitude,
+    int limit = 5,
+  }) async {
+    lastRequestFailed = false;
     try {
       final queryParams = <String, String>{
         'q': query,
@@ -39,7 +72,7 @@ class BackendGeocodingService implements GeocodingService {
         queryParams['lng'] = longitude.toString();
       }
 
-      final uri = Uri.parse('$_baseUrl/geocoding/search').replace(
+      final uri = Uri.parse('$_baseUrl$path').replace(
         queryParameters: queryParams,
       );
 
@@ -56,9 +89,11 @@ class BackendGeocodingService implements GeocodingService {
           final List<dynamic> items = data['data'];
           return items.map((item) => _mapToAddress(item)).toList();
         }
+      } else if (response.statusCode >= 500) {
+        lastRequestFailed = true;
       }
     } catch (e) {
-      // Backend geocoding failed — return empty
+      lastRequestFailed = true;
     }
     return [];
   }
@@ -66,6 +101,7 @@ class BackendGeocodingService implements GeocodingService {
   // ── Reverse Geocoding ──────────────────────────────────────────────
   @override
   Future<Address?> reverseGeocode(double lat, double lng) async {
+    lastRequestFailed = false;
     try {
       final uri = Uri.parse('$_baseUrl/geocoding/reverse').replace(
         queryParameters: {
@@ -86,9 +122,11 @@ class BackendGeocodingService implements GeocodingService {
         if (data['success'] == true && data['data'] != null) {
           return _mapToAddress(data['data']);
         }
+      } else if (response.statusCode >= 500) {
+        lastRequestFailed = true;
       }
     } catch (e) {
-      // Backend reverse geocoding failed
+      lastRequestFailed = true;
     }
     return null;
   }
@@ -103,21 +141,25 @@ class BackendGeocodingService implements GeocodingService {
   Address _mapToAddress(Map<String, dynamic> data) {
     return Address(
       placeId: data['place_id']?.toString(),
-      osmType: data['osm_type'],
+      osmType: data['osm_type']?.toString(),
       osmId: data['osm_id']?.toString(),
-      formattedAddress: data['formatted_address'] ?? '',
-      houseNumber: data['house_number'],
-      streetName: data['street_name'],
-      neighbourhood: data['neighbourhood'],
-      village: data['village'],
-      district: data['district'],
-      city: data['city'],
-      province: data['province'],
-      postalCode: data['postal_code'],
-      country: data['country'],
+      formattedAddress: data['formatted_address']?.toString() ?? '',
+      houseNumber: data['house_number']?.toString(),
+      streetName: data['street_name']?.toString(),
+      neighbourhood: data['neighbourhood']?.toString(),
+      village: data['village']?.toString(),
+      district: data['district']?.toString(),
+      city: data['city']?.toString(),
+      province: data['province']?.toString(),
+      postalCode: data['postal_code']?.toString(),
+      country: data['country']?.toString(),
       latitude: (data['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (data['longitude'] as num?)?.toDouble() ?? 0.0,
-      locationSource: data['location_source'] ?? 'provider',
+      accuracy: (data['accuracy'] as num?)?.toDouble(),
+      locationSource: data['location_source']?.toString() ?? 'provider',
+      addressDetail: data['address_detail']?.toString(),
+      poiName: data['poi_name']?.toString(),
+      category: data['category']?.toString(),
     );
   }
 }

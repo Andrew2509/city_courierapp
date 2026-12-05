@@ -21,6 +21,9 @@ class Address {
   final String? poiName;
   final String? category;
 
+  bool get isManualAddress => locationSource == 'manual_user';
+  bool get hasStreetName => streetName != null && streetName!.trim().isNotEmpty;
+
   Address({
     this.id,
     this.placeId,
@@ -47,27 +50,27 @@ class Address {
 
   factory Address.fromJson(Map<String, dynamic> json) {
     return Address(
-      id: json['id'],
+      id: json['id']?.toString(),
       placeId: json['place_id']?.toString(),
-      osmType: json['osm_type'],
+      osmType: json['osm_type']?.toString(),
       osmId: json['osm_id']?.toString(),
-      formattedAddress: json['formatted_address'] ?? '',
-      houseNumber: json['house_number'],
-      streetName: json['street_name'],
-      neighbourhood: json['neighbourhood'],
-      village: json['village'],
-      district: json['district'],
-      city: json['city'],
-      province: json['province'],
-      postalCode: json['postal_code'],
-      country: json['country'],
+      formattedAddress: json['formatted_address']?.toString() ?? '',
+      houseNumber: json['house_number']?.toString(),
+      streetName: json['street_name']?.toString(),
+      neighbourhood: json['neighbourhood']?.toString(),
+      village: json['village']?.toString(),
+      district: json['district']?.toString(),
+      city: json['city']?.toString(),
+      province: json['province']?.toString(),
+      postalCode: json['postal_code']?.toString(),
+      country: json['country']?.toString(),
       latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
       accuracy: (json['accuracy'] as num?)?.toDouble(),
-      locationSource: json['location_source'] ?? 'provider',
-      addressDetail: json['address_detail'],
-      poiName: json['poi_name'],
-      category: json['category'],
+      locationSource: json['location_source']?.toString() ?? 'provider',
+      addressDetail: json['address_detail']?.toString(),
+      poiName: json['poi_name']?.toString(),
+      category: json['category']?.toString(),
     );
   }
 

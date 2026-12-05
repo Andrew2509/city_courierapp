@@ -58,13 +58,14 @@ void main() {
         limit: 5,
       );
 
-      // Verify query params
+      // Verify query params (omit unsupported lang=id on public Photon; bias via location_bias_scale)
       expect(requestedUri, isNotNull);
       expect(requestedUri!.queryParameters['q'], 'Semolowaru');
       expect(requestedUri!.queryParameters['lat'], '-7.278');
       expect(requestedUri!.queryParameters['lon'], '112.79');
+      expect(requestedUri!.queryParameters['location_bias_scale'], '0.35');
       expect(requestedUri!.queryParameters['limit'], '5');
-      expect(requestedUri!.queryParameters['lang'], 'id');
+      expect(requestedUri!.queryParameters.containsKey('lang'), isFalse);
       expect(requestedHeaders?['user-agent']?.contains('CityCourierApp'), isTrue);
 
       // Verify mapped Address

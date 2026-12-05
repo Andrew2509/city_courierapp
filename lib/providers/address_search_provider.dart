@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../core/config/map_config.dart';
 import '../data/models/address_model.dart';
 import '../services/maps/location_repository.dart';
-import 'dart:async';
-import '../core/config/map_config.dart';
 
 class AddressSearchProvider extends ChangeNotifier {
   final LocationRepository _locationRepository;
@@ -19,18 +19,38 @@ class AddressSearchProvider extends ChangeNotifier {
   String? _errorMessage;
   String? get errorMessage => _errorMessage;
 
+  bool _isNetworkError = false;
+  bool get isNetworkError => _isNetworkError;
+
   Timer? _debounce;
   String _currentQuery = '';
+  double? _lastLatitude;
+  double? _lastLongitude;
 
-  void searchAddress(String query, {bool forceUpdate = false}) {
-    if (query == _currentQuery && !forceUpdate) return;
-    _currentQuery = query;
+  void searchAddress(
+    String query, {
+    double? latitude,
+    double? longitude,
+    bool forceUpdate = false,
+  }) {
+    final trimmed = query.trim();
+    if (trimmed == _currentQuery &&
+        latitude == _lastLatitude &&
+        longitude == _lastLongitude &&
+        !forceUpdate) {
+      return;
+    }
+    _currentQuery = trimmed;
+    _lastLatitude = latitude;
+    _lastLongitude = longitude;
 
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
-    if (query.length < MapConfig.minSearchCharacters) {
+    if (trimmed.length < MapConfig.minSearchCharacters) {
       _searchResults = [];
       _errorMessage = null;
+      _isNetworkError = false;
+      _isLoading = false;
       notifyListeners();
       return;
     }
@@ -38,17 +58,33 @@ class AddressSearchProvider extends ChangeNotifier {
     _debounce = Timer(MapConfig.searchDebounceDuration, () async {
       _isLoading = true;
       _errorMessage = null;
+      _isNetworkError = false;
       notifyListeners();
 
       try {
-        _searchResults = await _locationRepository.searchAddress(query);
+        final results = await _locationRepository.searchAddress(
+          trimmed,
+          latitude: latitude,
+          longitude: longitude,
+          limit: 8,
+          minResults: 3,
+        );
 
-        if (_searchResults.isEmpty) {
-          _errorMessage = 'Alamat tidak ditemukan';
+        _searchResults = results;
+        _isNetworkError = _locationRepository.lastSearchHadNetworkError;
+
+        if (_isNetworkError && _searchResults.isEmpty) {
+          _errorMessage =
+              'Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.';
+        } else if (_searchResults.isEmpty) {
+          _errorMessage =
+              'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
         }
       } catch (e) {
         _searchResults = [];
-        _errorMessage = 'Terjadi kesalahan. Silakan coba lagi.';
+        _isNetworkError = true;
+        _errorMessage =
+            'Koneksi gagal saat mencari alamat. Periksa internet Anda atau pilih lokasi di peta.';
       } finally {
         _isLoading = false;
         notifyListeners();
@@ -57,9 +93,12 @@ class AddressSearchProvider extends ChangeNotifier {
   }
 
   void clearSearch() {
+    _debounce?.cancel();
     _currentQuery = '';
     _searchResults = [];
     _errorMessage = null;
+    _isNetworkError = false;
+    _isLoading = false;
     notifyListeners();
   }
 

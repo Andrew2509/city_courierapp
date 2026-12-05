@@ -8,6 +8,7 @@ import 'geocoding_service.dart';
 /// with proximity biasing and OpenStreetMap GeoJSON feature parsing.
 class PhotonGeocodingService implements GeocodingService {
   final http.Client client;
+  bool lastRequestFailed = false;
 
   PhotonGeocodingService({http.Client? client}) : client = client ?? http.Client();
 
@@ -18,15 +19,19 @@ class PhotonGeocodingService implements GeocodingService {
     double? longitude,
     int limit = 5,
   }) async {
+    lastRequestFailed = false;
     final queryParams = <String, String>{
       'q': query,
       'limit': limit.toString(),
-      'lang': 'id',
     };
+    if (MapConfig.photonLang != null && MapConfig.photonLang!.isNotEmpty) {
+      queryParams['lang'] = MapConfig.photonLang!;
+    }
 
     if (latitude != null && longitude != null) {
       queryParams['lat'] = latitude.toString();
       queryParams['lon'] = longitude.toString();
+      queryParams['location_bias_scale'] = '0.35';
     }
 
     final url = Uri.parse('${MapConfig.photonBaseUrl}/api').replace(
@@ -44,20 +49,29 @@ class PhotonGeocodingService implements GeocodingService {
         final features = data['features'] as List<dynamic>? ?? [];
         return features.map((item) => _mapPhotonToAddress(item)).toList();
       }
+      if (response.statusCode >= 500) {
+        lastRequestFailed = true;
+      }
     } catch (e) {
-      // Photon failed — caller should handle
+      lastRequestFailed = true;
     }
     return [];
   }
 
   @override
   Future<Address?> reverseGeocode(double lat, double lng) async {
+    lastRequestFailed = false;
     // Photon supports reverse geocoding via /reverse endpoint
-    final url = Uri.parse('${MapConfig.photonBaseUrl}/reverse').replace(queryParameters: {
+    final queryParams = <String, String>{
       'lat': lat.toString(),
       'lon': lng.toString(),
-      'lang': 'id',
-    });
+    };
+    if (MapConfig.photonLang != null && MapConfig.photonLang!.isNotEmpty) {
+      queryParams['lang'] = MapConfig.photonLang!;
+    }
+    final url = Uri.parse('${MapConfig.photonBaseUrl}/reverse').replace(
+      queryParameters: queryParams,
+    );
 
     try {
       final response = await client.get(url, headers: {
@@ -70,9 +84,11 @@ class PhotonGeocodingService implements GeocodingService {
         if (data['features'] != null && (data['features'] as List).isNotEmpty) {
           return _mapPhotonToAddress(data['features'][0]);
         }
+      } else if (response.statusCode >= 500) {
+        lastRequestFailed = true;
       }
     } catch (e) {
-      // Photon reverse failed
+      lastRequestFailed = true;
     }
     return null;
   }
@@ -92,8 +108,21 @@ class PhotonGeocodingService implements GeocodingService {
     final latitude = coords.length > 1 ? (coords[1] as num).toDouble() : 0.0;
 
     final name = properties['name'] as String?;
-    final street = properties['street'] as String?;
+    var street = properties['street'] as String?;
     final housenumber = properties['housenumber'] as String?;
+    final osmKey = (properties['osm_key'] as String? ?? '').toLowerCase();
+    final typeLower = (properties['type'] as String? ?? '').toLowerCase();
+    if ((street == null || street.trim().isEmpty) &&
+        name != null &&
+        name.trim().isNotEmpty &&
+        (typeLower == 'street' ||
+            osmKey == 'highway' ||
+            RegExp(
+              r'^(?:jl\.?|jln\.?|jalan|gg\.?|gang|perum\.?|perumahan|komp\.?|kompleks|blok)\b',
+              caseSensitive: false,
+            ).hasMatch(name.trim()))) {
+      street = name.trim();
+    }
     final village = (properties['locality'] ??
             properties['village'] ??
             properties['suburb'] ??
@@ -224,7 +253,7 @@ class PhotonGeocodingService implements GeocodingService {
       osmId: properties['osm_id']?.toString(),
       formattedAddress: formattedAddress,
       houseNumber: housenumber,
-      streetName: street ?? name,
+      streetName: street,
       neighbourhood: properties['neighbourhood'] as String?,
       village: village,
       district: district,

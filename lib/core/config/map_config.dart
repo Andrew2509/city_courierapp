@@ -1,14 +1,25 @@
 class MapConfig {
-  // Provider settings
-  static const String geocodingProvider = 'nominatim';
+  // Provider settings (configurable order: photon, backend, nominatim)
+  static const String geocodingProvider = 'photon';
+  static const List<String> geocodingProviderOrder = [
+    'photon',
+    'backend',
+    'nominatim',
+  ];
   static const String routingProvider = 'osrm';
 
   // API Endpoints — Nominatim
   // IMPORTANT: Replace with self-hosted instances for production.
   static const String nominatimBaseUrl = 'https://nominatim.openstreetmap.org';
 
-  // API Endpoints — Photon (fallback geocoding)
+  // API Endpoints — Photon (primary autocomplete & fallback reverse)
   static const String photonBaseUrl = 'https://photon.komoot.io';
+  // Komoot public Photon only compiles major languages (en/de/fr/default);
+  // keep null so local Indonesian OSM names are returned without HTTP 400.
+  static const String? photonLang = null;
+
+  // Nominatim Public Usage Policy minimum spacing between direct calls
+  static const Duration nominatimMinInterval = Duration(milliseconds: 1100);
 
   // API Endpoints — OSRM (direct fallback routing)
   static const String osrmBaseUrl = 'https://router.project-osrm.org';
