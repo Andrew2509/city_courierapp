@@ -209,8 +209,8 @@ void main() {
       final textFields = find.byType(TextField);
       expect(textFields, findsAtLeastNWidgets(2));
 
-      final senderField = tester.widget<TextField>(textFields.at(0));
-      final receiverField = tester.widget<TextField>(textFields.at(1));
+      final senderField = tester.widget<TextField>(textFields.first);
+      final receiverField = tester.widget<TextField>(textFields.last);
 
       senderField.controller!.text = 'Budi (0812...)';
       receiverField.controller!.text = 'Siti (0856...)';

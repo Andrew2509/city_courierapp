@@ -16,12 +16,20 @@ class EditProfileScreen extends StatefulWidget {
     String? address,
     String? photoPath,
   })? onSaveProfile;
+  final Future<Map<String, dynamic>> Function({
+    required String name,
+    String? email,
+    String? address,
+    String? photoPath,
+    Map<String, dynamic>? addressMetadata,
+  })? onSaveProfileWithAddress;
 
   const EditProfileScreen({
     super.key,
     required this.userData,
     this.locationRepository,
     this.onSaveProfile,
+    this.onSaveProfileWithAddress,
   });
 
   @override
@@ -32,6 +40,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _emailController;
   late TextEditingController _addressController;
+  late TextEditingController _addressNotesController;
   late TextEditingController _phoneController;
   late TextEditingController _otpController;
   File? _pickedImage;
@@ -93,9 +102,42 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       email = '';
     }
     _emailController = TextEditingController(text: email);
-    _addressController = TextEditingController(
-      text: (widget.userData['address'] ?? '').toString(),
+    final Map<String, dynamic>? primaryAddr =
+        widget.userData['primary_address'] is Map
+            ? Map<String, dynamic>.from(
+                widget.userData['primary_address'] as Map,
+              )
+            : null;
+    final initialAddressText =
+        (widget.userData['address'] ?? primaryAddr?['address'] ?? '')
+            .toString();
+    _addressController = TextEditingController(text: initialAddressText);
+    _addressNotesController = TextEditingController(
+      text: (primaryAddr?['notes'] ?? widget.userData['address_notes'] ?? '')
+          .toString(),
     );
+
+    if (primaryAddr != null) {
+      final pLat = _parseCoordinate(primaryAddr['latitude']);
+      final pLng = _parseCoordinate(primaryAddr['longitude']);
+      if (pLat != null && pLng != null && !(pLat == 0 && pLng == 0)) {
+        _selectedAddressModel = Address(
+          latitude: pLat,
+          longitude: pLng,
+          formattedAddress: (primaryAddr['address'] ?? initialAddressText)
+              .toString(),
+          streetName: primaryAddr['street_name']?.toString(),
+          houseNumber: primaryAddr['house_number']?.toString(),
+          village: primaryAddr['village_name']?.toString(),
+          district: primaryAddr['subdistrict_name']?.toString(),
+          city: primaryAddr['city_name']?.toString(),
+          province: primaryAddr['province_name']?.toString(),
+          postalCode: primaryAddr['postal_code']?.toString(),
+          locationSource: 'provider',
+        );
+      }
+    }
+
     final initialPhone = (widget.userData['phone'] ?? '').toString();
     _phoneController = TextEditingController(text: initialPhone);
     _otpController = TextEditingController();
@@ -121,6 +163,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _addressController.dispose();
+    _addressNotesController.dispose();
     _phoneController.dispose();
     _otpController.dispose();
     super.dispose();
@@ -293,6 +336,57 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
+  Map<String, dynamic>? _buildAddressMetadata() {
+    final trimmedAddr = _addressController.text.trim();
+    if (trimmedAddr.isEmpty) return null;
+
+    final meta = <String, dynamic>{};
+    final model = _selectedAddressModel;
+    if (model != null) {
+      if (model.streetName != null && model.streetName!.trim().isNotEmpty) {
+        meta['street_name'] = model.streetName!.trim();
+      }
+      if (model.houseNumber != null && model.houseNumber!.trim().isNotEmpty) {
+        meta['house_number'] = model.houseNumber!.trim();
+      }
+      final village = model.village ?? model.neighbourhood;
+      if (village != null && village.trim().isNotEmpty) {
+        meta['village_name'] = village.trim();
+      }
+      if (model.district != null && model.district!.trim().isNotEmpty) {
+        meta['subdistrict_name'] = model.district!.trim();
+      }
+      if (model.city != null && model.city!.trim().isNotEmpty) {
+        meta['city_name'] = model.city!.trim();
+      }
+      if (model.province != null && model.province!.trim().isNotEmpty) {
+        meta['province_name'] = model.province!.trim();
+      }
+      if (model.postalCode != null && model.postalCode!.trim().isNotEmpty) {
+        meta['postal_code'] = model.postalCode!.trim();
+      }
+      if (!(model.latitude == 0 && model.longitude == 0)) {
+        meta['latitude'] = model.latitude;
+        meta['longitude'] = model.longitude;
+      }
+      if (model is LocationPickerResult && model.rajaOngkirMatch != null) {
+        final m = model.rajaOngkirMatch!;
+        if (m['province_id'] != null) meta['province_id'] = m['province_id'];
+        if (m['city_id'] != null) meta['city_id'] = m['city_id'];
+        if (m['district_id'] != null || m['subdistrict_id'] != null) {
+          meta['subdistrict_id'] = m['subdistrict_id'] ?? m['district_id'];
+        }
+      }
+    }
+
+    final notes = _addressNotesController.text.trim();
+    if (notes.isNotEmpty) {
+      meta['notes'] = notes;
+    }
+
+    return meta.isEmpty ? null : meta;
+  }
+
   Future<void> _handleSave() async {
     if (_nameController.text.trim().isEmpty) {
       _showSnackBar('Nama tidak boleh kosong', Colors.red);
@@ -307,20 +401,54 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
 
+    final trimmedAddress = _addressController.text.trim();
+    if (trimmedAddress.isNotEmpty && trimmedAddress.length < 5) {
+      _showSnackBar(
+        'Alamat belum lengkap. Mohon pilih lokasi dari peta atau lengkapi alamat tempat tinggal Anda.',
+        Colors.red,
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     try {
-      final saveProfile = widget.onSaveProfile ?? ApiService.updateProfileResult;
-      final result = await saveProfile(
-        name: _nameController.text.trim(),
-        email: _isGoogleEmail ? null : _emailController.text.trim(),
-        address: _addressController.text.trim(),
-        photoPath: _pickedImage?.path,
-      );
+      final addressMetadata = _buildAddressMetadata();
+      final Map<String, dynamic> result;
+
+      if (widget.onSaveProfileWithAddress != null) {
+        result = await widget.onSaveProfileWithAddress!(
+          name: _nameController.text.trim(),
+          email: _isGoogleEmail ? null : _emailController.text.trim(),
+          address: trimmedAddress,
+          photoPath: _pickedImage?.path,
+          addressMetadata: addressMetadata,
+        );
+      } else if (widget.onSaveProfile != null) {
+        result = await widget.onSaveProfile!(
+          name: _nameController.text.trim(),
+          email: _isGoogleEmail ? null : _emailController.text.trim(),
+          address: trimmedAddress,
+          photoPath: _pickedImage?.path,
+        );
+      } else {
+        result = await ApiService.updateProfileResult(
+          name: _nameController.text.trim(),
+          email: _isGoogleEmail ? null : _emailController.text.trim(),
+          address: trimmedAddress,
+          photoPath: _pickedImage?.path,
+          addressMetadata: addressMetadata,
+        );
+      }
 
       if (mounted) {
         if (result['success'] == true) {
-          _showSnackBar('Profil berhasil diperbarui', Colors.green);
+          final successMessage = (result['message']?.toString().trim().isNotEmpty == true)
+              ? result['message'].toString()
+              : (trimmedAddress.isNotEmpty
+                  ? 'Profil & alamat utama Rumah berhasil disimpan ke Alamat Favorit'
+                  : 'Profil berhasil diperbarui');
+          _showSnackBar(successMessage, const Color(0xFF16A34A));
           Navigator.pop(context, true); // Return true to refresh parent
         } else {
           _showSnackBar(
@@ -789,6 +917,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               fillColor: Colors.white,
             ),
           ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          key: const Key('edit_profile_primary_address_notice'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF7ED),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFED7AA)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.home_outlined,
+                  size: 16,
+                  color: Color(0xFFFF5A00),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Alamat tempat tinggal yang kamu simpan akan otomatis menjadi alamat utama Rumah dan masuk ke Alamat Favorit.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: slate700,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        _buildTextField(
+          label: 'Catatan / Patokan Alamat (Opsional)',
+          controller: _addressNotesController,
+          icon: Icons.sticky_note_2_outlined,
+          hint: 'Contoh: Pagar hitam sebelah apotek, titip ke satpam',
         ),
       ],
     );

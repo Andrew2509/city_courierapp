@@ -64,101 +64,86 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFFEC5B13);
-    final bgLight = const Color(0xFFFFFFFF);
-    final bgDark = const Color(0xFF0F172A);
+    const primaryColor = Color(0xFFEA580C);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    isDarkMode = dark;
+    final bgColor = dark ? const Color(0xFF0F172A) : Colors.white;
+    final dividerColor =
+        dark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9);
 
-    return Theme(
-      data: isDarkMode
-          ? ThemeData.dark().copyWith(
-              scaffoldBackgroundColor: bgDark,
-              colorScheme: ColorScheme.dark(
-                primary: primaryColor,
-                surface: const Color(0xFF1E293B),
-              ),
-            )
-          : ThemeData.light().copyWith(
-              scaffoldBackgroundColor: bgLight,
-              colorScheme: ColorScheme.light(
-                primary: primaryColor,
-                surface: Colors.white,
-              ),
-            ),
-      child: Scaffold(
-        backgroundColor: isDarkMode ? bgDark : bgLight,
-        body: Column(
+    return Scaffold(
+      backgroundColor: bgColor,
+      body: SafeArea(
+        child: Column(
           children: [
-            _buildHeader(context, primaryColor),
+            _buildHeader(context, dark),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 24),
-
                     // 1. Nama Lengkap
                     _buildInputField(
                       controller: nameController,
                       label: 'Nama Lengkap',
                       hintText: 'Masukkan nama lengkap',
-                      icon: Icons.person_outline,
-                      isDarkMode: isDarkMode,
-                      primaryColor: primaryColor,
+                      icon: Icons.person_outline_rounded,
+                      isDarkMode: dark,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
                     // 2. Nomor Telepon
                     _buildInputField(
                       controller: phoneController,
                       label: 'Nomor Telepon',
                       hintText: 'Contoh: 081234567890',
-                      icon: Icons.call_outlined,
+                      icon: Icons.phone_outlined,
                       keyboardType: TextInputType.phone,
-                      isDarkMode: isDarkMode,
-                      primaryColor: primaryColor,
+                      isDarkMode: dark,
                     ),
-                    const SizedBox(height: 20),
 
-                    // 3. Alamat Lengkap with [📍 Pilih dari Peta]
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: dividerColor,
+                      ),
+                    ),
+
+                    // 3. Alamat Lengkap + Pilih dari Peta
                     _buildAddressField(
                       context: context,
                       controller: addressController,
                       label: 'Alamat Lengkap',
-                      hintText: 'Masukkan alamat lengkap (Nama Jalan, No Rumah, RT/RW)',
-                      icon: Icons.home_outlined,
-                      maxLines: 3,
-                      isDarkMode: isDarkMode,
+                      hintText:
+                          'Masukkan alamat lengkap\n(Nama jalan, No. Rumah, RT/RW)',
+                      isDarkMode: dark,
                       primaryColor: primaryColor,
                     ),
+                    const SizedBox(height: 18),
 
-                    const SizedBox(height: 20),
-
-                    // 4. Field Wilayah RajaOngkir (No green, match image)
+                    // 4. Wilayah
                     _buildRegionField(
                       context: context,
-                      isDarkMode: isDarkMode,
-                      primaryColor: primaryColor,
+                      isDarkMode: dark,
                     ),
+                    const SizedBox(height: 18),
 
-                    const SizedBox(height: 16),
-
-                    // 4b. Kode Pos (opsional / terisi otomatis dari wilayah)
+                    // 5. Kode Pos (Opsional)
                     _buildInputField(
                       controller: postalCodeController,
                       label: 'Kode Pos (Opsional)',
-                      hintText: 'Contoh: 12110',
-                      icon: Icons.markunread_mailbox_outlined,
+                      hintText: 'Contoh: 60119',
+                      icon: Icons.mail_outline_rounded,
                       keyboardType: TextInputType.number,
-                      isDarkMode: isDarkMode,
-                      primaryColor: primaryColor,
+                      isDarkMode: dark,
                     ),
-
                     const SizedBox(height: 28),
 
-                    // 5. Tombol Simpan
+                    // 6. Tombol Simpan
                     _buildSaveButton(primaryColor),
-                    const SizedBox(height: 40),
                   ],
                 ),
               ),
@@ -169,52 +154,50 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, Color primaryColor) {
-    return Container(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 24,
-        bottom: 28,
-        left: 24,
-        right: 24,
-      ),
-      decoration: BoxDecoration(
-        color: primaryColor,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withOpacity(0.2),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildHeader(BuildContext context, bool dark) {
+    final titleColor = dark ? Colors.white : const Color(0xFF111827);
+    final subtitleColor =
+        dark ? Colors.grey.shade400 : const Color(0xFF4B5563);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 20, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Icon(Icons.arrow_back, color: Colors.white, size: 24),
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(Icons.arrow_back_rounded, color: titleColor, size: 24),
+            padding: const EdgeInsets.all(8),
+            constraints: const BoxConstraints(),
           ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title,
+                    style: TextStyle(
+                      color: titleColor,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    widget.subtitle,
+                    style: TextStyle(
+                      color: subtitleColor,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(
-                widget.subtitle,
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.85),
-                  fontSize: 12,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -229,62 +212,60 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
     required bool isDarkMode,
-    required Color primaryColor,
   }) {
+    final labelColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final fillColor =
+        isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF6F7F9);
+    final borderColor =
+        isDarkMode ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE5E7EB);
+    final iconColor =
+        isDarkMode ? Colors.grey.shade400 : const Color(0xFF4B5563);
+    final hintColor =
+        isDarkMode ? Colors.grey.shade500 : const Color(0xFF6B7280);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             label,
             style: TextStyle(
-              color: isDarkMode ? Colors.grey.shade300 : Colors.grey.shade700,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
+              color: labelColor,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: isDarkMode
-                ? const Color(0xFF0F172A).withOpacity(0.5)
-                : Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDarkMode ? Colors.grey.shade800 : Colors.grey.shade200,
-            ),
+            color: fillColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor),
           ),
           child: TextField(
             controller: controller,
             maxLines: maxLines,
             keyboardType: keyboardType,
             style: TextStyle(
-              color: isDarkMode ? Colors.white : Colors.black87,
+              color: isDarkMode ? Colors.white : const Color(0xFF111827),
               fontSize: 14,
             ),
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: TextStyle(
-                color: isDarkMode ? Colors.grey.shade600 : Colors.grey.shade400,
-                fontSize: 14,
+                color: hintColor,
+                fontSize: 13.5,
               ),
-              prefixIcon: Padding(
-                padding: EdgeInsets.only(
-                  bottom: maxLines > 1 ? (maxLines * 16.0) - 24 : 0,
-                ),
-                child: Icon(
-                  icon,
-                  color: isDarkMode
-                      ? Colors.grey.shade500
-                      : Colors.grey.shade400,
-                  size: 20,
-                ),
+              prefixIcon: Icon(
+                icon,
+                color: iconColor,
+                size: 20,
               ),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 16,
+                horizontal: 14,
+                vertical: 14,
               ),
             ),
           ),
@@ -293,54 +274,58 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
     );
   }
 
-  // ── Alamat Lengkap with [📍 Pilih dari Peta] Button ────────────────
+  // ── Alamat Lengkap dengan tombol 📍 Pilih dari Peta ────────────────
   Widget _buildAddressField({
     required BuildContext context,
     TextEditingController? controller,
     required String label,
     required String hintText,
-    required IconData icon,
     int maxLines = 3,
     required bool isDarkMode,
     required Color primaryColor,
   }) {
+    final labelColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final fillColor =
+        isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF6F7F9);
+    final borderColor =
+        isDarkMode ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE5E7EB);
+    final iconColor =
+        isDarkMode ? Colors.grey.shade400 : const Color(0xFF4B5563);
+    final hintColor =
+        isDarkMode ? Colors.grey.shade500 : const Color(0xFF6B7280);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          padding: const EdgeInsets.only(bottom: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 label,
                 style: TextStyle(
-                  color: isDarkMode ? Colors.grey.shade300 : const Color(0xFF374151),
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
+                  color: labelColor,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              // Tombol Header: 📍 Pilih dari Peta (pill peach/orange matching screenshot)
               InkWell(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(8),
                 onTap: _openLocationPicker,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF1EB),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.location_on, size: 14, color: Color(0xFFEC5B13)),
-                      SizedBox(width: 4),
+                      Icon(Icons.location_on, size: 15, color: primaryColor),
+                      const SizedBox(width: 4),
                       Text(
                         'Pilih dari Peta',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFEC5B13),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: primaryColor,
                         ),
                       ),
                     ],
@@ -352,56 +337,40 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
         ),
         Container(
           decoration: BoxDecoration(
-            color: isDarkMode
-                ? const Color(0xFF0F172A).withOpacity(0.5)
-                : const Color(0xFFF9FAFB),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDarkMode ? Colors.grey.shade800 : const Color(0xFFE5E7EB),
-            ),
+            color: fillColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: borderColor),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(
                 Icons.home_outlined,
-                color: isDarkMode ? Colors.grey.shade500 : const Color(0xFF9CA3AF),
-                size: 24,
+                color: iconColor,
+                size: 21,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: controller,
                   maxLines: maxLines,
-                  minLines: 1,
+                  minLines: 2,
                   style: TextStyle(
-                    color: isDarkMode ? Colors.white : const Color(0xFF1F2937),
+                    color: isDarkMode ? Colors.white : const Color(0xFF111827),
                     fontSize: 13.5,
-                    height: 1.35,
+                    height: 1.4,
                   ),
                   decoration: InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                     hintText: _isLoadingMap ? 'Membuka Peta...' : hintText,
                     hintStyle: TextStyle(
-                      color: isDarkMode ? Colors.grey.shade600 : const Color(0xFF9CA3AF),
-                      fontSize: 13,
+                      color: hintColor,
+                      fontSize: 13.5,
+                      height: 1.4,
                     ),
                     border: InputBorder.none,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: _openLocationPicker,
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.all(4.0),
-                  child: Icon(
-                    Icons.location_on,
-                    color: Color(0xFFEC5B13),
-                    size: 24,
                   ),
                 ),
               ),
@@ -412,128 +381,104 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
     );
   }
 
-  // ── Field Wilayah (No green color, matches screenshot) ──
+  // ── Field Wilayah ──────────────────────────────────────────────────
   Widget _buildRegionField({
     required BuildContext context,
     required bool isDarkMode,
-    required Color primaryColor,
   }) {
     String regionTitle = '';
     if (selectedCity != null) {
       final parts = <String>[];
-      final prov = selectedCity!['provinsi_name'] ?? selectedCity!['province_name'] ?? selectedAddressModel?.province;
-      final kab = selectedCity!['kabupaten_name'] ?? selectedCity!['city_name'] ?? selectedAddressModel?.city;
-      final kec = selectedCity!['kecamatan_name'] ?? selectedCity!['district_name'] ?? selectedAddressModel?.district;
+      final prov = selectedCity!['provinsi_name'] ??
+          selectedCity!['province_name'] ??
+          selectedAddressModel?.province;
+      final kab = selectedCity!['kabupaten_name'] ??
+          selectedCity!['city_name'] ??
+          selectedAddressModel?.city;
+      final kec = selectedCity!['kecamatan_name'] ??
+          selectedCity!['district_name'] ??
+          selectedAddressModel?.district;
       final kel = selectedCity!['kelurahan_name'] ??
-                  (selectedCity!['subdistrict_name'] != selectedCity!['kecamatan_name'] &&
-                   selectedCity!['subdistrict_name'] != selectedCity!['district_name']
-                      ? selectedCity!['subdistrict_name']
-                      : null) ??
-                  selectedCity!['village'] ??
-                  selectedAddressModel?.village ??
-                  selectedAddressModel?.neighbourhood;
-      final zip = selectedCity!['postal_code'] ?? selectedCity!['zip_code'] ?? selectedAddressModel?.postalCode;
+          (selectedCity!['subdistrict_name'] != selectedCity!['kecamatan_name'] &&
+                  selectedCity!['subdistrict_name'] !=
+                      selectedCity!['district_name']
+              ? selectedCity!['subdistrict_name']
+              : null) ??
+          selectedCity!['village'] ??
+          selectedAddressModel?.village ??
+          selectedAddressModel?.neighbourhood;
+      final zip = selectedCity!['postal_code'] ??
+          selectedCity!['zip_code'] ??
+          selectedAddressModel?.postalCode;
 
-      // Membersihkan prefix administratif agar rapi
       String cleanPart(dynamic val) {
         if (val == null) return '';
         String s = val.toString().trim();
-        s = s.replaceAll(
-          RegExp(r'^(provinsi|prov\.|kota\s+administrasi|kabupaten\s+administrasi|kabupaten|kab\.|kota|kecamatan|kec\.|kelurahan|kel\.|desa)\s+', caseSensitive: false),
-          '',
-        ).trim();
+        s = s
+            .replaceAll(
+              RegExp(
+                r'^(provinsi|prov\.|kota\s+administrasi|kabupaten\s+administrasi|kabupaten|kab\.|kota|kecamatan|kec\.|kelurahan|kel\.|desa)\s+',
+                caseSensitive: false,
+              ),
+              '',
+            )
+            .trim();
         return s;
       }
 
-      // 1. Provinsi
-      final provClean = cleanPart(prov);
-      if (provClean.isNotEmpty) {
-        parts.add(provClean);
-      }
-
-      // 2. Kota / Kabupaten
-      final kabClean = cleanPart(kab);
-      if (kabClean.isNotEmpty && !parts.any((p) => p.toLowerCase() == kabClean.toLowerCase())) {
-        parts.add(kabClean);
-      }
-
-      // 3. Kecamatan
-      final kecClean = cleanPart(kec);
-      if (kecClean.isNotEmpty && !parts.any((p) => p.toLowerCase() == kecClean.toLowerCase())) {
-        parts.add(kecClean);
-      }
-
-      // 4. Kelurahan / Desa
-      final kelClean = cleanPart(kel);
-      if (kelClean.isNotEmpty && !parts.any((p) => p.toLowerCase() == kelClean.toLowerCase())) {
-        parts.add(kelClean);
-      }
-
-      // 5. Kode Pos
-      if (zip != null && zip.toString().trim().isNotEmpty) {
-        final zipStr = zip.toString().trim();
-        if (!parts.contains(zipStr)) {
-          parts.add(zipStr);
+      for (final raw in [kel, kec, kab, prov, zip]) {
+        final c = cleanPart(raw);
+        if (c.isNotEmpty &&
+            !parts.any((p) => p.toLowerCase() == c.toLowerCase())) {
+          parts.add(c);
         }
       }
 
       regionTitle = parts.isNotEmpty
-          ? parts.join(', ').toUpperCase()
-          : (selectedCity!['city_name'] ?? 'WILAYAH').toString().toUpperCase();
+          ? parts.join(', ')
+          : (selectedCity!['city_name'] ?? 'Wilayah').toString();
     }
+
+    final labelColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final fillColor =
+        isDarkMode ? const Color(0xFF1E293B) : const Color(0xFFF6F7F9);
+    final borderColor =
+        isDarkMode ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE5E7EB);
+    final iconColor =
+        isDarkMode ? Colors.grey.shade400 : const Color(0xFF4B5563);
+    final hintColor =
+        isDarkMode ? Colors.grey.shade500 : const Color(0xFF6B7280);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Wilayah',
-                style: TextStyle(
-                  color: isDarkMode ? Colors.grey.shade300 : const Color(0xFF374151),
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              InkWell(
-                onTap: _openManualRegionPicker,
-                child: const Text(
-                  'Ubah Wilayah',
-                  style: TextStyle(
-                    color: Color(0xFFEC5B13),
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Wilayah',
+            style: TextStyle(
+              color: labelColor,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-
-        // Box Wilayah (Light grey, no green!)
         GestureDetector(
           onTap: _openManualRegionPicker,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: isDarkMode
-                  ? const Color(0xFF0F172A).withOpacity(0.5)
-                  : const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDarkMode ? Colors.grey.shade800 : const Color(0xFFE5E7EB),
-              ),
+              color: fillColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.apartment_rounded,
-                  color: const Color(0xFF9CA3AF),
-                  size: 24,
+                  Icons.map_outlined,
+                  color: iconColor,
+                  size: 20,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -543,46 +488,45 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
                       Text(
                         regionTitle.isNotEmpty
                             ? regionTitle
-                            : 'PILIH KELURAHAN ATAU KECAMATAN',
+                            : 'Pilih Kelurahan atau Kecamatan',
                         style: TextStyle(
                           color: regionTitle.isNotEmpty
-                              ? (isDarkMode ? Colors.white : const Color(0xFF111827))
-                              : const Color(0xFF9CA3AF),
+                              ? (isDarkMode
+                                  ? Colors.white
+                                  : const Color(0xFF111827))
+                              : hintColor,
                           fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: regionTitle.isNotEmpty
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           height: 1.35,
                         ),
-                        maxLines: 4,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _isAutoMatchedRegion
-                            ? '✓ Wilayah terdeteksi otomatis'
-                            : (selectedCity != null
-                                ? '✓ Wilayah dipilih manual'
-                                : 'Pilih dari peta atau klik Ubah Wilayah'),
-                        style: TextStyle(
-                          color: isDarkMode ? Colors.grey.shade400 : const Color(0xFF6B7280),
-                          fontSize: 11.5,
+                      if (regionTitle.isNotEmpty && _isAutoMatchedRegion) ...[
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Wilayah terdeteksi otomatis dari peta',
+                          style: TextStyle(
+                            color: Color(0xFF16A34A),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
                 Icon(
-                  Icons.keyboard_arrow_down,
-                  color: isDarkMode
-                      ? Colors.grey.shade500
-                      : const Color(0xFF9CA3AF),
+                  Icons.chevron_right_rounded,
+                  color: iconColor,
                   size: 22,
                 ),
               ],
             ),
           ),
         ),
-
-        // Fallback Warning jika wilayah belum dapat dicocokkan otomatis (Section 6)
         if (_showUnmatchedWarning && selectedCity == null)
           Container(
             margin: const EdgeInsets.only(top: 10),
@@ -790,42 +734,45 @@ class _AddSenderScreenState extends State<AddSenderScreen> {
       },
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        height: 52,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _isSaving ? primaryColor.withOpacity(0.6) : primaryColor,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: primaryColor.withOpacity(0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: _isSaving
+              ? primaryColor.withValues(alpha: 0.65)
+              : primaryColor,
+          borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _isSaving
-                ? const SizedBox(
+        child: _isSaving
+            ? const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: Colors.white,
                     ),
-                  )
-                : const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              _isSaving ? 'Menyimpan...' : 'Gunakan & Simpan Lokasi',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'Menyimpan...',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              )
+            : const Text(
+                'Gunakan & Simpan Lokasi',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

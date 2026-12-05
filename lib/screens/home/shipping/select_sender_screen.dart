@@ -34,8 +34,9 @@ class _SelectSenderScreenState extends State<SelectSenderScreen> {
 
   Future<void> _loadAddresses() async {
     setState(() => _isLoading = true);
-    final result =
+    final raw =
         await (widget.addressesFetcher ?? AddressService.getAddresses)();
+    final result = AddressService.deduplicateAddresses(raw);
     if (mounted) {
       setState(() {
         _addresses = result;
@@ -53,6 +54,7 @@ class _SelectSenderScreenState extends State<SelectSenderScreen> {
       final q = _searchQuery.toLowerCase();
       list = list
           .where((a) =>
+              (a['label'] ?? '').toString().toLowerCase().contains(q) ||
               (a['name'] ?? '').toString().toLowerCase().contains(q) ||
               (a['phone'] ?? '').toString().toLowerCase().contains(q) ||
               (a['address'] ?? '').toString().toLowerCase().contains(q))
@@ -326,11 +328,18 @@ class _SelectSenderScreenState extends State<SelectSenderScreen> {
     bool isDarkMode,
     Color primaryColor,
   ) {
-    final name = sender['name'] ?? '';
-    final phone = sender['phone'] ?? '';
-    final address = sender['address'] ?? sender['city_name'] ?? '';
+    final name = (sender['name'] ?? '').toString();
+    final phone = (sender['phone'] ?? '').toString();
+    final address = (sender['address'] ?? sender['city_name'] ?? '').toString();
     final isFavorite = sender['is_favorite'] == true;
-    // Normalize for pickup_screen compatibility
+    final isDefault = sender['is_default'] == true;
+    final labelText = (sender['label'] ?? '').toString().trim();
+    final isHome =
+        labelText.toLowerCase() == 'rumah' || sender['is_profile_home'] == true;
+    final displayLabel =
+        labelText.isNotEmpty ? labelText : (isHome ? 'Rumah' : '');
+
+    // Normalize for pickup_screen compatibility (memilih alamat TIDAK mengubah is_default)
     final normalized = {
       ...sender,
       'isFavorite': isFavorite,
@@ -345,34 +354,89 @@ class _SelectSenderScreenState extends State<SelectSenderScreen> {
           color: isDarkMode ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDarkMode ? Colors.grey.shade700 : Colors.grey.shade50,
+            color: isDefault
+                ? primaryColor.withValues(alpha: 0.45)
+                : (isDarkMode ? Colors.grey.shade700 : Colors.grey.shade200),
+            width: isDefault ? 1.3 : 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
               width: 48,
               height: 48,
               decoration: BoxDecoration(
                 color: isDarkMode
-                    ? primaryColor.withOpacity(0.2)
+                    ? primaryColor.withValues(alpha: 0.2)
                     : Colors.orange.shade50,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.person, color: primaryColor, size: 24),
+              child: Icon(
+                isHome ? Icons.home_rounded : Icons.person,
+                color: primaryColor,
+                size: 24,
+              ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (displayLabel.isNotEmpty || isDefault) ...[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (displayLabel.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: primaryColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              displayLabel,
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        if (isDefault)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'Alamat Utama',
+                              style: TextStyle(
+                                color: Color(0xFF0095FC),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                  ],
                   Text(
                     name,
                     style: TextStyle(
@@ -382,26 +446,28 @@ class _SelectSenderScreenState extends State<SelectSenderScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    phone,
-                    style: TextStyle(
-                      color: isDarkMode
-                          ? Colors.grey.shade400
-                          : Colors.grey.shade500,
-                      fontSize: 12,
+                  if (phone.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      phone,
+                      style: TextStyle(
+                        color: isDarkMode
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade500,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     address,
                     style: TextStyle(
                       color: isDarkMode
-                          ? Colors.grey.shade500
-                          : Colors.grey.shade400,
+                          ? Colors.grey.shade400
+                          : Colors.grey.shade600,
                       fontSize: 12,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

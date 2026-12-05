@@ -226,13 +226,14 @@ class ApiService {
     }
   }
 
-  /// Simpan profil (nama, email opsional, alamat, foto). Nomor telepon tidak
-  /// pernah dikirim di sini karena harus lewat verifikasi OTP backend.
+  /// Simpan profil (nama, email opsional, alamat + metadata alamat terstruktur, foto).
+  /// Nomor telepon tidak pernah dikirim di sini karena harus lewat verifikasi OTP backend.
   static Future<Map<String, dynamic>> updateProfileResult({
     required String name,
     String? email,
     String? address,
     String? photoPath,
+    Map<String, dynamic>? addressMetadata,
   }) async {
     try {
       final token = await TokenStore.read();
@@ -258,6 +259,17 @@ class ApiService {
       }
       if (address != null) request.fields['address'] = address;
 
+      if (addressMetadata != null) {
+        for (final entry in addressMetadata.entries) {
+          final val = entry.value;
+          if (val == null) continue;
+          final str = val.toString().trim();
+          if (str.isNotEmpty) {
+            request.fields[entry.key] = str;
+          }
+        }
+      }
+
       if (photoPath != null) {
         request.files.add(
           await http.MultipartFile.fromPath('photo', photoPath),
@@ -271,10 +283,13 @@ class ApiService {
       final data = _decodeBody(response.body);
 
       if (response.statusCode == 200 && data['success'] == true) {
+        final payload = data['data'];
         return {
           'success': true,
           'message': data['message'] ?? 'Profil berhasil diperbarui.',
-          'data': data['data'],
+          'data': payload,
+          if (payload is Map && payload['primary_address'] != null)
+            'primary_address': payload['primary_address'],
         };
       }
 
@@ -282,6 +297,7 @@ class ApiService {
         'success': false,
         'message': data['message'] ?? 'Gagal memperbarui profil.',
         if (data['code'] != null) 'code': data['code'],
+        if (data['errors'] != null) 'errors': data['errors'],
       };
     } catch (e) {
       print('Error updateProfileResult: $e');
@@ -367,6 +383,7 @@ class ApiService {
     String otp, {
     String? name,
     String? address,
+    Map<String, dynamic>? addressMetadata,
   }) async {
     try {
       final token = await TokenStore.read();
@@ -378,6 +395,20 @@ class ApiService {
         };
       }
 
+      final body = <String, dynamic>{
+        'phone': phone,
+        'otp': otp,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        'address': ?address,
+      };
+      if (addressMetadata != null) {
+        for (final entry in addressMetadata.entries) {
+          if (entry.value != null && entry.value.toString().trim().isNotEmpty) {
+            body[entry.key] = entry.value;
+          }
+        }
+      }
+
       final response = await http
           .post(
             Uri.parse('$baseUrl/profile/phone/verify-otp'),
@@ -386,12 +417,7 @@ class ApiService {
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
             },
-            body: jsonEncode({
-              'phone': phone,
-              'otp': otp,
-              if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
-              'address': ?address,
-            }),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 30));
 
@@ -407,6 +433,7 @@ class ApiService {
 
         if (payload is Map<String, dynamic>) {
           result['user'] = payload['user'];
+          result['primary_address'] = payload['primary_address'];
           result['profile_completed'] = payload['profile_completed'] ?? false;
           result['requires_profile_completion'] =
               payload['requires_profile_completion'] ?? false;

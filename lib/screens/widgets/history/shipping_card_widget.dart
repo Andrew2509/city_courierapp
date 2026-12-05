@@ -139,14 +139,6 @@ class ShippingCardWidget extends StatelessWidget {
     return '-';
   }
 
-  bool get _hasMetaSection =>
-      (vehicleType != null && vehicleType!.trim().isNotEmpty) ||
-      (courierName != null && courierName!.trim().isNotEmpty) ||
-      (completedAt != null && completedAt!.trim().isNotEmpty) ||
-      (ownerName != null &&
-          ownerName!.trim().isNotEmpty &&
-          ownerName!.trim().toLowerCase() != senderName.trim().toLowerCase());
-
   @override
   Widget build(BuildContext context) {
     final Color inkPrimary =
@@ -304,50 +296,6 @@ class ShippingCardWidget extends StatelessWidget {
             ),
           ),
 
-          // 3. Meta Info (Kendaraan, Kurir, Pemilik Pesanan, Waktu Selesai)
-          if (_hasMetaSection)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (vehicleType != null && vehicleType!.trim().isNotEmpty)
-                      _metaChip(
-                        icon: vehicleType!.toLowerCase().contains('mobil')
-                            ? Icons.directions_car_outlined
-                            : Icons.two_wheeler_outlined,
-                        label: vehicleType!.toLowerCase().contains('mobil')
-                            ? 'Mobil'
-                            : 'Motor',
-                        isDarkMode: isDarkMode,
-                      ),
-                    if (courierName != null && courierName!.trim().isNotEmpty)
-                      _metaChip(
-                        icon: Icons.delivery_dining_outlined,
-                        label: courierName!.trim(),
-                        isDarkMode: isDarkMode,
-                      ),
-                    if (hasDistinctOwner)
-                      _metaChip(
-                        icon: Icons.person_outline_rounded,
-                        label: 'Pengirim: ${ownerName!.trim()}',
-                        isDarkMode: isDarkMode,
-                      ),
-                    if (completedAt != null && completedAt!.trim().isNotEmpty)
-                      _metaChip(
-                        icon: Icons.check_circle_outline_rounded,
-                        label: 'Selesai ${completedAt!.trim()}',
-                        isDarkMode: isDarkMode,
-                        tintColor: const Color(0xFF15803D),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-
           if (totalCost != null) Divider(height: 1, color: dividerColor),
 
           // 4. Footer: Tanggal, Biaya, dan Tombol Detail / Ulasan
@@ -455,52 +403,6 @@ class ShippingCardWidget extends StatelessWidget {
                   child: Text(actionLabel),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metaChip({
-    required IconData icon,
-    required String label,
-    required bool isDarkMode,
-    Color? tintColor,
-  }) {
-    final fg = tintColor ??
-        (isDarkMode ? Colors.grey.shade300 : const Color(0xFF475569));
-    final bg = tintColor != null
-        ? tintColor.withValues(alpha: isDarkMode ? 0.16 : 0.08)
-        : (isDarkMode
-            ? Colors.white.withValues(alpha: 0.06)
-            : const Color(0xFFF8FAFC));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: tintColor != null
-              ? tintColor.withValues(alpha: 0.25)
-              : (isDarkMode
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE2E8F0)),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: fg,
             ),
           ),
         ],

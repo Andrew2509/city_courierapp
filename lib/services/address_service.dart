@@ -92,6 +92,39 @@ class AddressService {
     }
   }
 
+  /// Deduplikasi daftar alamat berdasarkan ID agar alamat yang sama tidak tampil ganda.
+  static List<Map<String, dynamic>> deduplicateAddresses(
+    List<Map<String, dynamic>> addresses,
+  ) {
+    final seenIds = <String>{};
+    final result = <Map<String, dynamic>>[];
+    for (final addr in addresses) {
+      final idKey = addr['id']?.toString();
+      if (idKey != null && idKey.isNotEmpty) {
+        if (!seenIds.add(idKey)) continue;
+      }
+      result.add(addr);
+    }
+    return result;
+  }
+
+  /// Ambil alamat utama Customer dari daftar alamat tersimpan.
+  static Map<String, dynamic>? findPrimaryAddress(
+    List<Map<String, dynamic>> addresses,
+  ) {
+    for (final addr in addresses) {
+      if (addr['is_default'] == true) return addr;
+    }
+    for (final addr in addresses) {
+      if (addr['is_profile_home'] == true) return addr;
+    }
+    for (final addr in addresses) {
+      final label = (addr['label'] ?? '').toString().trim().toLowerCase();
+      if (label == 'rumah') return addr;
+    }
+    return null;
+  }
+
   /// Toggle favorite status
   static Future<bool> toggleFavorite(int id) async {
     try {
@@ -104,6 +137,27 @@ class AddressService {
     } catch (e) {
       print('AddressService.toggleFavorite error: $e');
       return false;
+    }
+  }
+
+  /// Tetapkan alamat sebagai Alamat Utama
+  static Future<Map<String, dynamic>?> setDefaultAddress(int id) async {
+    try {
+      final response = await http.patch(
+        Uri.parse('$_baseUrl/addresses/$id/default'),
+        headers: await _authHeaders(),
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data is Map && data['success'] == true && data['data'] is Map) {
+          return Map<String, dynamic>.from(data['data'] as Map);
+        }
+      }
+      return null;
+    } catch (e) {
+      print('AddressService.setDefaultAddress error: $e');
+      return null;
     }
   }
 }

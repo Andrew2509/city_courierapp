@@ -13,6 +13,7 @@ import 'package:city_courierapp/services/courier/courier_contact_helper.dart';
 import 'package:city_courierapp/models/review/courier_review_model.dart';
 import 'package:city_courierapp/models/shipping/tracking_model.dart';
 import 'package:city_courierapp/screens/home/tracking/widgets/courier_review_section.dart';
+import 'package:city_courierapp/widgets/timeline/shipment_timeline_widget.dart';
 import 'package:city_courierapp/models/shipping/schedule_time_config.dart';
 import 'package:city_courierapp/data/models/address_model.dart';
 import 'package:city_courierapp/models/shipping/route_model.dart'
@@ -434,6 +435,9 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       pickedUpAt: t.pickedUpAt,
       deliveredAt: t.deliveredAt,
       createdAt: t.createdAt,
+      customerName: t.customerName,
+      customerPhone: t.customerPhone,
+      pickupContactName: t.pickupContactName,
       senderName: t.senderName,
       senderPhone: t.senderPhone,
       receiverName: t.receiverName,
@@ -445,6 +449,10 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       scheduleText: t.scheduleText,
       qrCodeUrl: t.qrCodeUrl,
       deliveryProofPhotoUrl: t.deliveryProofPhotoUrl,
+      shipmentId: t.shipmentId,
+      hasReview: t.hasReview,
+      canReview: t.canReview,
+      review: t.review,
       rawJson: t.rawJson,
     );
   }
@@ -2526,12 +2534,39 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                                 ),
                               ),
                               Icon(
-                                Icons.chevron_right_rounded,
+                                Icons.timeline_rounded,
                                 size: 18,
-                                color: Color(0xFF94A3B8),
+                                color: Color(0xFFFF5A00),
                               ),
                             ],
                           ),
+                          if ((_tracking?.timeline ?? const []).isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 6,
+                              children: [
+                                _buildLegendDot(
+                                  ShipmentTimelineColors.completed,
+                                  'Selesai',
+                                ),
+                                _buildLegendDot(
+                                  ShipmentTimelineColors.active,
+                                  'Berlangsung',
+                                ),
+                                _buildLegendDot(
+                                  ShipmentTimelineColors.upcoming,
+                                  'Berikutnya',
+                                ),
+                                if (_tracking?.status ==
+                                    TrackingStatus.cancelled)
+                                  _buildLegendDot(
+                                    ShipmentTimelineColors.cancelled,
+                                    'Dibatalkan',
+                                  ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           _buildTimelineList(),
                         ],
@@ -2997,50 +3032,70 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     );
   }
 
+  String _resolvedCurrentStatusCode() {
+    final raw = _tracking?.rawJson?['status']?.toString().trim();
+    if (raw != null && raw.isNotEmpty) {
+      return TrackingTimelineItem.normalizeStatus(raw);
+    }
+    switch (_tracking?.status) {
+      case TrackingStatus.pending:
+        return 'pending';
+      case TrackingStatus.confirmed:
+        return 'confirmed';
+      case TrackingStatus.assigned:
+        return 'assigned';
+      case TrackingStatus.pickingUp:
+        return 'picking_up';
+      case TrackingStatus.pickedUp:
+        return 'picked_up';
+      case TrackingStatus.delivering:
+      case TrackingStatus.inTransit:
+        return 'delivering';
+      case TrackingStatus.delivered:
+        return 'delivered';
+      case TrackingStatus.cancelled:
+        return 'cancelled';
+      default:
+        return '';
+    }
+  }
+
+  Widget _buildLegendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF475569),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTimelineList() {
     final timeline = _tracking?.timeline ?? [];
-    if (timeline.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.timeline_rounded, size: 18, color: Color(0xFF94A3B8)),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Belum ada riwayat aktivitas pelacakan tercatat dari server.',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final currentStatusCode = _resolvedCurrentStatusCode();
 
-    return Column(
-      children: List.generate(timeline.length, (idx) {
-        final item = timeline[idx];
-        final timeStr = item.createdAt != null
-            ? DateFormat('d MMM yyyy, HH:mm').format(item.createdAt!)
-            : '-';
-        return _buildTimelineNode(
-          title: item.statusLabel,
-          desc: item.description ?? 'Pembaruan status pengiriman.',
-          time: timeStr,
-          isFirst: idx == 0,
-          isLast: idx == timeline.length - 1,
-          media: _buildTimelineMedia(item),
-        );
-      }),
+    return ShipmentTimelineWidget(
+      items: timeline,
+      currentStatus: currentStatusCode,
+      audience: ShipmentTimelineAudience.customer,
+      cancellationReason: _tracking?.cancellationReason,
+      mediaBuilder: (entry) {
+        final src = entry.sourceItem;
+        if (src == null) return null;
+        return _buildTimelineMedia(src);
+      },
     );
   }
 
@@ -3066,6 +3121,11 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     final hasTimelinePhoto = timelinePhoto.isNotEmpty;
     final photoType = item.photoType?.trim();
 
+    final isTerminalOrder = _tracking?.status.isTerminal == true;
+    final missingSubMessage = isTerminalOrder
+        ? 'Dokumentasi foto tidak tersedia untuk pengiriman ini.'
+        : 'Foto belum diunggah oleh kurir.';
+
     switch (status) {
       case 'picked_up':
         if (!hasTimelinePhoto) {
@@ -3073,6 +3133,8 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
             key: const Key('pickup_proof_photo_card'),
             title: 'Foto Bukti Penjemputan',
             description: 'Foto bukti belum tersedia',
+            noteText: missingSubMessage,
+            isTerminalOrder: isTerminalOrder,
             placeholderIcon: Icons.photo_camera_outlined,
           );
         }
@@ -3099,6 +3161,8 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
             key: const Key('delivery_proof_photo_card'),
             title: 'Foto Bukti Penerimaan',
             description: 'Foto bukti belum tersedia',
+            noteText: missingSubMessage,
+            isTerminalOrder: isTerminalOrder,
             placeholderIcon: Icons.photo_camera_outlined,
           );
         }
@@ -3115,90 +3179,6 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       default:
         return null;
     }
-  }
-
-  Widget _buildTimelineNode({
-    required String title,
-    required String desc,
-    required String time,
-    required bool isFirst,
-    required bool isLast,
-    Widget? media,
-  }) {
-    const Color darkNavy = Color(0xFF0F172A);
-    const Color orangeAccent = Color(0xFFEA580C);
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Indicator & vertical line
-          SizedBox(
-            width: 24,
-            child: Column(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isFirst ? orangeAccent : const Color(0xFF94A3B8),
-                    border: isFirst
-                        ? Border.all(color: const Color(0xFFFFEDD5), width: 2)
-                        : null,
-                  ),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 1.5,
-                      color: const Color(0xFFE2E8F0),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Content
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: darkNavy,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    desc,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: Color(0xFF94A3B8),
-                    ),
-                  ),
-                  if (media != null) ...[const SizedBox(height: 10), media],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildTimelinePhotoCard(
@@ -3220,9 +3200,9 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
         child: Ink(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF7ED),
+            color: const Color(0xFFF0FDF4),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFFED7AA)),
+            border: Border.all(color: const Color(0xFFBBF7D0)),
           ),
           child: Row(
             children: [
@@ -3239,18 +3219,38 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                       width: 72,
                       height: 72,
                       child: Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF16A34A),
+                        ),
                       ),
                     );
                   },
                   errorBuilder: (context, error, stackTrace) => Container(
                     width: 72,
                     height: 72,
-                    color: const Color(0xFFFFEDD5),
+                    padding: const EdgeInsets.all(4),
+                    color: const Color(0xFFFEF2F2),
                     alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.image_not_supported_outlined,
-                      color: Color(0xFF9A3412),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.broken_image_outlined,
+                          size: 20,
+                          color: Color(0xFFDC2626),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Foto gagal dimuat',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF991B1B),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -3262,48 +3262,48 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                   children: [
                     Text(
                       title,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: Color(0xFF111827),
                       ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 3),
                     Text(
                       description,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 10.5,
-                        color: Color(0xFF64748B),
+                        color: Color(0xFF475569),
                       ),
                     ),
                     if (photoType != null && photoType.isNotEmpty) ...[
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
                         photoType,
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFC2410C),
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF15803D),
                         ),
                       ),
                     ],
                     if (documentedAt != null) ...[
-                      SizedBox(height: 3),
+                      const SizedBox(height: 3),
                       Text(
                         DateFormat('d MMM yyyy, HH:mm').format(documentedAt),
                         style: const TextStyle(
                           fontSize: 10,
-                          color: Color(0xFF94A3B8),
+                          color: Color(0xFF64748B),
                         ),
                       ),
                     ],
-                    SizedBox(height: 5),
-                    Row(
+                    const SizedBox(height: 5),
+                    const Row(
                       children: [
                         Icon(
                           Icons.zoom_in_rounded,
                           size: 14,
-                          color: Color(0xFFEA580C),
+                          color: Color(0xFF16A34A),
                         ),
                         SizedBox(width: 3),
                         Text(
@@ -3311,7 +3311,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFEA580C),
+                            color: Color(0xFF16A34A),
                           ),
                         ),
                       ],
@@ -3330,6 +3330,8 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     required Key key,
     required String title,
     required String description,
+    required String noteText,
+    required bool isTerminalOrder,
     required IconData placeholderIcon,
   }) {
     return Semantics(
@@ -3340,22 +3342,30 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(
+            color: isTerminalOrder
+                ? const Color(0xFFE2E8F0)
+                : const Color(0xFFBFDBFE),
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 64,
+              height: 64,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: isTerminalOrder
+                    ? const Color(0xFFF1F5F9)
+                    : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 placeholderIcon,
-                color: const Color(0xFF64748B),
-                size: 28,
+                color: isTerminalOrder
+                    ? const Color(0xFF64748B)
+                    : const Color(0xFF0095FC),
+                size: 26,
               ),
             ),
             const SizedBox(width: 10),
@@ -3368,7 +3378,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: Color(0xFF111827),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -3376,16 +3386,18 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                     description,
                     style: const TextStyle(
                       fontSize: 10.5,
-                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF475569),
                     ),
                   ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Menunggu foto dari sistem tracking.',
+                  const SizedBox(height: 4),
+                  Text(
+                    noteText,
                     style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFD97706),
+                      color: isTerminalOrder
+                          ? const Color(0xFF64748B)
+                          : const Color(0xFF0284C7),
                     ),
                   ),
                 ],

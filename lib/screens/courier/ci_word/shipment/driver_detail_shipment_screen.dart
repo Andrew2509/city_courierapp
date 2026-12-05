@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:city_courierapp/controllers/traffic_controller.dart';
+import 'package:city_courierapp/models/shipping/tracking_model.dart';
+import 'package:city_courierapp/services/api_service.dart';
 import 'package:city_courierapp/services/maps/location_repository.dart';
 import 'package:city_courierapp/services/maps/traffic_service.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_delivery_flow_screen.dart';
@@ -16,6 +19,7 @@ import 'package:city_courierapp/services/courier/courier_status_service.dart';
 import 'package:city_courierapp/services/courier/pickup_request_polling_service.dart';
 import 'package:city_courierapp/models/shipping/schedule_time_config.dart';
 import 'package:city_courierapp/widgets/maps/traffic_overlay_widgets.dart';
+import 'package:city_courierapp/widgets/timeline/shipment_timeline_widget.dart';
 
 class DriverDetailShipmentScreen extends StatefulWidget {
   final Map<String, dynamic> shipment;
@@ -55,6 +59,7 @@ class _DriverDetailShipmentScreenState
   bool _isLoadingLocation = true;
   bool _isLocallyCancelled = false;
   String? _localCourierCancelStatus;
+  late Map<String, dynamic> _detailData;
 
   bool get _isPendingAdminApproval {
     final status = _localCourierCancelStatus ??
@@ -74,12 +79,38 @@ class _DriverDetailShipmentScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _detailData = Map<String, dynamic>.from(widget.shipment);
     _trafficService = widget.trafficService ?? TrafficService();
     _trafficController = TrafficController(
       service: _trafficService,
       initialEnabled: widget.initialTrafficEnabled,
     )..addListener(_onTrafficUpdated);
     _initLocations();
+    _loadOrderDetailIfNeeded();
+  }
+
+  Future<void> _loadOrderDetailIfNeeded() async {
+    final existingTimeline = _detailData['timeline'];
+    if (existingTimeline is List && existingTimeline.isNotEmpty) return;
+
+    final rawStatus = (_detailData['status'] ?? '').toString().toLowerCase();
+    if (rawStatus == 'pending' || rawStatus.isEmpty) return;
+
+    final orderId = int.tryParse((_detailData['id'] ?? '').toString());
+    if (orderId == null || orderId <= 0) return;
+
+    try {
+      final res = await CourierOrderService.getOrderDetail(orderId.toString());
+      if (!mounted) return;
+      if (res['success'] == true && res['data'] is Map) {
+        final fetched = Map<String, dynamic>.from(res['data'] as Map);
+        setState(() {
+          _detailData = {..._detailData, ...fetched};
+        });
+      }
+    } catch (_) {
+      // Tetap gunakan data lokal yang sudah tersedia jika offline/timeout
+    }
   }
 
   @override
@@ -292,12 +323,23 @@ class _DriverDetailShipmentScreenState
     final Map<String, dynamic>? txInfo = widget.shipment['transaction_info'] is Map
         ? Map<String, dynamic>.from(widget.shipment['transaction_info'] as Map)
         : null;
-    final List<Map<String, dynamic>> orderTimeline = widget.shipment['timeline'] is List
-        ? (widget.shipment['timeline'] as List)
+    final List<TrackingTimelineItem> orderTimelineItems = _detailData['timeline'] is List
+        ? (_detailData['timeline'] as List)
             .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
+            .map((e) => TrackingTimelineItem.fromJson(Map<String, dynamic>.from(e)))
             .toList()
         : const [];
+    final String? courierPickupPhotoUrl =
+        (_detailData['pickup_photo_url'] ?? _detailData['pickup_photo'])?.toString();
+    final String? courierDeliveryPhotoUrl =
+        (_detailData['delivery_photo_url'] ?? _detailData['delivery_photo'])?.toString();
+    final String currentOrderStatus =
+        (_detailData['status'] ?? widget.shipment['status'] ?? '').toString();
+    final String? orderCancelReason =
+        (_detailData['cancellation_reason'] ??
+                _detailData['courier_cancel_reason'] ??
+                widget.shipment['cancellation_reason'])
+            ?.toString();
     final isCOD = widget.shipment['payment_method'] == 'COD';
     final weight =
         (widget.shipment['package_weight'] ?? widget.shipment['weight'] ?? '-')
@@ -1279,92 +1321,77 @@ class _DriverDetailShipmentScreenState
                             ),
                           ],
 
-                          // 5c. Timeline Aktual Pengiriman (dari backend, tanpa data palsu)
-                          if (orderTimeline.isNotEmpty) ...[
+                          // 5c. Timeline Aktual Pengiriman (standar warna konsisten dengan Customer)
+                          if (orderTimelineItems.isNotEmpty) ...[
                             Container(
                               margin: const EdgeInsets.only(top: 10),
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.black12),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Timeline Pengiriman',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF111827),
-                                    ),
+                                  const Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Riwayat Perjalanan Kurir',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF111827),
+                                        ),
+                                      ),
+                                      Icon(
+                                        Icons.timeline_rounded,
+                                        size: 18,
+                                        color: Color(0xFFFF5A00),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 8),
-                                  ...orderTimeline.reversed.map((step) {
-                                    final stepLabel = (step['label'] ?? step['status'] ?? '-').toString();
-                                    final stepDesc = (step['description'] ?? '').toString();
-                                    final stepDt = ScheduleTimeConfig.parseDateTimeSafe(step['timestamp']);
-                                    final stepTime = stepDt != null
-                                        ? '${stepDt.day.toString().padLeft(2, '0')}/${stepDt.month.toString().padLeft(2, '0')}/${stepDt.year} ${stepDt.hour.toString().padLeft(2, '0')}:${stepDt.minute.toString().padLeft(2, '0')}'
-                                        : '';
-                                    return Padding(
-                                      padding: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Container(
-                                            margin: const EdgeInsets.only(top: 4),
-                                            width: 8,
-                                            height: 8,
-                                            decoration: const BoxDecoration(
-                                              color: Color(0xFFFF5A00),
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text(
-                                                        stepLabel,
-                                                        style: const TextStyle(
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: Color(0xFF111827),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    if (stepTime.isNotEmpty)
-                                                      Text(
-                                                        stepTime,
-                                                        style: const TextStyle(
-                                                          fontSize: 10,
-                                                          color: Color(0xFF64748B),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                                if (stepDesc.isNotEmpty)
-                                                  Text(
-                                                    stepDesc,
-                                                    style: const TextStyle(
-                                                      fontSize: 10.5,
-                                                      color: Color(0xFF475569),
-                                                    ),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 6,
+                                    children: [
+                                      _buildCourierTimelineLegend(
+                                        ShipmentTimelineColors.completed,
+                                        'Selesai',
                                       ),
-                                    );
-                                  }),
+                                      _buildCourierTimelineLegend(
+                                        ShipmentTimelineColors.active,
+                                        'Berlangsung',
+                                      ),
+                                      _buildCourierTimelineLegend(
+                                        ShipmentTimelineColors.upcoming,
+                                        'Berikutnya',
+                                      ),
+                                      if (TrackingTimelineItem.normalizeStatus(
+                                            currentOrderStatus,
+                                          ) ==
+                                          'cancelled')
+                                        _buildCourierTimelineLegend(
+                                          ShipmentTimelineColors.cancelled,
+                                          'Dibatalkan',
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ShipmentTimelineWidget(
+                                    items: orderTimelineItems,
+                                    currentStatus: currentOrderStatus,
+                                    audience: ShipmentTimelineAudience.courier,
+                                    cancellationReason: orderCancelReason,
+                                    mediaBuilder: (entry) => _buildCourierTimelineProofMedia(
+                                      entry: entry,
+                                      currentStatus: currentOrderStatus,
+                                      pickupPhotoFallback: courierPickupPhotoUrl,
+                                      deliveryPhotoFallback: courierDeliveryPhotoUrl,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -2768,7 +2795,264 @@ class _DriverDetailShipmentScreenState
     );
   }
 
+  Widget _buildCourierTimelineLegend(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF475569),
+          ),
+        ),
+      ],
+    );
+  }
 
+  String _resolveCourierProofUrl(String rawUrl) {
+    final photo = rawUrl.trim();
+    if (photo.startsWith('http://') || photo.startsWith('https://')) {
+      return photo;
+    }
+    final baseHost = ApiService.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+    if (photo.startsWith('/storage/')) return '$baseHost$photo';
+    if (photo.startsWith('storage/')) return '$baseHost/$photo';
+    if (photo.startsWith('/')) return '$baseHost/storage$photo';
+    return '$baseHost/storage/$photo';
+  }
+
+  Widget? _buildCourierTimelineProofMedia({
+    required ShipmentTimelineEntry entry,
+    required String currentStatus,
+    String? pickupPhotoFallback,
+    String? deliveryPhotoFallback,
+  }) {
+    final normStatus = entry.status;
+    if (normStatus != 'picked_up' && normStatus != 'delivered') {
+      return null;
+    }
+
+    final isDeliveredStep = normStatus == 'delivered';
+    final rawUrl = (entry.photoUrl?.trim().isNotEmpty == true)
+        ? entry.photoUrl!.trim()
+        : (isDeliveredStep
+            ? (deliveryPhotoFallback?.trim() ?? '')
+            : (pickupPhotoFallback?.trim() ?? ''));
+
+    final title = isDeliveredStep
+        ? 'Foto Bukti Penerimaan'
+        : 'Foto Bukti Penjemputan';
+    final cardKey = Key(
+      isDeliveredStep
+          ? 'courier_delivery_proof_photo_card'
+          : 'courier_pickup_proof_photo_card',
+    );
+    final normCurrent = TrackingTimelineItem.normalizeStatus(currentStatus);
+    final isTerminal = normCurrent == 'delivered' || normCurrent == 'cancelled';
+
+    if (rawUrl.isEmpty) {
+      return Container(
+        key: cardKey,
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.photo_camera_outlined,
+                size: 22,
+                color: Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isTerminal
+                        ? 'Dokumentasi foto tidak tersedia untuk pengiriman ini.'
+                        : 'Foto bukti belum diunggah.',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final resolvedUrl = _resolveCourierProofUrl(rawUrl);
+    final documentedAt = entry.photoTakenAt ?? entry.timestamp;
+
+    return InkWell(
+      key: cardKey,
+      onTap: () => _showCourierProofPhotoDialog(resolvedUrl, title),
+      borderRadius: BorderRadius.circular(10),
+      child: Ink(
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0FDF4),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFBBF7D0)),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                resolvedUrl,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                  width: 56,
+                  height: 56,
+                  color: const Color(0xFFFEF2F2),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.broken_image_outlined,
+                    size: 20,
+                    color: Color(0xFFDC2626),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
+                  if (documentedAt != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('d MMM yyyy, HH:mm').format(documentedAt),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.zoom_in_rounded,
+                        size: 13,
+                        color: Color(0xFF16A34A),
+                      ),
+                      SizedBox(width: 3),
+                      Text(
+                        'Ketuk untuk melihat foto',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF16A34A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCourierProofPhotoDialog(String photoUrl, String title) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.all(20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 460),
+                child: InteractiveViewer(
+                  child: Image.network(
+                    photoUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox(
+                          height: 160,
+                          child: Center(
+                            child: Text('Foto bukti tidak dapat ditampilkan.'),
+                          ),
+                        ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class DottedLinePainter extends CustomPainter {

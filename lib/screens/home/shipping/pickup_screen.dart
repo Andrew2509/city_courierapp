@@ -1,4 +1,5 @@
 import 'package:city_courierapp/screens/home/shipping/widgets/city_courier_vehicle_bottom_sheet.dart';
+import 'package:city_courierapp/services/address_service.dart';
 import 'package:city_courierapp/services/api_service.dart';
 import 'package:city_courierapp/services/shipping/city_courier_tariff_service.dart';
 import 'package:flutter/material.dart';
@@ -21,11 +22,15 @@ class PickupScreen extends StatefulWidget {
   /// Opsional untuk pengujian: penyedia profil pengguna yang sedang login.
   final Future<Map<String, dynamic>?> Function()? profileFetcher;
 
+  /// Opsional untuk pengujian: penyedia daftar alamat tersimpan pengguna.
+  final Future<List<Map<String, dynamic>>> Function()? addressesFetcher;
+
   const PickupScreen({
     super.key,
     this.initialVehicle = 'motor',
     this.initialJenisKiriman = 'Barang',
     this.profileFetcher,
+    this.addressesFetcher,
   });
 
   @override
@@ -177,6 +182,7 @@ class _PickupScreenState extends State<PickupScreen> {
 
   String? _accountOwnerName;
   String? _accountOwnerPhone;
+  Map<String, dynamic>? _primaryHomeAddress;
 
   @override
   void initState() {
@@ -197,17 +203,61 @@ class _PickupScreenState extends State<PickupScreen> {
   Future<void> _loadAccountOwnerProfile() async {
     try {
       final profile = await (widget.profileFetcher ?? ApiService.getProfile)();
-      if (!mounted || profile == null) return;
-      final user = profile['user'] is Map
-          ? Map<String, dynamic>.from(profile['user'] as Map)
-          : profile;
-      final name = (user['name'] ?? '').toString().trim();
-      final phone = (user['phone'] ?? '').toString().trim();
-      setState(() {
-        if (name.isNotEmpty) _accountOwnerName = name;
-        if (phone.isNotEmpty) _accountOwnerPhone = phone;
-      });
+      if (!mounted) return;
+      Map<String, dynamic>? primaryAddr;
+      if (profile != null) {
+        final user = profile['user'] is Map
+            ? Map<String, dynamic>.from(profile['user'] as Map)
+            : profile;
+        final name = (user['name'] ?? '').toString().trim();
+        final phone = (user['phone'] ?? '').toString().trim();
+        if (user['primary_address'] is Map) {
+          primaryAddr =
+              Map<String, dynamic>.from(user['primary_address'] as Map);
+        } else if (profile['primary_address'] is Map) {
+          primaryAddr =
+              Map<String, dynamic>.from(profile['primary_address'] as Map);
+        }
+        setState(() {
+          if (name.isNotEmpty) _accountOwnerName = name;
+          if (phone.isNotEmpty) _accountOwnerPhone = phone;
+          if (primaryAddr != null) _primaryHomeAddress = primaryAddr;
+        });
+      }
+
+      if (primaryAddr == null) {
+        final saved =
+            await (widget.addressesFetcher ?? AddressService.getAddresses)();
+        if (!mounted) return;
+        final found = AddressService.findPrimaryAddress(saved);
+        if (found != null) {
+          setState(() => _primaryHomeAddress = found);
+        }
+      }
     } catch (_) {}
+  }
+
+  void _applyPrimaryHomeAddress() {
+    final home = _primaryHomeAddress;
+    if (home == null) return;
+    final normalized = <String, dynamic>{
+      ...home,
+      'isFavorite': home['is_favorite'] == true,
+      'kecamatan_name': home['subdistrict_name'],
+    };
+    final name = (normalized['name'] ?? _accountOwnerName ?? 'Pengirim')
+        .toString()
+        .trim();
+    final label = (normalized['label'] ?? 'Rumah').toString().trim();
+    final addr = (normalized['address'] ?? '').toString().trim();
+
+    setState(() {
+      senderData = normalized;
+      senderController.text = addr.isNotEmpty
+          ? '$label • $addr'
+          : (name.isNotEmpty ? '$label ($name)' : label);
+    });
+    _recalculateSelectedCourier();
   }
 
   void _onToggleScheduledPickup(bool value) {
@@ -469,15 +519,90 @@ class _PickupScreenState extends State<PickupScreen> {
                         ),
                       ),
                     ],
+                    if (_primaryHomeAddress != null) ...[
+                      const SizedBox(height: 8),
+                      InkWell(
+                        key: const Key('pickup_use_primary_home_button'),
+                        onTap: _applyPrimaryHomeAddress,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: senderData != null &&
+                                    senderData!['id'] != null &&
+                                    senderData!['id'] ==
+                                        _primaryHomeAddress!['id']
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: senderData != null &&
+                                      senderData!['id'] != null &&
+                                      senderData!['id'] ==
+                                          _primaryHomeAddress!['id']
+                                  ? const Color(0xFFBBF7D0)
+                                  : const Color(0xFFBFDBFE),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                senderData != null &&
+                                        senderData!['id'] != null &&
+                                        senderData!['id'] ==
+                                            _primaryHomeAddress!['id']
+                                    ? Icons.check_circle_rounded
+                                    : Icons.home_rounded,
+                                size: 15,
+                                color: senderData != null &&
+                                        senderData!['id'] != null &&
+                                        senderData!['id'] ==
+                                            _primaryHomeAddress!['id']
+                                    ? const Color(0xFF16A34A)
+                                    : const Color(0xFF0095FC),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  senderData != null &&
+                                          senderData!['id'] != null &&
+                                          senderData!['id'] ==
+                                              _primaryHomeAddress!['id']
+                                      ? 'Alamat Utama (${_primaryHomeAddress!['label'] ?? 'Rumah'}) dipilih'
+                                      : 'Pakai Alamat Utama (${_primaryHomeAddress!['label'] ?? 'Rumah'}): ${_primaryHomeAddress!['address'] ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: senderData != null &&
+                                            senderData!['id'] != null &&
+                                            senderData!['id'] ==
+                                                _primaryHomeAddress!['id']
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFF0369A1),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () async {
                         final result = await Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const SelectSenderScreen(
+                            builder: (context) => SelectSenderScreen(
                               title: 'Pilih Alamat Penjemputan',
                               subtitle: 'Pilih lokasi & kontak untuk penjemputan',
+                              addressesFetcher: widget.addressesFetcher,
                             ),
                           ),
                         );

@@ -458,15 +458,16 @@ class TrackingModel {
 
     // ── Timeline / logs ──
     // Backend mengembalikan array logs dengan field:
-    //   status, location, description, created_at
+    //   status, location, description, created_at, timeline_state
     List<TrackingTimelineItem> timeline = [];
     Map<String, dynamic>? deliveredTimelineEntry;
     final logsData = json['logs'] ?? json['timeline'] ?? json['status_history'] ?? json['history'];
     if (logsData is List) {
-      timeline = logsData
+      final parsedItems = logsData
           .whereType<Map<String, dynamic>>()
           .map((e) => TrackingTimelineItem.fromJson(e))
           .toList();
+      timeline = TrackingTimelineItem.deduplicate(parsedItems);
       for (final entry in logsData.whereType<Map>()) {
         final item = Map<String, dynamic>.from(entry);
         final status = item['status']?.toString().toLowerCase();
@@ -814,6 +815,7 @@ class TrackingTimelineItem {
   final String? photoType;
   final DateTime? photoTakenAt;
   final bool isCurrent;
+  final String? timelineState;
 
   const TrackingTimelineItem({
     required this.status,
@@ -825,7 +827,103 @@ class TrackingTimelineItem {
     this.photoType,
     this.photoTakenAt,
     this.isCurrent = false,
+    this.timelineState,
   });
+
+  static String normalizeStatus(String? raw) {
+    final normalized = (raw ?? '')
+        .replaceAllMapped(
+          RegExp(r'([a-z])([A-Z])'),
+          (m) => '${m.group(1)}_${m.group(2)}',
+        )
+        .trim()
+        .toLowerCase();
+    switch (normalized) {
+      case 'in_transit':
+      case 'on_delivery':
+      case 'arriving':
+        return 'delivering';
+      case 'received':
+      case 'completed':
+        return 'delivered';
+      default:
+        return normalized;
+    }
+  }
+
+  static bool _isDistinctCustomDescription(String? desc) {
+    final text = (desc ?? '').trim().toLowerCase();
+    if (text.isEmpty) return false;
+    return text.contains('laporan kendala') ||
+        text.contains('permintaan pembatalan') ||
+        text.contains('penugasan dilepas') ||
+        text.contains('alasan:') ||
+        text.contains('prioritas tinggi');
+  }
+
+  /// Deduplikasi defensif untuk mencegah event status identik beruntun
+  /// (mis. "Segera Tiba" berulang akibat retry / legacy log) tanpa menghapus
+  /// kejadian valid yang berbeda.
+  static List<TrackingTimelineItem> deduplicate(
+    List<TrackingTimelineItem> items,
+  ) {
+    if (items.length <= 1) return List<TrackingTimelineItem>.from(items);
+
+    final indexed = items.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final ta = a.value.createdAt;
+      final tb = b.value.createdAt;
+      if (ta != null && tb != null) {
+        final cmp = ta.compareTo(tb);
+        if (cmp != 0) return cmp;
+      }
+      return a.key.compareTo(b.key);
+    });
+
+    final result = <TrackingTimelineItem>[];
+    for (final entry in indexed) {
+      final item = entry.value;
+      final normStatus = normalizeStatus(item.status);
+      if (result.isNotEmpty) {
+        final prev = result.last;
+        final prevStatus = normalizeStatus(prev.status);
+        final sameStatus = prevStatus == normStatus;
+        final prevDesc = (prev.description ?? '').trim().toLowerCase();
+        final currDesc = (item.description ?? '').trim().toLowerCase();
+        final sameDesc = prevDesc == currDesc;
+        final bothGeneric = !_isDistinctCustomDescription(prev.description) &&
+            !_isDistinctCustomDescription(item.description);
+
+        if (sameStatus && (sameDesc || bothGeneric)) {
+          final mergedPhoto = (prev.photoUrl?.trim().isNotEmpty == true)
+              ? prev.photoUrl
+              : item.photoUrl;
+          final mergedPhotoType = (prev.photoType?.trim().isNotEmpty == true)
+              ? prev.photoType
+              : item.photoType;
+          final mergedPhotoTakenAt = prev.photoTakenAt ?? item.photoTakenAt;
+          final mergedState = item.timelineState ?? prev.timelineState;
+          result[result.length - 1] = TrackingTimelineItem(
+            status: prev.status,
+            label: prev.label ?? item.label,
+            location: prev.location ?? item.location,
+            description: (prev.description?.trim().isNotEmpty == true)
+                ? prev.description
+                : item.description,
+            createdAt: prev.createdAt ?? item.createdAt,
+            photoUrl: mergedPhoto,
+            photoType: mergedPhotoType,
+            photoTakenAt: mergedPhotoTakenAt,
+            isCurrent: prev.isCurrent || item.isCurrent,
+            timelineState: mergedState,
+          );
+          continue;
+        }
+      }
+      result.add(item);
+    }
+    return result;
+  }
 
   factory TrackingTimelineItem.fromJson(Map<String, dynamic> json) {
     DateTime? parseDate(dynamic v) {
@@ -844,10 +942,12 @@ class TrackingTimelineItem {
       location: json['location']?.toString(),
       description: json['description']?.toString(),
       createdAt: parseDate(json['created_at']) ?? parseDate(json['timestamp']),
-      photoUrl: json['photo_url']?.toString(),
+      photoUrl: json['photo_url']?.toString() ??
+          json['proof_photo_url']?.toString(),
       photoType: json['photo_type']?.toString(),
       photoTakenAt: parseDate(json['photo_taken_at']),
-      isCurrent: json['is_current'] ?? false,
+      isCurrent: json['is_current'] == true,
+      timelineState: json['timeline_state']?.toString(),
     );
   }
 
@@ -855,39 +955,38 @@ class TrackingTimelineItem {
     if (label != null && label!.isNotEmpty) return label!;
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'Pesanan dibuat';
+        return 'Pesanan Dibuat';
       case 'confirmed':
-        return 'Pesanan dikonfirmasi';
+        return 'Pesanan Dikonfirmasi';
       case 'waiting_dropoff':
       case 'awaiting_dropoff':
       case 'waiting_drop_off':
-        return 'Menunggu paket diantar ke Drop Point';
+        return 'Menunggu Paket Diantar ke Drop Point';
       case 'dropped_off':
       case 'received_at_drop_point':
       case 'at_drop_point':
-        return 'Paket diterima petugas Drop Point';
+        return 'Paket Diterima Petugas Drop Point';
       case 'processing':
       case 'processed':
-        return 'Paket diproses';
+        return 'Paket Diproses';
       case 'assigned':
-        return 'Kurir ditugaskan';
+        return 'Kurir Ditugaskan';
       case 'picking_up':
-        return 'Kurir sedang menjemput paket';
+        return 'Kurir Menuju Lokasi Pickup';
       case 'picked_up':
-        return 'Paket dalam perjalanan ke penerima';
+        return 'Paket Telah Dijemput';
       case 'delivering':
-        return 'Kurir segera tiba';
       case 'in_transit':
-        return 'Dalam perjalanan';
+      case 'arriving':
+        return 'Paket Dalam Perjalanan';
       case 'arrived_at_destination':
       case 'at_destination_hub':
-        return 'Sampai di kota tujuan';
-      case 'arriving':
-        return 'Segera tiba';
+        return 'Sampai di Kota Tujuan';
       case 'delivered':
-        return 'Paket diterima';
+      case 'received':
+        return 'Paket Telah Diterima';
       case 'cancelled':
-        return 'Pengiriman dibatalkan';
+        return 'Pesanan Dibatalkan';
       default:
         return location ?? status;
     }

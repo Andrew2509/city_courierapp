@@ -183,7 +183,7 @@ void main() {
       expect(find.text('Selesai'), findsWidgets);
       expect(find.text('Dibatalkan'), findsOneWidget);
       expect(find.text('CC261205ABCD'), findsOneWidget);
-      expect(find.text('Kurir Joko'), findsOneWidget);
+      expect(find.text('Kurir Joko'), findsNothing);
       expect(find.text('Rp 25.000'), findsOneWidget);
       expect(find.text('Beri Ulasan'), findsOneWidget);
 

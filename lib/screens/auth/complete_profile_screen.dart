@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:city_courierapp/data/models/address_model.dart';
 import 'package:city_courierapp/screens/home_screen.dart';
 import 'package:city_courierapp/screens/landing_screen.dart';
+import 'package:city_courierapp/screens/maps/location_picker_screen.dart';
 import 'package:city_courierapp/services/api_service.dart';
 
 /// Halaman wajib setelah registrasi/login Google bila profil belum lengkap.
@@ -39,7 +41,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   bool _phoneVerified = false;
   bool _isSendingOtp = false;
   bool _isVerifying = false;
+  bool _isOpeningMap = false;
   String _lastOtpPhone = '';
+  Address? _selectedAddressModel;
 
   String _email = '';
   String _photoUrl = '';
@@ -201,14 +205,94 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     return null;
   }
 
+  Map<String, dynamic>? _buildCompleteProfileAddressMetadata() {
+    final model = _selectedAddressModel;
+    if (model == null) return null;
+    final meta = <String, dynamic>{};
+    if (model.streetName != null && model.streetName!.trim().isNotEmpty) {
+      meta['street_name'] = model.streetName!.trim();
+    }
+    if (model.houseNumber != null && model.houseNumber!.trim().isNotEmpty) {
+      meta['house_number'] = model.houseNumber!.trim();
+    }
+    final village = model.village ?? model.neighbourhood;
+    if (village != null && village.trim().isNotEmpty) {
+      meta['village_name'] = village.trim();
+    }
+    if (model.district != null && model.district!.trim().isNotEmpty) {
+      meta['subdistrict_name'] = model.district!.trim();
+    }
+    if (model.city != null && model.city!.trim().isNotEmpty) {
+      meta['city_name'] = model.city!.trim();
+    }
+    if (model.province != null && model.province!.trim().isNotEmpty) {
+      meta['province_name'] = model.province!.trim();
+    }
+    if (model.postalCode != null && model.postalCode!.trim().isNotEmpty) {
+      meta['postal_code'] = model.postalCode!.trim();
+    }
+    if (!(model.latitude == 0 && model.longitude == 0)) {
+      meta['latitude'] = model.latitude;
+      meta['longitude'] = model.longitude;
+    }
+    return meta.isEmpty ? null : meta;
+  }
+
+  Future<void> _openAddressPicker() async {
+    if (_isOpeningMap) return;
+    setState(() => _isOpeningMap = true);
+    try {
+      final initial = _selectedAddressModel ??
+          Address(
+            latitude: -7.2575,
+            longitude: 112.7521,
+            formattedAddress: _addressController.text.trim().isNotEmpty
+                ? _addressController.text.trim()
+                : 'Surabaya, Jawa Timur',
+            locationSource: 'provider',
+          );
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LocationPickerScreen(
+            initialAddress: initial,
+            title: 'Set lokasi rumah',
+          ),
+        ),
+      );
+      if (!mounted || result is! Address) return;
+      final formatted = result.formattedAddress.trim();
+      if (formatted.isNotEmpty) {
+        setState(() {
+          _selectedAddressModel = result;
+          _addressController.text = formatted;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isOpeningMap = false);
+    }
+  }
+
   Future<bool> _saveProfileDetails({bool silent = false}) async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return false;
     }
 
+    final trimmedAddress = _addressController.text.trim();
+    if (trimmedAddress.isNotEmpty && trimmedAddress.length < 5) {
+      if (!silent) {
+        _showMessage(
+          'Alamat belum lengkap. Mohon lengkapi alamat atau pilih dari peta.',
+          isError: true,
+        );
+      }
+      return false;
+    }
+
     final result = await ApiService.updateProfileResult(
       name: _nameController.text.trim(),
-      address: _addressController.text.trim(),
+      address: trimmedAddress,
+      addressMetadata: _buildCompleteProfileAddressMetadata(),
     );
 
     if (result['success'] != true && !silent) {
@@ -314,6 +398,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         otp,
         name: _nameController.text.trim(),
         address: _addressController.text.trim(),
+        addressMetadata: _buildCompleteProfileAddressMetadata(),
       );
 
       if (!mounted) return;
@@ -757,13 +842,95 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   Widget _buildAddressField() {
-    return _buildTextField(
-      label: 'Alamat (opsional)',
-      controller: _addressController,
-      hint: 'Masukkan alamat pengiriman utama',
-      icon: Icons.location_on_outlined,
-      maxLines: 2,
-      textCapitalization: TextCapitalization.sentences,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Alamat Tempat Tinggal (opsional)',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: _slate700,
+              ),
+            ),
+            InkWell(
+              onTap: _openAddressPicker,
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF1EB),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.location_on, size: 13, color: _primary),
+                    SizedBox(width: 4),
+                    Text(
+                      'Pilih dari Peta',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: _primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _addressController,
+          maxLines: 2,
+          textCapitalization: TextCapitalization.sentences,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: _slate800,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Masukkan alamat pengiriman utama',
+            hintStyle: const TextStyle(color: _slate400, fontSize: 14),
+            prefixIcon: const Icon(
+              Icons.location_on_outlined,
+              size: 20,
+              color: _primary,
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 15,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: _primary, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Alamat tempat tinggal yang kamu simpan akan otomatis menjadi alamat utama Rumah dan masuk ke Alamat Favorit.',
+          style: TextStyle(fontSize: 11, color: _slate500, height: 1.35),
+        ),
+      ],
     );
   }
 

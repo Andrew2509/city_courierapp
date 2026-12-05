@@ -87,8 +87,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   Map<String, dynamic>? _rajaOngkirMatch;
   bool _isMatchingRegion = false;
 
-  // Benchmark / Patokan Kurir state
-  String _benchmarkNote = 'Di depan Pos Satpam Gerbang Utama';
+  // Benchmark / Patokan Kurir state (kosong secara default kecuali sudah ada catatan)
+  String _benchmarkNote = '';
+
+  // Map tile style toggle (standard OSM / Voyager)
+  bool _useAlternateMapStyle = false;
 
   // Dynamic bottom sheet height tracking for floating button positioning
   final GlobalKey _bottomSheetKey = GlobalKey();
@@ -250,65 +253,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return 'Titik Lokasi';
   }
 
-  String _getPoiCategory(String title) {
-    final lower = title.toLowerCase();
-    if (lower.contains('universitas') ||
-        lower.contains('kampus') ||
-        lower.contains('institut') ||
-        lower.contains('sekolah') ||
-        lower.contains('politeknik') ||
-        lower.contains('untag') ||
-        lower.contains('its') ||
-        lower.contains('unair') ||
-        lower.contains('unesa') ||
-        lower.contains('ubaya') ||
-        lower.contains('upn') ||
-        lower.contains('akademi') ||
-        lower.contains('sma') ||
-        lower.contains('smp') ||
-        lower.contains('sd')) {
-      return 'KAMPUS / INSTANSI';
-    }
-    if (lower.contains('rumah sakit') ||
-        lower.contains('rsud') ||
-        lower.contains('rs ') ||
-        lower.contains('klinik') ||
-        lower.contains('puskesmas') ||
-        lower.contains('apotek')) {
-      return 'KESEHATAN';
-    }
-    if (lower.contains('mall') ||
-        lower.contains('plaza') ||
-        lower.contains('pasar') ||
-        lower.contains('square') ||
-        lower.contains('supermarket')) {
-      return 'PUSAT BELANJA';
-    }
-    if (lower.contains('gedung') ||
-        lower.contains('kantor') ||
-        lower.contains('menara') ||
-        lower.contains('tower') ||
-        lower.contains('office') ||
-        lower.contains('pt ') ||
-        lower.contains('cv ')) {
-      return 'KANTOR / BISNIS';
-    }
-    if (lower.contains('masjid') ||
-        lower.contains('gereja') ||
-        lower.contains('pura') ||
-        lower.contains('vihara')) {
-      return 'TEMPAT IBADAH';
-    }
-    if (lower.contains('apartemen') ||
-        lower.contains('hotel') ||
-        lower.contains('residence') ||
-        lower.contains('wisma') ||
-        lower.contains('perumahan')) {
-      return 'HUNIAN / PROPERTI';
-    }
-    return 'TEMPAT / POI';
-  }
-
   String _getDetailAddress(Address address) {
     final parts = <String>[];
     if (address.streetName != null && address.streetName!.trim().isNotEmpty) {
@@ -334,25 +278,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       return parts.join(', ');
     }
     return address.formattedAddress;
-  }
-
-  String get _pickupTooltipTitle {
-    if (_currentAddress == null) return 'Titik Penjemputan';
-    final poi = _getPoiName(_currentAddress!);
-    final lower = poi.toLowerCase();
-    if (lower.contains('untag') || lower.contains('17 agustus')) {
-      return 'Gerbang Utama UNTAG';
-    }
-    if (lower.contains('its')) {
-      return 'Bundaran Utama ITS';
-    }
-    if (lower.contains('unair')) {
-      return 'Lobby Gedung Rektorat UNAIR';
-    }
-    if (poi != 'Titik Lokasi' && !lower.startsWith('jl')) {
-      return 'Gerbang / Pintu $poi';
-    }
-    return poi;
   }
 
   String get _addressMainTitle {
@@ -822,11 +747,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                height: 46,
+                height: 48,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00880C),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
+                    backgroundColor: const Color(0xFFFF5A00),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     elevation: 0,
                   ),
                   onPressed: () {
@@ -891,31 +816,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     final bottomInset = MediaQuery.of(context).padding.bottom;
     final topInset = MediaQuery.of(context).padding.top;
 
-    // Check if identified POI is active
-    final activePoiName = _currentAddress?.poiName ??
-        (_currentAddress != null && !_currentAddress!.formattedAddress.toLowerCase().startsWith('jl')
-            ? _currentAddress!.formattedAddress.split(',').first.trim()
-            : null);
-    final activeCategory = _currentAddress?.category ?? _getPoiCategory(activePoiName ?? '');
-
-    // Formatted region badge text
-    String regionBadgeText = 'Sukolilo, SURABAYA';
-    if (_isMatchingRegion) {
-      regionBadgeText = 'Mencocokkan wilayah...';
-    } else if (_rajaOngkirMatch?['matched'] == true) {
-      final kec = _rajaOngkirMatch!['district_name'] ?? _rajaOngkirMatch!['kecamatan_name'];
-      final city = _rajaOngkirMatch!['city_name'] ?? _rajaOngkirMatch!['kabupaten_name'];
-      if (kec != null && city != null) {
-        regionBadgeText = '$kec, ${city.toString().toUpperCase()}';
-      } else if (city != null) {
-        regionBadgeText = city.toString().toUpperCase();
-      }
-    } else if (_currentAddress?.district != null && _currentAddress?.city != null) {
-      regionBadgeText = '${_currentAddress!.district}, ${_currentAddress!.city!.toUpperCase()}';
-    }
-
     // Measure dynamic sheet height to place floating action buttons safely above it
-    final double defaultSheetHeight = bottomInset + 315;
+    final double defaultSheetHeight = bottomInset + 275;
     final double effectiveSheetHeight =
         _measuredSheetHeight > 0 ? _measuredSheetHeight : defaultSheetHeight;
 
@@ -935,11 +837,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       }
     });
 
+    final tileUrl = _useAlternateMapStyle
+        ? 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // ── 1. Full-screen OpenStreetMap Canvas ──
+          // ── 1. Full-screen Map Canvas ──
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
@@ -958,171 +864,127 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: tileUrl,
                 userAgentPackageName: 'com.citycourier.app',
               ),
             ],
           ),
 
-          // ── 2. Center Pin with Floating Tooltip & Target Ground Dot ──
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 48.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Floating Tooltip Bubble
-                  Container(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width - 48,
-                    ),
-                    margin: const EdgeInsets.only(bottom: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A), // Dark slate
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Pulse Emerald Dot
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF10B981),
-                            shape: BoxShape.circle,
+          // ── 2. Clean Center Orange Teardrop Pin + Blue Ground Dot ──
+          IgnorePointer(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: effectiveSheetHeight * 0.45),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Teardrop orange pin with crisp white center dot
+                    SizedBox(
+                      width: 44,
+                      height: 48,
+                      child: Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          Icon(
+                            Icons.location_on_rounded,
+                            size: 46,
+                            color: const Color(0xFFFF5A00),
+                            shadows: [
+                              Shadow(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'Titik Jemput: $_pickupTooltipTitle',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
+                          Positioned(
+                            top: 12,
+                            child: Container(
+                              width: 11,
+                              height: 11,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-
-                  // Downward Triangle Pointer
-                  CustomPaint(
-                    size: const Size(10, 6),
-                    painter: _TrianglePainter(color: const Color(0xFF0F172A)),
-                  ),
-                  const SizedBox(height: 2),
-
-                  // Pin Icon Marker (Orange with White Down Arrow)
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF5C00), // Vibrant Orange
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFFF5C00).withOpacity(0.38),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
+                    // Crisp blue center anchor dot
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.22),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 1.8),
                         ),
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.18),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.arrow_downward_rounded,
-                      color: Colors.white,
-                      size: 26,
-                    ),
-                  ),
-
-                  // Base Ground Contact Dot
-                  Container(
-                    width: 9,
-                    height: 9,
-                    margin: const EdgeInsets.only(top: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
 
-          // ── 3. Top Search & Identified Organization / POI Card ──
+          // ── 3. Top Floating Pill Search Bar (Back + Search + Clear/Voice) ──
           Positioned(
-            top: topInset + 8,
+            top: topInset + 10,
             left: 16,
             right: 16,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top Search Bar (Pill Shape)
                 Container(
-                  height: 46,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: const Color(0xFFE5E7EB)),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
+                        color: Colors.black.withValues(alpha: 0.10),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                   ),
                   child: Row(
                     children: [
-                      const SizedBox(width: 14),
-                      const Icon(
-                        Icons.search_rounded,
-                        color: Color(0xFF64748B),
-                        size: 20,
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: Color(0xFF1F2937),
+                          size: 22,
+                        ),
+                        tooltip: 'Kembali',
                       ),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: TextField(
                           controller: _searchController,
                           focusNode: _searchFocusNode,
                           onChanged: _onSearchChanged,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F172A),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF111827),
                           ),
                           decoration: const InputDecoration(
-                            hintText: 'Cari alamat, jalan, atau tempat...',
+                            hintText: 'Cari alamat, jalan, atau tempat',
                             hintStyle: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF94A3B8),
-                              fontWeight: FontWeight.normal,
+                              fontSize: 14,
+                              color: Color(0xFF6B7280),
+                              fontWeight: FontWeight.w400,
                             ),
                             border: InputBorder.none,
                             isDense: true,
@@ -1132,133 +994,40 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       ),
                       if (_searchController.text.isNotEmpty)
                         IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF94A3B8)),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: Color(0xFF6B7280),
+                          ),
                           onPressed: _clearSearch,
                         )
                       else
-                        const SizedBox(width: 12),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.mic_none_rounded,
+                            size: 22,
+                            color: Color(0xFF374151),
+                          ),
+                          onPressed: () => _searchFocusNode.requestFocus(),
+                        ),
                     ],
                   ),
                 ),
-
-                // Identified POI Card (Underneath Search Bar)
-                if (activePoiName != null && !_showResults)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFF1F5F9)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.06),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        // Left Building Icon Box
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFFFEDD5)),
-                          ),
-                          child: const Icon(
-                            Icons.account_balance_outlined,
-                            color: Color(0xFFD97706),
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-
-                        // Center POI Info
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFFEF3C7),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: Text(
-                                        activeCategory,
-                                        style: const TextStyle(
-                                          color: Color(0xFF9A3412),
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    '• Populer',
-                                    style: TextStyle(
-                                      color: Color(0xFF64748B),
-                                      fontSize: 10.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                activePoiName,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                _addressSubTitle,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF64748B),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Right Chevron
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Color(0xFF94A3B8),
-                          size: 20,
-                        ),
-                      ],
-                    ),
-                  ),
 
                 // Search Loading Indicator
                 if (_isSearching)
                   Container(
                     margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -1269,18 +1038,24 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                         SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00880C)),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFFFF5A00),
+                          ),
                         ),
                         SizedBox(width: 10),
                         Text(
-                          'Mencari instansi atau alamat...',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          'Mencari alamat atau tempat...',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF64748B),
+                          ),
                         ),
                       ],
                     ),
                   ),
 
-                // Search Results Dropdown (POI-First Architecture)
+                // Search Results Dropdown
                 if (_showResults && _searchResults.isNotEmpty)
                   Container(
                     margin: const EdgeInsets.only(top: 6),
@@ -1290,7 +1065,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.12),
+                          color: Colors.black.withValues(alpha: 0.12),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
                         ),
@@ -1301,82 +1076,58 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       shrinkWrap: true,
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       itemCount: _searchResults.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                      separatorBuilder: (_, _) => const Divider(
+                        height: 1,
+                        color: Color(0xFFF1F5F9),
+                      ),
                       itemBuilder: (context, index) {
                         final address = _searchResults[index];
                         final poi = address.poiName ?? _getPoiName(address);
-                        final category = address.category ?? _getPoiCategory(poi);
                         final sub = _getDetailAddress(address);
 
                         return InkWell(
                           onTap: () => _onSelectSearchResult(address),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             child: Row(
                               children: [
                                 Container(
                                   width: 36,
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF7ED),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFFFEDD5)),
+                                    color: const Color(0xFFFFF4ED),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: Icon(
-                                    category.contains('KAMPUS')
-                                        ? Icons.account_balance_outlined
-                                        : Icons.location_on_outlined,
-                                    color: const Color(0xFFEA580C),
-                                    size: 18,
+                                  child: const Icon(
+                                    Icons.location_on_outlined,
+                                    color: Color(0xFFFF5A00),
+                                    size: 19,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFFEF3C7),
-                                              borderRadius: BorderRadius.circular(3),
-                                            ),
-                                            child: Text(
-                                              category,
-                                              style: const TextStyle(
-                                                color: Color(0xFF9A3412),
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Text(
-                                            '• Populer',
-                                            style: TextStyle(
-                                              color: Color(0xFF64748B),
-                                              fontSize: 9.5,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
                                       Text(
                                         poi,
                                         style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF0F172A),
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF111827),
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
+                                      const SizedBox(height: 2),
                                       Text(
                                         sub,
                                         style: const TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 11.5,
                                           color: Color(0xFF64748B),
                                         ),
                                         maxLines: 1,
@@ -1387,7 +1138,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                 ),
                                 const Icon(
                                   Icons.chevron_right_rounded,
-                                  color: Color(0xFFCBD5E1),
+                                  color: Color(0xFF94A3B8),
                                   size: 18,
                                 ),
                               ],
@@ -1399,16 +1150,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   ),
 
                 // Search Not Found Message
-                if (_showResults && !_isSearching && _searchErrorMessage.isNotEmpty)
+                if (_showResults &&
+                    !_isSearching &&
+                    _searchErrorMessage.isNotEmpty)
                   Container(
                     margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 10,
                           offset: const Offset(0, 4),
                         ),
@@ -1416,7 +1172,11 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.info_outline, size: 18, color: Color(0xFFD97706)),
+                        const Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: Color(0xFFD97706),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -1424,7 +1184,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF0F172A),
+                              color: Color(0xFF111827),
                             ),
                           ),
                         ),
@@ -1435,20 +1195,54 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             ),
           ),
 
-          // ── 4. GPS Accuracy Warning (if any) ──
+          // ── 4. Right Floating Map Utility Buttons (Layers & Compass) ──
+          if (!_showResults)
+            Positioned(
+              top: topInset + 74,
+              right: 16,
+              child: Column(
+                children: [
+                  _CircleMapButton(
+                    icon: Icons.layers_outlined,
+                    onTap: () => setState(
+                      () => _useAlternateMapStyle = !_useAlternateMapStyle,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _CircleMapButton(
+                    icon: Icons.explore_outlined,
+                    iconColor: const Color(0xFFDC2626),
+                    onTap: () {
+                      try {
+                        _mapController.rotate(0);
+                      } catch (_) {}
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+          // ── 5. GPS Accuracy Warning (if any) ──
           if (_gpsAccuracyWarning)
             Positioned(
-              top: topInset + 115,
+              top: topInset + 68,
               left: 16,
-              right: 16,
+              right: 72,
               child: Card(
                 color: Colors.amber.shade50,
                 elevation: 2,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   child: Row(
                     children: [
-                      Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 18),
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: Colors.amber.shade800,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
@@ -1460,7 +1254,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                         icon: const Icon(Icons.close, size: 16),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
-                        onPressed: () => setState(() => _gpsAccuracyWarning = false),
+                        onPressed: () =>
+                            setState(() => _gpsAccuracyWarning = false),
                       ),
                     ],
                   ),
@@ -1468,31 +1263,18 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               ),
             ),
 
-          // ── 5. Floating Navigation Buttons (Comfortably above bottom sheet) ──
+          // ── 6. Floating My Location Button (Lower Right above Sheet) ──
           Positioned(
-            bottom: effectiveSheetHeight + 28,
-            left: 16,
+            bottom: effectiveSheetHeight + 16,
             right: 16,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Back Button (Left)
-                _CircleMapButton(
-                  icon: Icons.arrow_back_rounded,
-                  onTap: () => Navigator.pop(context),
-                ),
-
-                // My Location Button (Right)
-                _CircleMapButton(
-                  icon: Icons.my_location_rounded,
-                  isLoading: _isGettingGps,
-                  onTap: _isGettingGps ? null : _useCurrentLocation,
-                ),
-              ],
+            child: _CircleMapButton(
+              icon: Icons.my_location_rounded,
+              isLoading: _isGettingGps,
+              onTap: _isGettingGps ? null : _useCurrentLocation,
             ),
           ),
 
-          // ── 6. Bottom Sheet "Set lokasi penjemputan" ──
+          // ── 7. Clean Minimalist Bottom Sheet ──
           Positioned(
             bottom: 0,
             left: 0,
@@ -1501,11 +1283,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               key: _bottomSheetKey,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
-                    blurRadius: 24,
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 22,
                     offset: const Offset(0, -6),
                   ),
                 ],
@@ -1514,7 +1298,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 left: 20,
                 right: 20,
                 top: 10,
-                bottom: bottomInset + 14,
+                bottom: bottomInset + 16,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1523,228 +1307,194 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   // Grab Bar Handle
                   Center(
                     child: Container(
-                      width: 42,
-                      height: 4.5,
-                      margin: const EdgeInsets.only(bottom: 12),
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(3),
+                        color: const Color(0xFFD1D5DB),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),
 
-                  // Header Row: Title & Akurasi Tinggi Badge
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.title.isNotEmpty ? widget.title : 'Set lokasi penjemputan',
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.3,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Akurasi Tinggi',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF15803D),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Destination Details Card
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                  // Title
+                  Text(
+                    widget.title.isNotEmpty
+                        ? widget.title
+                        : 'Set lokasi pengirim',
+                    style: const TextStyle(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                      letterSpacing: -0.3,
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Orange Square with Down Arrow Badge
-                        Container(
-                          width: 44,
-                          height: 44,
-                          margin: const EdgeInsets.only(top: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF5C00), // Vibrant Orange
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.arrow_downward_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-
-                        // Destination Info
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _addressMainTitle,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _addressSubTitle,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF475569),
-                                  height: 1.35,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 6),
-
-                              // Verified Region Badge
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFDCFCE7),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFFBBF7D0)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 13,
-                                      color: Color(0xFF16A34A),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
-                                      child: Text(
-                                        'Wilayah: $regionBadgeText',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFF15803D),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Benchmark Note for Driver (Patokan)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.edit_note_rounded,
-                          size: 20,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Patokan: $_benchmarkNote',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF334155),
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        InkWell(
-                          onTap: _openEditBenchmarkSheet,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                            child: Text(
-                              'Ubah',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFFF5C00),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 14),
 
-                  // Primary CTA Button ("Lanjut →")
+                  // Selected Location Card
+                  InkWell(
+                    onTap: () => _searchFocusNode.requestFocus(),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF5A00),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.location_on_rounded,
+                              color: Colors.white,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _addressMainTitle,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _addressSubTitle,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: Color(0xFF4B5563),
+                                    height: 1.4,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (_isMatchingRegion) ...[
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Menyesuaikan wilayah...',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF6B7280),
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Patokan (opsional) Card
+                  InkWell(
+                    onTap: _openEditBenchmarkSheet,
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.edit_note_rounded,
+                            size: 22,
+                            color: Color(0xFF4B5563),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Patokan (opsional)',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _benchmarkNote.isNotEmpty
+                                      ? _benchmarkNote
+                                      : 'Contoh: Di depan Pos Satpam Gerbang Utama',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: _benchmarkNote.isNotEmpty
+                                        ? const Color(0xFF374151)
+                                        : const Color(0xFF6B7280),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF6B7280),
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Primary CTA Button ("Lanjut" — Solid Orange)
                   SizedBox(
                     width: double.infinity,
-                    height: 48,
+                    height: 50,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00880D), // Solid Green
+                        backgroundColor: const Color(0xFFFF5A00),
                         foregroundColor: Colors.white,
-                        elevation: 1,
+                        elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       onPressed: _confirmLocation,
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Lanjut',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(width: 6),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                        ],
+                      child: const Text(
+                        'Lanjut',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -1758,38 +1508,18 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 }
 
-/// Custom painter for the downward pointing tooltip arrow
-class _TrianglePainter extends CustomPainter {
-  final Color color;
-  const _TrianglePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Reusable circular white map button matching mobile ride-hailing design.
+/// Reusable circular white map button matching modern map picker design.
 class _CircleMapButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final bool isLoading;
+  final Color? iconColor;
 
   const _CircleMapButton({
     required this.icon,
     this.onTap,
     this.isLoading = false,
+    this.iconColor,
   });
 
   @override
@@ -1815,10 +1545,14 @@ class _CircleMapButton extends StatelessWidget {
                   height: size * 0.45,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Color(0xFF00880C),
+                    color: Color(0xFFFF5A00),
                   ),
                 )
-              : Icon(icon, size: iconSize, color: const Color(0xFF1F2937)),
+              : Icon(
+                  icon,
+                  size: iconSize,
+                  color: iconColor ?? const Color(0xFF1F2937),
+                ),
         ),
       ),
     );
