@@ -123,10 +123,22 @@ class CourierOrderService {
     }
   }
 
-  static Future<Map<String, dynamic>> getOrdersByStatus(String status) async {
+  static Future<Map<String, dynamic>> getOrdersByStatus(
+    String? status, {
+    int page = 1,
+    int perPage = 25,
+  }) async {
     try {
+      final queryParams = <String, String>{
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      };
+      if (status != null && status.trim().isNotEmpty && status.trim() != 'all') {
+        queryParams['status'] = status.trim();
+      }
+      final uri = Uri.parse('$baseUrl/orders').replace(queryParameters: queryParams);
       final response = await http.get(
-        Uri.parse('$baseUrl/orders?status=$status'),
+        uri,
         headers: await _getHeaders(),
       );
 
@@ -141,14 +153,28 @@ class CourierOrderService {
         for (var item in ordersList) {
           if (item is Map<String, dynamic>) {
             enrichedOrders.add(await _enrichOrderWithResi(item));
-          } else {
-            enrichedOrders.add(item);
+          } else if (item is Map) {
+            enrichedOrders.add(await _enrichOrderWithResi(Map<String, dynamic>.from(item)));
           }
         }
+
+        final int currentPage = (rawData is Map && rawData['current_page'] is num)
+            ? (rawData['current_page'] as num).toInt()
+            : page;
+        final int lastPage = (rawData is Map && rawData['last_page'] is num)
+            ? (rawData['last_page'] as num).toInt()
+            : 1;
+        final int total = (rawData is Map && rawData['total'] is num)
+            ? (rawData['total'] as num).toInt()
+            : enrichedOrders.length;
 
         return {
           'success': true,
           'data': enrichedOrders,
+          'current_page': currentPage,
+          'last_page': lastPage,
+          'total': total,
+          'has_more': currentPage < lastPage,
           'meta': responseData['meta'],
         };
       }
@@ -156,6 +182,28 @@ class CourierOrderService {
         'success': false,
         'message': responseData['message'] ?? 'Gagal mengambil data',
         'meta': responseData['meta'],
+      };
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  static Future<Map<String, dynamic>> getOrderDetail(String orderId) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/orders/$orderId'),
+        headers: await _getHeaders(),
+      );
+      final responseData = json.decode(response.body);
+      if (response.statusCode == 200 && responseData['success'] == true && responseData['data'] is Map) {
+        final enriched = await _enrichOrderWithResi(
+          Map<String, dynamic>.from(responseData['data'] as Map),
+        );
+        return {'success': true, 'data': enriched};
+      }
+      return {
+        'success': false,
+        'message': responseData['message'] ?? 'Gagal mengambil detail pesanan',
       };
     } catch (e) {
       return {'success': false, 'message': e.toString()};

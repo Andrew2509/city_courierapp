@@ -867,6 +867,244 @@ class CourierPayoutNotificationV1 {
   }
 }
 
+class CourierEarningsChartPoint {
+  final String dateKey;
+  final String label;
+  final int grossAmount;
+  final int commissionAmount;
+  final int netAmount;
+  final int ordersCount;
+
+  const CourierEarningsChartPoint({
+    required this.dateKey,
+    required this.label,
+    required this.grossAmount,
+    required this.commissionAmount,
+    required this.netAmount,
+    required this.ordersCount,
+  });
+
+  factory CourierEarningsChartPoint.fromJson(Map<String, dynamic> json) {
+    return CourierEarningsChartPoint(
+      dateKey: (json['date_key'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      grossAmount: _asInt(json['gross_amount']),
+      commissionAmount: _asInt(json['commission_amount']),
+      netAmount: _asInt(json['net_amount']),
+      ordersCount: _asInt(json['orders_count']),
+    );
+  }
+}
+
+class CourierEarningReportItem {
+  final int? id;
+  final int? orderId;
+  final String reference;
+  final String orderNumber;
+  final String trackingNumber;
+  final int grossAmount;
+  final double commissionRate;
+  final int commissionAmount;
+  final int netAmount;
+  final String status;
+  final String statusLabel;
+  final DateTime? earnedAt;
+
+  const CourierEarningReportItem({
+    this.id,
+    this.orderId,
+    required this.reference,
+    required this.orderNumber,
+    required this.trackingNumber,
+    required this.grossAmount,
+    required this.commissionRate,
+    required this.commissionAmount,
+    required this.netAmount,
+    required this.status,
+    required this.statusLabel,
+    this.earnedAt,
+  });
+
+  factory CourierEarningReportItem.fromJson(Map<String, dynamic> json) {
+    return CourierEarningReportItem(
+      id: json['id'] != null ? _asInt(json['id']) : null,
+      orderId: json['order_id'] != null ? _asInt(json['order_id']) : null,
+      reference: (json['reference'] ?? '').toString(),
+      orderNumber: (json['order_number'] ?? '').toString(),
+      trackingNumber: (json['tracking_number'] ?? json['order_number'] ?? '').toString(),
+      grossAmount: _asInt(json['gross_amount']),
+      commissionRate: (json['commission_rate'] is num)
+          ? (json['commission_rate'] as num).toDouble()
+          : (double.tryParse(json['commission_rate']?.toString() ?? '') ?? 10.0),
+      commissionAmount: _asInt(json['commission_amount']),
+      netAmount: _asInt(json['net_amount']),
+      status: (json['status'] ?? 'available').toString(),
+      statusLabel: (json['status_label'] ?? json['status'] ?? '').toString(),
+      earnedAt: _parseDate(json['earned_at']),
+    );
+  }
+}
+
+class CourierWithdrawalReportItem {
+  final int id;
+  final String reference;
+  final String channel;
+  final String? accountMasked;
+  final int amount;
+  final int fee;
+  final int netAmount;
+  final String status;
+  final String statusLabel;
+  final String? failureReason;
+  final DateTime? createdAt;
+
+  const CourierWithdrawalReportItem({
+    required this.id,
+    required this.reference,
+    required this.channel,
+    this.accountMasked,
+    required this.amount,
+    required this.fee,
+    required this.netAmount,
+    required this.status,
+    required this.statusLabel,
+    this.failureReason,
+    this.createdAt,
+  });
+
+  factory CourierWithdrawalReportItem.fromJson(Map<String, dynamic> json) {
+    return CourierWithdrawalReportItem(
+      id: _asInt(json['id']),
+      reference: (json['reference'] ?? '').toString(),
+      channel: (json['channel'] ?? 'Transfer').toString(),
+      accountMasked: json['account_masked']?.toString(),
+      amount: _asInt(json['amount']),
+      fee: _asInt(json['fee']),
+      netAmount: _asInt(json['net_amount']),
+      status: (json['status'] ?? 'pending').toString(),
+      statusLabel: (json['status_label'] ?? json['status'] ?? '').toString(),
+      failureReason: json['failure_reason']?.toString(),
+      createdAt: _parseDate(json['created_at']),
+    );
+  }
+}
+
+class CourierEarningsReportV1 {
+  final String timezone;
+  final String periodType;
+  final String periodLabel;
+  final String startDate;
+  final String endDate;
+  final int totalNetEarnings;
+  final int totalGrossEarnings;
+  final int totalCommission;
+  final double commissionRatePercent;
+  final int todayEarnings;
+  final int weekEarnings;
+  final int monthEarnings;
+  final int todayOrdersCount;
+  final int completedOrdersCount;
+  final int earningOrdersCount;
+  final int periodNetEarnings;
+  final int periodGrossEarnings;
+  final int periodCommission;
+  final int periodCompletedOrdersCount;
+  final int periodEarningOrdersCount;
+  final int availableBalance;
+  final int pendingSettlementBalance;
+  final int processingWithdrawalBalance;
+  final int totalWithdrawn;
+  final bool hasChartData;
+  final List<CourierEarningsChartPoint> chart;
+  final List<CourierEarningReportItem> earningsHistory;
+  final List<CourierWithdrawalReportItem> withdrawalsHistory;
+
+  const CourierEarningsReportV1({
+    required this.timezone,
+    required this.periodType,
+    required this.periodLabel,
+    required this.startDate,
+    required this.endDate,
+    required this.totalNetEarnings,
+    required this.totalGrossEarnings,
+    required this.totalCommission,
+    required this.commissionRatePercent,
+    required this.todayEarnings,
+    required this.weekEarnings,
+    required this.monthEarnings,
+    required this.todayOrdersCount,
+    required this.completedOrdersCount,
+    required this.earningOrdersCount,
+    required this.periodNetEarnings,
+    required this.periodGrossEarnings,
+    required this.periodCommission,
+    required this.periodCompletedOrdersCount,
+    required this.periodEarningOrdersCount,
+    required this.availableBalance,
+    required this.pendingSettlementBalance,
+    required this.processingWithdrawalBalance,
+    required this.totalWithdrawn,
+    required this.hasChartData,
+    required this.chart,
+    required this.earningsHistory,
+    required this.withdrawalsHistory,
+  });
+
+  factory CourierEarningsReportV1.fromJson(Map<String, dynamic> json) {
+    final period = (json['period'] is Map)
+        ? Map<String, dynamic>.from(json['period'] as Map)
+        : const <String, dynamic>{};
+    final summary = (json['summary'] is Map)
+        ? Map<String, dynamic>.from(json['summary'] as Map)
+        : const <String, dynamic>{};
+    final wallet = (json['wallet'] is Map)
+        ? Map<String, dynamic>.from(json['wallet'] as Map)
+        : const <String, dynamic>{};
+
+    return CourierEarningsReportV1(
+      timezone: (json['timezone'] ?? 'Asia/Jakarta').toString(),
+      periodType: (period['type'] ?? 'month').toString(),
+      periodLabel: (period['label'] ?? 'Bulan Ini').toString(),
+      startDate: (period['start_date'] ?? '').toString(),
+      endDate: (period['end_date'] ?? '').toString(),
+      totalNetEarnings: _asInt(summary['total_net_earnings']),
+      totalGrossEarnings: _asInt(summary['total_gross_earnings']),
+      totalCommission: _asInt(summary['total_commission']),
+      commissionRatePercent: (summary['commission_rate_percent'] is num)
+          ? (summary['commission_rate_percent'] as num).toDouble()
+          : (double.tryParse(summary['commission_rate_percent']?.toString() ?? '') ?? 10.0),
+      todayEarnings: _asInt(summary['today_earnings']),
+      weekEarnings: _asInt(summary['week_earnings']),
+      monthEarnings: _asInt(summary['month_earnings']),
+      todayOrdersCount: _asInt(summary['today_orders_count']),
+      completedOrdersCount: _asInt(summary['completed_orders_count']),
+      earningOrdersCount: _asInt(summary['earning_orders_count']),
+      periodNetEarnings: _asInt(summary['period_net_earnings']),
+      periodGrossEarnings: _asInt(summary['period_gross_earnings']),
+      periodCommission: _asInt(summary['period_commission']),
+      periodCompletedOrdersCount: _asInt(summary['period_completed_orders_count']),
+      periodEarningOrdersCount: _asInt(summary['period_earning_orders_count']),
+      availableBalance: _asInt(wallet['available_balance']),
+      pendingSettlementBalance: _asInt(wallet['pending_settlement_balance']),
+      processingWithdrawalBalance: _asInt(wallet['processing_withdrawal_balance']),
+      totalWithdrawn: _asInt(wallet['total_withdrawn']),
+      hasChartData: json['has_chart_data'] == true,
+      chart: (json['chart'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => CourierEarningsChartPoint.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      earningsHistory: (json['earnings_history'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => CourierEarningReportItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      withdrawalsHistory: (json['withdrawals_history'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => CourierWithdrawalReportItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
+}
+
 int _asInt(dynamic value, {int fallback = 0}) {
   if (value is int) return value;
   if (value is num) return value.toInt();

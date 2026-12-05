@@ -246,30 +246,68 @@ class _DriverDetailShipmentScreenState
     final orderId =
         widget.shipment['tracking_number'] ??
         widget.shipment['order_number'] ??
-        '#SH-${widget.shipment['id'] ?? '0000'}';
-    final senderName =
-        widget.shipment['sender_name'] ??
-        widget.shipment['merchant']?['name'] ??
-        'Toko Elektronik Surabaya';
+        '#SH-${widget.shipment['id'] ?? '-'}';
+    final customerName = (widget.shipment['customer_name'] ??
+            nestedShip?['customer_name'] ??
+            '')
+        .toString()
+        .trim();
+    final rawPickupContact = (widget.shipment['pickup_contact_name'] ??
+            widget.shipment['sender_name'] ??
+            nestedShip?['pickup_contact_name'] ??
+            nestedShip?['sender_name'] ??
+            customerName)
+        .toString()
+        .trim();
+    final senderName = rawPickupContact.isNotEmpty ? rawPickupContact : 'Pengirim';
     final senderAddress =
-        widget.shipment['pickup_address'] ??
-        'Jl. Raya Darmo No. 123, Surabaya, Jawa Timur';
-    final senderPhone = widget.shipment['sender_phone'] ?? '081234567890';
+        (widget.shipment['pickup_address'] ??
+                nestedShip?['sender_address'] ??
+                '-')
+            .toString();
+    final senderPhone = (widget.shipment['sender_phone'] ??
+            nestedShip?['sender_phone'] ??
+            '')
+        .toString();
 
-    final receiverName = widget.shipment['receiver_name'] ?? 'Budi Santoso';
+    final receiverName = (widget.shipment['receiver_name'] ??
+            nestedShip?['receiver_name'] ??
+            'Penerima')
+        .toString();
     final receiverAddress =
-        widget.shipment['dropoff_address'] ??
-        'Jl. Kutisari Indah No. 45, Surabaya, Jawa Timur';
-    final receiverPhone = widget.shipment['receiver_phone'] ?? '081234567890';
+        (widget.shipment['dropoff_address'] ??
+                widget.shipment['delivery_address'] ??
+                nestedShip?['receiver_address'] ??
+                '-')
+            .toString();
+    final receiverPhone = (widget.shipment['receiver_phone'] ??
+            nestedShip?['receiver_phone'] ??
+            '')
+        .toString();
 
     final double price =
-        double.tryParse(widget.shipment['price']?.toString() ?? '0') ?? 25000;
+        double.tryParse(widget.shipment['price']?.toString() ?? '0') ?? 0;
+    final double? courierEarning =
+        double.tryParse(widget.shipment['courier_earning']?.toString() ?? '');
+    final Map<String, dynamic>? txInfo = widget.shipment['transaction_info'] is Map
+        ? Map<String, dynamic>.from(widget.shipment['transaction_info'] as Map)
+        : null;
+    final List<Map<String, dynamic>> orderTimeline = widget.shipment['timeline'] is List
+        ? (widget.shipment['timeline'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : const [];
     final isCOD = widget.shipment['payment_method'] == 'COD';
-    final weight = widget.shipment['weight'] ?? '2.5';
-    final itemType = widget.shipment['item_type'] ?? 'Elektronik';
+    final weight =
+        (widget.shipment['package_weight'] ?? widget.shipment['weight'] ?? '-')
+            .toString();
+    final itemType = (widget.shipment['package_description'] ??
+            widget.shipment['item_type'] ??
+            'Paket Standar')
+        .toString();
     final notes = ScheduleTimeConfig.cleanScheduleTagFromNotes(
-      widget.shipment['notes'] ??
-          'Harap pastikan barang dalam kondisi baik. Terima kasih!',
+      (widget.shipment['notes'] ?? '').toString(),
     );
 
     return Scaffold(
@@ -955,7 +993,7 @@ class _DriverDetailShipmentScreenState
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'Penjemputan • $senderName',
+                                            'Kontak Penjemputan • $senderName',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w800,
@@ -1171,6 +1209,162 @@ class _DriverDetailShipmentScreenState
                                       style: const TextStyle(fontSize: 11, color: Colors.black, height: 1.35, fontWeight: FontWeight.w600),
                                     ),
                                   ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          // 5b. Ringkasan Pendapatan & Transaksi (khusus pesanan selesai / ada transaksi)
+                          if (isDelivered || txInfo != null) ...[
+                            Container(
+                              margin: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFBBF7D0)),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Pendapatan Kurir',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF166534),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _formatCurrency(
+                                          courierEarning ?? (price * 0.9),
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF15803D),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (txInfo != null)
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          (txInfo['reference'] ?? '-').toString(),
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF166534),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          (txInfo['status'] ?? '-').toString().toUpperCase(),
+                                          style: const TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF15803D),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+
+                          // 5c. Timeline Aktual Pengiriman (dari backend, tanpa data palsu)
+                          if (orderTimeline.isNotEmpty) ...[
+                            Container(
+                              margin: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.black12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Timeline Pengiriman',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF111827),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ...orderTimeline.reversed.map((step) {
+                                    final stepLabel = (step['label'] ?? step['status'] ?? '-').toString();
+                                    final stepDesc = (step['description'] ?? '').toString();
+                                    final stepDt = ScheduleTimeConfig.parseDateTimeSafe(step['timestamp']);
+                                    final stepTime = stepDt != null
+                                        ? '${stepDt.day.toString().padLeft(2, '0')}/${stepDt.month.toString().padLeft(2, '0')}/${stepDt.year} ${stepDt.hour.toString().padLeft(2, '0')}:${stepDt.minute.toString().padLeft(2, '0')}'
+                                        : '';
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            margin: const EdgeInsets.only(top: 4),
+                                            width: 8,
+                                            height: 8,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFFFF5A00),
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        stepLabel,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: Color(0xFF111827),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (stepTime.isNotEmpty)
+                                                      Text(
+                                                        stepTime,
+                                                        style: const TextStyle(
+                                                          fontSize: 10,
+                                                          color: Color(0xFF64748B),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                if (stepDesc.isNotEmpty)
+                                                  Text(
+                                                    stepDesc,
+                                                    style: const TextStyle(
+                                                      fontSize: 10.5,
+                                                      color: Color(0xFF475569),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
                                 ],
                               ),
                             ),

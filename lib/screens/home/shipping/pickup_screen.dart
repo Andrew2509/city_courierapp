@@ -1,4 +1,5 @@
 import 'package:city_courierapp/screens/home/shipping/widgets/city_courier_vehicle_bottom_sheet.dart';
+import 'package:city_courierapp/services/api_service.dart';
 import 'package:city_courierapp/services/shipping/city_courier_tariff_service.dart';
 import 'package:flutter/material.dart';
 import 'package:city_courierapp/core/utils/auth_guard.dart';
@@ -17,10 +18,14 @@ class PickupScreen extends StatefulWidget {
   /// Jenis kiriman awal: 'Barang' atau 'Dokumen'.
   final String initialJenisKiriman;
 
+  /// Opsional untuk pengujian: penyedia profil pengguna yang sedang login.
+  final Future<Map<String, dynamic>?> Function()? profileFetcher;
+
   const PickupScreen({
     super.key,
     this.initialVehicle = 'motor',
     this.initialJenisKiriman = 'Barang',
+    this.profileFetcher,
   });
 
   @override
@@ -167,7 +172,11 @@ class _PickupScreenState extends State<PickupScreen> {
   bool packingKayu = false;
 
   final TextEditingController senderController = TextEditingController();
+  final TextEditingController pickupContactController = TextEditingController();
   final TextEditingController receiverController = TextEditingController();
+
+  String? _accountOwnerName;
+  String? _accountOwnerPhone;
 
   @override
   void initState() {
@@ -181,7 +190,24 @@ class _PickupScreenState extends State<PickupScreen> {
     receiverController.addListener(_onAddressChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AuthGuard.guardScreen(context);
+      _loadAccountOwnerProfile();
     });
+  }
+
+  Future<void> _loadAccountOwnerProfile() async {
+    try {
+      final profile = await (widget.profileFetcher ?? ApiService.getProfile)();
+      if (!mounted || profile == null) return;
+      final user = profile['user'] is Map
+          ? Map<String, dynamic>.from(profile['user'] as Map)
+          : profile;
+      final name = (user['name'] ?? '').toString().trim();
+      final phone = (user['phone'] ?? '').toString().trim();
+      setState(() {
+        if (name.isNotEmpty) _accountOwnerName = name;
+        if (phone.isNotEmpty) _accountOwnerPhone = phone;
+      });
+    } catch (_) {}
   }
 
   void _onToggleScheduledPickup(bool value) {
@@ -207,6 +233,7 @@ class _PickupScreenState extends State<PickupScreen> {
     senderController.removeListener(_onAddressChanged);
     receiverController.removeListener(_onAddressChanged);
     senderController.dispose();
+    pickupContactController.dispose();
     receiverController.dispose();
     super.dispose();
   }
@@ -386,16 +413,62 @@ class _PickupScreenState extends State<PickupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'PENGIRIM',
+                      'NAMA PENGIRIM & LOKASI PENJEMPUTAN',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                         color: isDarkMode
                             ? Colors.grey.shade500
-                            : Colors.grey.shade400,
-                        letterSpacing: 1,
+                            : Colors.grey.shade500,
+                        letterSpacing: 0.8,
                       ),
                     ),
+                    if (_accountOwnerName != null &&
+                        _accountOwnerName!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        key: const Key('pickup_account_owner_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDarkMode
+                              ? primaryColor.withValues(alpha: 0.14)
+                              : const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isDarkMode
+                                ? primaryColor.withValues(alpha: 0.3)
+                                : const Color(0xFFFED7AA),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.verified_user_outlined,
+                              size: 14,
+                              color: primaryColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Nama Pengirim: $_accountOwnerName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDarkMode
+                                      ? Colors.white
+                                      : const Color(0xFF111827),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     GestureDetector(
                       onTap: () async {
@@ -403,21 +476,37 @@ class _PickupScreenState extends State<PickupScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => const SelectSenderScreen(
-                              title: 'Pilih Pengirim',
-                              subtitle: 'Pilih pengirim untuk penjemputan',
+                              title: 'Pilih Alamat Penjemputan',
+                              subtitle: 'Pilih lokasi & kontak untuk penjemputan',
                             ),
                           ),
                         );
                         if (result != null && result is Map<String, dynamic>) {
-                          String name = result['name'] ?? 'Pengirim';
-                          String phone = result['phone'] ?? '';
+                          String name = (result['name'] ?? '').toString().trim();
+                          String phone = (result['phone'] ?? '').toString().trim();
                           String phoneShort = phone.length > 4
                               ? '${phone.substring(0, 4)}...'
                               : phone;
+                          final addrPreview = (result['address'] ?? '').toString().trim();
 
-                           setState(() {
+                          setState(() {
                             senderData = result;
-                            senderController.text = '$name ($phoneShort)';
+                            final displayName = name.isNotEmpty
+                                ? name
+                                : (_accountOwnerName ?? 'Pengirim');
+                            senderController.text = phoneShort.isNotEmpty
+                                ? '$displayName ($phoneShort)'
+                                : (addrPreview.isNotEmpty ? addrPreview : displayName);
+
+                            // Jika nama pada alamat berbeda dari pemilik akun dan kontak pickup belum diisi,
+                            // isi sebagai saran kontak penjemputan tanpa mengubah nama pemilik akun.
+                            if (pickupContactController.text.trim().isEmpty &&
+                                name.isNotEmpty &&
+                                _accountOwnerName != null &&
+                                name.toLowerCase() !=
+                                    _accountOwnerName!.toLowerCase()) {
+                              pickupContactController.text = name;
+                            }
                           });
                         }
                       },
@@ -429,7 +518,7 @@ class _PickupScreenState extends State<PickupScreen> {
                             fontSize: 14,
                           ),
                           decoration: InputDecoration(
-                            hintText: 'Budi - Jakarta Selatan',
+                            hintText: 'Pilih alamat penjemputan',
                             hintStyle: TextStyle(
                               color: Colors.grey.shade400,
                               fontSize: 14,
@@ -470,6 +559,94 @@ class _PickupScreenState extends State<PickupScreen> {
                             isDense: true,
                           ),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Nama Kontak Penjemputan (Opsional)',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: isDarkMode
+                            ? Colors.grey.shade400
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TextField(
+                      key: const Key('pickup_contact_name_field'),
+                      controller: pickupContactController,
+                      onChanged: (_) => setState(() {}),
+                      style: TextStyle(
+                        color: isDarkMode ? Colors.white : Colors.black87,
+                        fontSize: 13.5,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: _accountOwnerName != null &&
+                                _accountOwnerName!.isNotEmpty
+                            ? 'Default: $_accountOwnerName'
+                            : 'Kosongkan jika sama dengan nama akun',
+                        hintStyle: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 13,
+                        ),
+                        helperText:
+                            'Isi jika orang lain yang menyerahkan barang di lokasi pickup.',
+                        helperStyle: TextStyle(
+                          fontSize: 10.5,
+                          color: isDarkMode
+                              ? Colors.grey.shade500
+                              : const Color(0xFF64748B),
+                        ),
+                        helperMaxLines: 2,
+                        filled: true,
+                        fillColor: isDarkMode
+                            ? const Color(0xFF0F172A).withValues(alpha: 0.4)
+                            : const Color(0xFFF8FAFC),
+                        prefixIcon: Icon(
+                          Icons.person_pin_circle_outlined,
+                          color: primaryColor.withValues(alpha: 0.8),
+                          size: 18,
+                        ),
+                        suffixIcon: pickupContactController.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 16,
+                                  color: Color(0xFF94A3B8),
+                                ),
+                                tooltip: 'Gunakan nama akun',
+                                onPressed: () {
+                                  pickupContactController.clear();
+                                  setState(() {});
+                                },
+                              )
+                            : null,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: isDarkMode
+                                ? Colors.grey.shade700
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: isDarkMode
+                                ? Colors.grey.shade700
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: primaryColor),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        isDense: true,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -1981,6 +2158,11 @@ class _PickupScreenState extends State<PickupScreen> {
                         packingKayu: packingKayu,
                         senderData: senderData,
                         receiverData: receiverData,
+                        accountOwnerName: _accountOwnerName,
+                        accountOwnerPhone: _accountOwnerPhone,
+                        pickupContactName: pickupContactController.text.trim().isNotEmpty
+                            ? pickupContactController.text.trim()
+                            : null,
                         selectedVehicle: selectedVehicle,
                         isScheduledPickup: isScheduledPickup,
                         pickupScheduledAt: isScheduledPickup ? selectedPickupDateTime : null,

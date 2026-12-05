@@ -10,7 +10,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:city_courierapp/services/courier/courier_contact_helper.dart';
+import 'package:city_courierapp/models/review/courier_review_model.dart';
 import 'package:city_courierapp/models/shipping/tracking_model.dart';
+import 'package:city_courierapp/screens/home/tracking/widgets/courier_review_section.dart';
 import 'package:city_courierapp/models/shipping/schedule_time_config.dart';
 import 'package:city_courierapp/data/models/address_model.dart';
 import 'package:city_courierapp/models/shipping/route_model.dart'
@@ -199,6 +201,9 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       pickedUpAt: newModel.pickedUpAt,
       deliveredAt: newModel.deliveredAt,
       createdAt: newModel.createdAt,
+      customerName: newModel.customerName ?? oldModel.customerName,
+      customerPhone: newModel.customerPhone ?? oldModel.customerPhone,
+      pickupContactName: newModel.pickupContactName ?? oldModel.pickupContactName,
       senderName: newModel.senderName ?? oldModel.senderName,
       senderPhone: newModel.senderPhone ?? oldModel.senderPhone,
       receiverName: newModel.receiverName ?? oldModel.receiverName,
@@ -211,6 +216,10 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
       qrCodeUrl: newModel.qrCodeUrl ?? oldModel.qrCodeUrl,
       deliveryProofPhotoUrl:
           newModel.deliveryProofPhotoUrl ?? oldModel.deliveryProofPhotoUrl,
+      shipmentId: newModel.shipmentId ?? oldModel.shipmentId,
+      hasReview: newModel.hasReview || oldModel.hasReview,
+      canReview: newModel.canReview,
+      review: newModel.review ?? oldModel.review,
       rawJson: newModel.rawJson ?? oldModel.rawJson,
     );
   }
@@ -1313,39 +1322,48 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     );
   }
 
+  String _getOwnerName() =>
+      _tracking?.customerName ??
+      widget.shipmentData?['customer_name']?.toString() ??
+      widget.trackingData?['customer_name']?.toString() ??
+      _getSenderName();
+
   String _getSenderName() =>
+      _tracking?.pickupContactName ??
       _tracking?.senderName ??
-      widget.shipmentData?['sender_name'] ??
-      widget.trackingData?['sender_name'] ??
-      'brightness';
+      widget.shipmentData?['pickup_contact_name']?.toString() ??
+      widget.shipmentData?['sender_name']?.toString() ??
+      widget.trackingData?['pickup_contact_name']?.toString() ??
+      widget.trackingData?['sender_name']?.toString() ??
+      '-';
 
   String _getSenderPhone() =>
       _tracking?.senderPhone ??
-      widget.shipmentData?['sender_phone'] ??
-      widget.trackingData?['sender_phone'] ??
+      widget.shipmentData?['sender_phone']?.toString() ??
+      widget.trackingData?['sender_phone']?.toString() ??
       '';
 
   String _getSenderAddress() =>
       _tracking?.origin?.address ??
-      widget.shipmentData?['sender_address'] ??
-      'Wedoro, Waru, Sidoarjo, Jawa Timur';
+      widget.shipmentData?['sender_address']?.toString() ??
+      '-';
 
   String _getReceiverName() =>
       _tracking?.receiverName ??
-      widget.shipmentData?['receiver_name'] ??
-      widget.trackingData?['receiver_name'] ??
-      'andrew';
+      widget.shipmentData?['receiver_name']?.toString() ??
+      widget.trackingData?['receiver_name']?.toString() ??
+      '-';
 
   String _getReceiverPhone() =>
       _tracking?.receiverPhone ??
-      widget.shipmentData?['receiver_phone'] ??
-      widget.trackingData?['receiver_phone'] ??
+      widget.shipmentData?['receiver_phone']?.toString() ??
+      widget.trackingData?['receiver_phone']?.toString() ??
       '';
 
   String _getReceiverAddress() =>
       _tracking?.destination?.address ??
-      widget.shipmentData?['receiver_address'] ??
-      'Universitas 17 Agustus 1945 Surabaya';
+      widget.shipmentData?['receiver_address']?.toString() ??
+      '-';
 
   String _getVehicleName() {
     final raw =
@@ -2323,6 +2341,19 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                                       ],
                                     ),
                                     const SizedBox(height: 2),
+                                    if (_getOwnerName().trim().isNotEmpty &&
+                                        _getOwnerName().trim().toLowerCase() !=
+                                            _getSenderName().trim().toLowerCase()) ...[
+                                      Text(
+                                        'Nama Pengirim (Pemilik Pesanan): ${_getOwnerName()}',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                    ],
                                     Text(
                                       _getSenderAddress(),
                                       style: const TextStyle(
@@ -2841,6 +2872,42 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
                     ),
                     const SizedBox(height: 16),
 
+                    // ── REVIEW KURIR (khusus pesanan selesai yang ditangani kurir) ──
+                    if (_tracking != null &&
+                        _tracking!.status == TrackingStatus.delivered &&
+                        _tracking!.courier != null &&
+                        _tracking!.shipmentId != null &&
+                        (_tracking!.canReview || _tracking!.hasReview)) ...[
+                      CourierReviewSection(
+                        shipmentId: _tracking!.shipmentId!,
+                        courierName: _tracking!.courier!.name,
+                        courierPhoto: _tracking!.courier!.photo,
+                        initialReview: _tracking!.review != null
+                            ? CourierReviewModel.fromJson(_tracking!.review!)
+                            : null,
+                        onReviewSubmitted: (review) {
+                          if (!mounted || _tracking == null) return;
+                          setState(() {
+                            _tracking = _tracking!.copyWith(
+                              hasReview: true,
+                              canReview: false,
+                              review: {
+                                'id': review.id,
+                                'order_id': review.orderId,
+                                'shipment_id': review.shipmentId,
+                                'courier_id': review.courierId,
+                                'rating': review.rating,
+                                'comment': review.comment,
+                                'customer_name': review.customerName,
+                                'created_at': review.createdAt?.toIso8601String(),
+                              },
+                            );
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     // ── FOOTER ──
                     const Center(
                       child: Text(
@@ -2933,23 +3000,29 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
   Widget _buildTimelineList() {
     final timeline = _tracking?.timeline ?? [];
     if (timeline.isEmpty) {
-      return Column(
-        children: [
-          _buildTimelineNode(
-            title: 'Pesanan Dikonfirmasi',
-            desc: 'Pesanan dikonfirmasi! Menunggu penjemputan oleh kurir.',
-            time: DateFormat('d MMM yyyy, HH:mm').format(DateTime.now()),
-            isFirst: true,
-            isLast: false,
-          ),
-          _buildTimelineNode(
-            title: 'Pesanan Dibuat',
-            desc: 'Pesanan berhasil dibuat di sistem.',
-            time: DateFormat('d MMM yyyy, HH:mm').format(DateTime.now()),
-            isFirst: false,
-            isLast: true,
-          ),
-        ],
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.timeline_rounded, size: 18, color: Color(0xFF94A3B8)),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Belum ada riwayat aktivitas pelacakan tercatat dari server.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF64748B),
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 

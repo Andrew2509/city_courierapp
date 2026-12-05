@@ -1,14 +1,24 @@
 import 'package:city_courierapp/core/config/app_typography.dart';
+import 'package:city_courierapp/core/utils/currency_format.dart';
 import 'package:flutter/material.dart';
 
 class ShippingCardWidget extends StatelessWidget {
   final String orderId;
   final String status;
+  final String? rawStatus;
   final String senderName;
+  final String? ownerName;
   final String senderLoc;
   final String receiverName;
   final String receiverLoc;
   final String dateTime;
+  final String? vehicleType;
+  final double? totalCost;
+  final String? courierName;
+  final String? completedAt;
+  final String actionLabel;
+  final String? reviewBadgeText;
+  final VoidCallback? onReviewPressed;
   final Color primaryColor;
   final bool isDarkMode;
   final VoidCallback onTrackPressed;
@@ -62,11 +72,20 @@ class ShippingCardWidget extends StatelessWidget {
     super.key,
     required this.orderId,
     required this.status,
+    this.rawStatus,
     required this.senderName,
+    this.ownerName,
     required this.senderLoc,
     required this.receiverName,
     required this.receiverLoc,
     required this.dateTime,
+    this.vehicleType,
+    this.totalCost,
+    this.courierName,
+    this.completedAt,
+    this.actionLabel = 'Lacak',
+    this.reviewBadgeText,
+    this.onReviewPressed,
     required this.primaryColor,
     required this.isDarkMode,
     required this.onTrackPressed,
@@ -120,10 +139,18 @@ class ShippingCardWidget extends StatelessWidget {
     return '-';
   }
 
+  bool get _hasMetaSection =>
+      (vehicleType != null && vehicleType!.trim().isNotEmpty) ||
+      (courierName != null && courierName!.trim().isNotEmpty) ||
+      (completedAt != null && completedAt!.trim().isNotEmpty) ||
+      (ownerName != null &&
+          ownerName!.trim().isNotEmpty &&
+          ownerName!.trim().toLowerCase() != senderName.trim().toLowerCase());
+
   @override
   Widget build(BuildContext context) {
     final Color inkPrimary =
-        isDarkMode ? Colors.white : const Color(0xFF0F172A);
+        isDarkMode ? Colors.white : const Color(0xFF111827);
     final Color labelColor =
         isDarkMode ? Colors.grey.shade400 : const Color(0xFF64748B);
     final Color borderColor = isDarkMode
@@ -138,6 +165,9 @@ class ShippingCardWidget extends StatelessWidget {
         formatParticipantSummary(senderName, senderLoc);
     final String receiverSummary =
         formatParticipantSummary(receiverName, receiverLoc);
+    final bool hasDistinctOwner = ownerName != null &&
+        ownerName!.trim().isNotEmpty &&
+        ownerName!.trim().toLowerCase() != senderName.trim().toLowerCase();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -157,7 +187,7 @@ class ShippingCardWidget extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header: No. Resi dan Status
+          // 1. Header: No. Resi & Status Badge
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -195,7 +225,7 @@ class ShippingCardWidget extends StatelessWidget {
           ),
           Divider(height: 1, color: dividerColor),
 
-          // Rute Pengirim dan Penerima (maksimal 1 baris per titik agar tidak terlalu luas)
+          // 2. Rute Pickup & Tujuan
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
@@ -229,7 +259,7 @@ class ShippingCardWidget extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: _buildLocationInfo(
-                            'Pengirim',
+                            hasDistinctOwner ? 'Kontak Penjemputan' : 'Pengirim',
                             senderSummary,
                             inkPrimary,
                             labelColor,
@@ -253,7 +283,7 @@ class ShippingCardWidget extends StatelessWidget {
                           ),
                           const Icon(
                             Icons.location_on,
-                            color: Color(0xFF94A3B8),
+                            color: Color(0xFF0095FC),
                             size: 15,
                           ),
                         ],
@@ -274,36 +304,134 @@ class ShippingCardWidget extends StatelessWidget {
             ),
           ),
 
-          // Footer: Tanggal dan Tombol Lacak
+          // 3. Meta Info (Kendaraan, Kurir, Pemilik Pesanan, Waktu Selesai)
+          if (_hasMetaSection)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (vehicleType != null && vehicleType!.trim().isNotEmpty)
+                      _metaChip(
+                        icon: vehicleType!.toLowerCase().contains('mobil')
+                            ? Icons.directions_car_outlined
+                            : Icons.two_wheeler_outlined,
+                        label: vehicleType!.toLowerCase().contains('mobil')
+                            ? 'Mobil'
+                            : 'Motor',
+                        isDarkMode: isDarkMode,
+                      ),
+                    if (courierName != null && courierName!.trim().isNotEmpty)
+                      _metaChip(
+                        icon: Icons.delivery_dining_outlined,
+                        label: courierName!.trim(),
+                        isDarkMode: isDarkMode,
+                      ),
+                    if (hasDistinctOwner)
+                      _metaChip(
+                        icon: Icons.person_outline_rounded,
+                        label: 'Pengirim: ${ownerName!.trim()}',
+                        isDarkMode: isDarkMode,
+                      ),
+                    if (completedAt != null && completedAt!.trim().isNotEmpty)
+                      _metaChip(
+                        icon: Icons.check_circle_outline_rounded,
+                        label: 'Selesai ${completedAt!.trim()}',
+                        isDarkMode: isDarkMode,
+                        tintColor: const Color(0xFF15803D),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+          if (totalCost != null) Divider(height: 1, color: dividerColor),
+
+          // 4. Footer: Tanggal, Biaya, dan Tombol Detail / Ulasan
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            padding: EdgeInsets.fromLTRB(
+              14,
+              totalCost != null ? 10 : 0,
+              14,
+              12,
+            ),
             child: Row(
               children: [
                 Expanded(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.calendar_today_outlined,
-                        color: labelColor,
-                        size: 13,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          dateTime,
+                      if (totalCost != null) ...[
+                        Text(
+                          formatRupiah(totalCost!.round()),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTypography.caption.copyWith(
-                            color: labelColor,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
+                          style: AppTypography.titleSmall.copyWith(
+                            color: inkPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
+                        const SizedBox(height: 2),
+                      ],
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            color: labelColor,
+                            size: 12.5,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              dateTime,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.caption.copyWith(
+                                color: labelColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                if (reviewBadgeText != null && reviewBadgeText!.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: onReviewPressed ?? onTrackPressed,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFD97706),
+                      side: const BorderSide(color: Color(0xFFFCD34D)),
+                      backgroundColor: isDarkMode
+                          ? const Color(0xFFF59E0B).withValues(alpha: 0.14)
+                          : const Color(0xFFFFFBEB),
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(
+                      reviewBadgeText!,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: onTrackPressed,
                   style: ElevatedButton.styleFrom(
@@ -324,7 +452,7 @@ class ShippingCardWidget extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: const Text('Lacak'),
+                  child: Text(actionLabel),
                 ),
               ],
             ),
@@ -334,42 +462,104 @@ class ShippingCardWidget extends StatelessWidget {
     );
   }
 
+  Widget _metaChip({
+    required IconData icon,
+    required String label,
+    required bool isDarkMode,
+    Color? tintColor,
+  }) {
+    final fg = tintColor ??
+        (isDarkMode ? Colors.grey.shade300 : const Color(0xFF475569));
+    final bg = tintColor != null
+        ? tintColor.withValues(alpha: isDarkMode ? 0.16 : 0.08)
+        : (isDarkMode
+            ? Colors.white.withValues(alpha: 0.06)
+            : const Color(0xFFF8FAFC));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: tintColor != null
+              ? tintColor.withValues(alpha: 0.25)
+              : (isDarkMode
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE2E8F0)),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Warna status konsisten:
+  /// Menunggu = Oranye, Diproses / Dalam Pengiriman = Biru, Selesai = Hijau, Dibatalkan = Merah.
   Widget _buildStatusBadge() {
+    final code = (rawStatus ?? '').toLowerCase().trim();
+    final labelLower = status.toLowerCase();
+
     Color bgColor;
     Color textColor;
 
-    switch (status) {
-      case 'Dalam Perjalanan':
-        bgColor = primaryColor.withValues(alpha: 0.12);
-        textColor = primaryColor;
-        break;
-      case 'Sedang Dijemput':
-        bgColor = isDarkMode
-            ? Colors.white.withValues(alpha: 0.08)
-            : const Color(0xFFF1F5F9);
-        textColor =
-            isDarkMode ? Colors.grey.shade300 : const Color(0xFF475569);
-        break;
-      case 'Tiba di Transit':
-        bgColor = isDarkMode
-            ? const Color(0xFFF59E0B).withValues(alpha: 0.16)
-            : const Color(0xFFFEF3C7);
-        textColor =
-            isDarkMode ? const Color(0xFFFCD34D) : const Color(0xFFB45309);
-        break;
-      case 'Selesai':
-        bgColor = isDarkMode
-            ? const Color(0xFF16A34A).withValues(alpha: 0.16)
-            : const Color(0xFFDCFCE7);
-        textColor =
-            isDarkMode ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
-        break;
-      default:
-        bgColor = isDarkMode
-            ? Colors.white.withValues(alpha: 0.08)
-            : const Color(0xFFF1F5F9);
-        textColor =
-            isDarkMode ? Colors.grey.shade300 : const Color(0xFF64748B);
+    if (code == 'delivered' ||
+        labelLower.contains('selesai') ||
+        labelLower.contains('terkirim')) {
+      bgColor = isDarkMode
+          ? const Color(0xFF16A34A).withValues(alpha: 0.18)
+          : const Color(0xFFDCFCE7);
+      textColor =
+          isDarkMode ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+    } else if (code == 'cancelled' || labelLower.contains('batal')) {
+      bgColor = isDarkMode
+          ? const Color(0xFFDC2626).withValues(alpha: 0.18)
+          : const Color(0xFFFEE2E2);
+      textColor =
+          isDarkMode ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626);
+    } else if (code == 'pending' || labelLower.contains('menunggu')) {
+      bgColor = isDarkMode
+          ? const Color(0xFFFF5A00).withValues(alpha: 0.18)
+          : const Color(0xFFFFF7ED);
+      textColor =
+          isDarkMode ? const Color(0xFFFDBA74) : const Color(0xFFEA580C);
+    } else if (code == 'confirmed' ||
+        code == 'assigned' ||
+        code == 'picking_up' ||
+        code == 'picked_up' ||
+        code == 'delivering' ||
+        code == 'in_transit' ||
+        labelLower.contains('proses') ||
+        labelLower.contains('perjalanan') ||
+        labelLower.contains('pickup') ||
+        labelLower.contains('ditugaskan') ||
+        labelLower.contains('dikonfirmasi') ||
+        labelLower.contains('diambil')) {
+      bgColor = isDarkMode
+          ? const Color(0xFF0095FC).withValues(alpha: 0.18)
+          : const Color(0xFFE0F2FE);
+      textColor =
+          isDarkMode ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7);
+    } else {
+      bgColor = isDarkMode
+          ? Colors.white.withValues(alpha: 0.08)
+          : const Color(0xFFF1F5F9);
+      textColor =
+          isDarkMode ? Colors.grey.shade300 : const Color(0xFF64748B);
     }
 
     return Container(

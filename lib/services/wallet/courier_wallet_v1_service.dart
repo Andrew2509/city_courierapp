@@ -92,6 +92,20 @@ class CourierWalletV1Service {
     );
   }
 
+  Future<CourierEarningsReportV1> getEarningsReport({
+    String period = 'month',
+    String? startDate,
+    String? endDate,
+  }) async {
+    final query = <String, String>{
+      'period': period,
+      if (startDate != null && startDate.isNotEmpty) 'start_date': startDate,
+      if (endDate != null && endDate.isNotEmpty) 'end_date': endDate,
+    };
+    final res = await _client.get(_v1('/earnings-report', query), headers: await _headers());
+    return CourierEarningsReportV1.fromJson(_decodeData(res));
+  }
+
   Future<({CourierAutoPayoutStatusV1 autoPayoutStatus, List<PayoutTransactionV1> items})> getPayouts({
     int page = 1,
   }) async {

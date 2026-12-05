@@ -147,6 +147,7 @@ class TrackingModel {
   final DateTime createdAt;
   final String? customerName;
   final String? customerPhone;
+  final String? pickupContactName;
   final String? senderName;
   final String? senderPhone;
   final String? receiverName;
@@ -174,6 +175,10 @@ class TrackingModel {
   final String? shippingMethod;
   final String? dropPointName;
   final String? dropPointAddress;
+  final int? shipmentId;
+  final bool hasReview;
+  final bool canReview;
+  final Map<String, dynamic>? review;
   final Map<String, dynamic>? rawJson;
 
   bool get isDropoff {
@@ -202,6 +207,7 @@ class TrackingModel {
     required this.createdAt,
     this.customerName,
     this.customerPhone,
+    this.pickupContactName,
     this.senderName,
     this.senderPhone,
     this.receiverName,
@@ -227,6 +233,10 @@ class TrackingModel {
     this.shippingMethod,
     this.dropPointName,
     this.dropPointAddress,
+    this.shipmentId,
+    this.hasReview = false,
+    this.canReview = false,
+    this.review,
     this.rawJson,
   });
 
@@ -247,6 +257,7 @@ class TrackingModel {
     DateTime? createdAt,
     String? customerName,
     String? customerPhone,
+    String? pickupContactName,
     String? senderName,
     String? senderPhone,
     String? receiverName,
@@ -272,6 +283,10 @@ class TrackingModel {
     String? shippingMethod,
     String? dropPointName,
     String? dropPointAddress,
+    int? shipmentId,
+    bool? hasReview,
+    bool? canReview,
+    Map<String, dynamic>? review,
     Map<String, dynamic>? rawJson,
   }) {
     return TrackingModel(
@@ -291,6 +306,7 @@ class TrackingModel {
       createdAt: createdAt ?? this.createdAt,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
+      pickupContactName: pickupContactName ?? this.pickupContactName,
       senderName: senderName ?? this.senderName,
       senderPhone: senderPhone ?? this.senderPhone,
       receiverName: receiverName ?? this.receiverName,
@@ -317,6 +333,10 @@ class TrackingModel {
       shippingMethod: shippingMethod ?? this.shippingMethod,
       dropPointName: dropPointName ?? this.dropPointName,
       dropPointAddress: dropPointAddress ?? this.dropPointAddress,
+      shipmentId: shipmentId ?? this.shipmentId,
+      hasReview: hasReview ?? this.hasReview,
+      canReview: canReview ?? this.canReview,
+      review: review ?? this.review,
       rawJson: rawJson ?? this.rawJson,
     );
   }
@@ -469,10 +489,15 @@ class TrackingModel {
         '').toString();
 
     // ── Extra Details ──
-    final customerName = json['customer_name']?.toString();
+    final customerName = (json['order_owner_name'] ?? json['customer_name'])?.toString();
     final customerPhone = json['customer_phone']?.toString();
-    final senderName = json['sender_name']?.toString();
+    final pickupContactName = (json['pickup_contact_name'] ?? json['sender_name'])?.toString();
+    final senderName = pickupContactName ?? json['sender_name']?.toString();
     final senderPhone = json['sender_phone']?.toString();
+    final shipmentId = int.tryParse((json['shipment_id'] ?? json['id'] ?? '').toString());
+    final hasReview = json['has_review'] == true || json['review'] != null;
+    final canReview = json['can_review'] == true;
+    final reviewMap = json['review'] is Map ? Map<String, dynamic>.from(json['review'] as Map) : null;
     final receiverName = json['receiver_name']?.toString();
     final receiverPhone = json['receiver_phone']?.toString();
     final vehicle = (courier?.vehicleDescription.isNotEmpty == true)
@@ -565,6 +590,7 @@ class TrackingModel {
       createdAt: parseDate(json['created_at']) ?? DateTime.now(),
       customerName: customerName,
       customerPhone: customerPhone,
+      pickupContactName: pickupContactName,
       senderName: senderName,
       senderPhone: senderPhone,
       receiverName: receiverName,
@@ -590,6 +616,10 @@ class TrackingModel {
       shippingMethod: shippingMethod,
       dropPointName: dropPointName,
       dropPointAddress: dropPointAddress,
+      shipmentId: shipmentId,
+      hasReview: hasReview,
+      canReview: canReview,
+      review: reviewMap,
       rawJson: json,
     );
   }
@@ -632,6 +662,7 @@ class TrackingLocation {
 
 /// Info kurir
 class TrackingCourier {
+  final int? id;
   final String name;
   final String? phone;
   final String? photo;
@@ -639,8 +670,11 @@ class TrackingCourier {
   final String? vehicleModel;
   final String? vehiclePlate;
   final String? vehicleType;
+  final double? ratingAvg;
+  final int? ratingCount;
 
   const TrackingCourier({
+    this.id,
     required this.name,
     this.phone,
     this.photo,
@@ -648,6 +682,8 @@ class TrackingCourier {
     this.vehicleModel,
     this.vehiclePlate,
     this.vehicleType,
+    this.ratingAvg,
+    this.ratingCount,
   });
 
   /// Format deskripsi kendaraan kurir (e.g. "Honda Vario • B 4920 SDC")
@@ -670,6 +706,7 @@ class TrackingCourier {
   }
 
   TrackingCourier copyWith({
+    int? id,
     String? name,
     String? phone,
     String? photo,
@@ -677,8 +714,11 @@ class TrackingCourier {
     String? vehicleModel,
     String? vehiclePlate,
     String? vehicleType,
+    double? ratingAvg,
+    int? ratingCount,
   }) {
     return TrackingCourier(
+      id: id ?? this.id,
       name: name ?? this.name,
       phone: phone ?? this.phone,
       photo: photo ?? this.photo,
@@ -686,6 +726,8 @@ class TrackingCourier {
       vehicleModel: vehicleModel ?? this.vehicleModel,
       vehiclePlate: vehiclePlate ?? this.vehiclePlate,
       vehicleType: vehicleType ?? this.vehicleType,
+      ratingAvg: ratingAvg ?? this.ratingAvg,
+      ratingCount: ratingCount ?? this.ratingCount,
     );
   }
 
@@ -745,6 +787,7 @@ class TrackingCourier {
         ?.toString();
 
     return TrackingCourier(
+      id: int.tryParse((json['id'] ?? '').toString()),
       name: name,
       phone: phone,
       photo: photo,
@@ -752,6 +795,10 @@ class TrackingCourier {
       vehicleModel: vehicleModel,
       vehiclePlate: vehiclePlate,
       vehicleType: vehicleType,
+      ratingAvg: json['rating_avg'] != null
+          ? double.tryParse(json['rating_avg'].toString())
+          : null,
+      ratingCount: int.tryParse((json['rating_count'] ?? '').toString()),
     );
   }
 }

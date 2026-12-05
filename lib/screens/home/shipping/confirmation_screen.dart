@@ -39,6 +39,9 @@ class ConfirmationScreen extends StatefulWidget {
   final bool packingKayu;
   final Map<String, dynamic>? senderData;
   final Map<String, dynamic>? receiverData;
+  final String? accountOwnerName;
+  final String? accountOwnerPhone;
+  final String? pickupContactName;
   final String selectedVehicle;
   final double? itemPanjang;
   final double? itemLebar;
@@ -59,6 +62,7 @@ class ConfirmationScreen extends StatefulWidget {
     String endpoint,
     Map<String, dynamic> body,
   )? postShipmentFn;
+  final Future<Map<String, dynamic>?> Function()? profileFetcher;
 
   const ConfirmationScreen({
     super.key,
@@ -71,6 +75,9 @@ class ConfirmationScreen extends StatefulWidget {
     required this.packingKayu,
     this.senderData,
     this.receiverData,
+    this.accountOwnerName,
+    this.accountOwnerPhone,
+    this.pickupContactName,
     this.selectedVehicle = 'motor',
     this.itemPanjang,
     this.itemLebar,
@@ -88,6 +95,7 @@ class ConfirmationScreen extends StatefulWidget {
     this.dropPointData,
     this.itemCatatan,
     this.postShipmentFn,
+    this.profileFetcher,
   });
 
   @override
@@ -97,6 +105,63 @@ class ConfirmationScreen extends StatefulWidget {
 class _ConfirmationScreenState extends State<ConfirmationScreen> {
   bool get isDarkMode => Theme.of(context).brightness == Brightness.dark;
   bool _isSubmitting = false;
+  String? _loadedOwnerName;
+  String? _loadedOwnerPhone;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadedOwnerName = widget.accountOwnerName?.trim().isNotEmpty == true
+        ? widget.accountOwnerName!.trim()
+        : null;
+    _loadedOwnerPhone = widget.accountOwnerPhone?.trim().isNotEmpty == true
+        ? widget.accountOwnerPhone!.trim()
+        : null;
+    if (_loadedOwnerName == null) {
+      _loadOwnerProfile();
+    }
+  }
+
+  Future<void> _loadOwnerProfile() async {
+    try {
+      final profile = await (widget.profileFetcher ?? ApiService.getProfile)();
+      if (!mounted || profile == null) return;
+      final user = profile['user'] is Map
+          ? Map<String, dynamic>.from(profile['user'] as Map)
+          : profile;
+      final name = (user['name'] ?? '').toString().trim();
+      final phone = (user['phone'] ?? '').toString().trim();
+      if (name.isNotEmpty || phone.isNotEmpty) {
+        setState(() {
+          if (name.isNotEmpty) _loadedOwnerName = name;
+          if (phone.isNotEmpty) _loadedOwnerPhone = phone;
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// Nama pemilik pesanan selalu berasal dari akun Customer yang sedang login.
+  String get _effectiveOwnerName {
+    if (_loadedOwnerName != null && _loadedOwnerName!.isNotEmpty) {
+      return _loadedOwnerName!;
+    }
+    final fromSender = (widget.senderData?['name'] ?? '').toString().trim();
+    return fromSender.isNotEmpty ? fromSender : 'Pengirim';
+  }
+
+  String get _effectiveOwnerPhone {
+    if (_loadedOwnerPhone != null && _loadedOwnerPhone!.isNotEmpty) {
+      return _loadedOwnerPhone!;
+    }
+    return (widget.senderData?['phone'] ?? '').toString().trim();
+  }
+
+  /// Nama kontak penjemputan: gunakan input khusus jika diisi, jika tidak gunakan nama pemilik akun.
+  String get _effectivePickupContactName {
+    final explicit = (widget.pickupContactName ?? '').trim();
+    if (explicit.isNotEmpty) return explicit;
+    return _effectiveOwnerName;
+  }
 
   String _formatCurrency(int amount) {
     final str = amount.toString();
@@ -158,10 +223,17 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           receiver?['subdistrict_id'] ??
           receiver?['city_id'];
 
+      final ownerName = _effectiveOwnerName;
+      final ownerPhone = _effectiveOwnerPhone;
+      final explicitPickupContact = (widget.pickupContactName ?? '').trim();
+      final pickupContactName =
+          explicitPickupContact.isNotEmpty ? explicitPickupContact : ownerName;
+
       final body = {
-        'customer_name': sender?['name'] ?? 'Pengirim',
-        'customer_phone': sender?['phone'] ?? '',
-        'sender_name': sender?['name'] ?? 'Pengirim',
+        'customer_name': ownerName,
+        'customer_phone': ownerPhone.isNotEmpty ? ownerPhone : (sender?['phone'] ?? ''),
+        'pickup_contact_name': explicitPickupContact,
+        'sender_name': pickupContactName,
         'sender_phone': sender?['phone'] ?? '',
         'sender_address': (sender?['address'] ?? '').toString().trim(),
         if (sender?['latitude'] != null) 'sender_latitude': sender!['latitude'],
@@ -1080,7 +1152,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'PENGIRIM',
+                              'NAMA PENGIRIM',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -1090,7 +1162,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.senderData?['name'] ?? 'Pengirim',
+                              _effectiveOwnerName,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -1099,7 +1171,47 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
                                     : Colors.grey.shade800,
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDarkMode
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isDarkMode
+                                      ? Colors.grey.shade700
+                                      : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.person_pin_circle_outlined,
+                                    size: 14,
+                                    color: primaryColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Kontak Penjemputan: $_effectivePickupContactName',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDarkMode
+                                            ? Colors.grey.shade200
+                                            : const Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 4),
                             Text(
                               ((widget.senderData?['address'] ?? '') + (widget.senderData?['kecamatan_name'] != null ? ', ${widget.senderData!['kecamatan_name']}' : '')).trim().isEmpty ? 'Alamat Pengirim' : ((widget.senderData?['address'] ?? '') + (widget.senderData?['kecamatan_name'] != null ? ', ${widget.senderData!['kecamatan_name']}' : '')),
                               style: TextStyle(

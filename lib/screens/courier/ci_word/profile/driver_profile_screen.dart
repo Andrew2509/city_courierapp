@@ -7,6 +7,7 @@ import 'package:city_courierapp/screens/courier/ci_word/widgets/driver_bottom_na
 import 'package:city_courierapp/services/courier/courier_profile_service.dart';
 import 'package:city_courierapp/screens/courier/ci_word/profile/driver_account_info_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/profile/driver_help_screen.dart';
+import 'package:city_courierapp/screens/courier/ci_word/profile/driver_reviews_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/profile/driver_settings_screen.dart';
 import 'package:city_courierapp/screens/home_screen.dart';
 import 'package:city_courierapp/screens/profile/profile_screen.dart';
@@ -293,22 +294,51 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const CityCourierCustomIcon(
-                      CourierIconKind.rateApp,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${stats?['rating'] ?? "4.9"} (${stats?['total_ratings'] ?? "128"} Rating)',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                GestureDetector(
+                  key: const Key('driver_profile_rating_row'),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const DriverReviewsScreen(),
                       ),
-                    ),
-                  ],
+                    ).then((_) => _loadProfile());
+                  },
+                  child: Row(
+                    children: [
+                      const CityCourierCustomIcon(
+                        CourierIconKind.rateApp,
+                        size: 17,
+                      ),
+                      const SizedBox(width: 4),
+                      Builder(
+                        builder: (_) {
+                          final rawCount = stats?['rating_count'] ?? stats?['total_ratings'] ?? 0;
+                          final ratingCount = rawCount is num
+                              ? rawCount.toInt()
+                              : (int.tryParse(rawCount.toString()) ?? 0);
+                          final rawRating = stats?['rating'] ?? stats?['rating_avg'];
+                          final ratingText = ratingCount > 0 && rawRating != null
+                              ? '$rawRating ($ratingCount Ulasan)'
+                              : 'Belum ada ulasan';
+                          return Text(
+                            ratingText,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 14,
+                        color: Colors.white70,
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -701,6 +731,33 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          _buildListItem(
+            iconKind: CourierIconKind.rateApp,
+            label: 'Rating & Ulasan',
+            value: () {
+              final stats = _profileData?['stats'];
+              final rawCount = stats?['rating_count'] ?? stats?['total_ratings'] ?? 0;
+              final count = rawCount is num
+                  ? rawCount.toInt()
+                  : (int.tryParse(rawCount.toString()) ?? 0);
+              final rating = stats?['rating'] ?? stats?['rating_avg'];
+              return count > 0 && rating != null
+                  ? '$rating ★ ($count)'
+                  : 'Belum ada ulasan';
+            }(),
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const DriverReviewsScreen(),
+                ),
+              ).then((_) => _loadProfile());
+            },
+          ),
           _buildListItem(
             iconKind: CourierIconKind.helpCenter,
             label: 'Bantuan & FAQ',

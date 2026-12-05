@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:city_courierapp/main.dart';
@@ -24,15 +25,16 @@ class DriverShipmentScreen extends StatefulWidget {
 class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteAware {
   List<Map<String, dynamic>> _allShipments = [];
   bool _isLoading = true;
+  String? _errorMessage;
   int _selectedTabIndex = 0;
 
   final List<String> _tabs = [
     'Semua',
     'Pesanan Baru',
-    'Hari Ini',
-    'Terjadwal',
-    'Dalam Pickup',
+    'Ditugaskan',
+    'Dalam Proses',
     'Selesai',
+    'Dibatalkan',
   ];
 
   @override
@@ -95,7 +97,10 @@ class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteA
 
   Future<void> _fetchShipments() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
 
     try {
       final statusService = _tryReadStatusService();
@@ -122,139 +127,106 @@ class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteA
       final bool canFetchOffers =
           activeOrder == null && (statusService?.canReceiveNewOffers ?? true);
 
-      final Map<String, dynamic> availableResult = canFetchOffers
-          ? await CourierOrderService.getAvailableOrders()
-          : {'success': true, 'data': <dynamic>[]};
-      final assignedResult = await CourierOrderService.getOrdersByStatus('assigned');
-      final pickingUpResult = await CourierOrderService.getOrdersByStatus('picking_up');
-      final pickedUpResult = await CourierOrderService.getOrdersByStatus('picked_up');
-      final deliveringResult = await CourierOrderService.getOrdersByStatus('delivering');
-      final historyResult = await CourierOrderService.getOrdersByStatus('delivered');
-      final cancelledResult = await CourierOrderService.getOrdersByStatus('cancelled');
+      final results = await Future.wait([
+        canFetchOffers
+            ? CourierOrderService.getAvailableOrders()
+            : Future<Map<String, dynamic>>.value({'success': true, 'data': <dynamic>[]}),
+        CourierOrderService.getOrdersByStatus(null, page: 1, perPage: 50),
+      ]);
 
-      if (mounted) {
+      final availableResult = results[0];
+      final myOrdersResult = results[1];
+
+      if (!mounted) return;
+
+      if (myOrdersResult['success'] != true && availableResult['success'] != true) {
         setState(() {
-          final List<Map<String, dynamic>> combined = [];
-
-          // 1. Pesanan baru hanya ditampilkan jika kurir Online & bebas pesanan aktif
-          if (canFetchOffers &&
-              availableResult['success'] == true &&
-              availableResult['data'] is List) {
-            combined.addAll(List<Map<String, dynamic>>.from(availableResult['data']));
-          }
-
-          // 2. Pesanan aktif saat ini
-          if (activeOrder != null) {
-            combined.add(activeOrder);
-          }
-
-          // 3. Status-status lainnya
-          for (final result in [
-            assignedResult,
-            pickingUpResult,
-            pickedUpResult,
-            deliveringResult,
-            historyResult,
-            cancelledResult,
-          ]) {
-            if (result['success'] == true && result['data'] is List) {
-              combined.addAll(List<Map<String, dynamic>>.from(result['data']));
-            }
-          }
-
-          // Hapus duplikat berdasarkan ID
-          final Map<dynamic, Map<String, dynamic>> uniqueMap = {};
-          for (var item in combined) {
-            final id = item['id'];
-            if (id != null) {
-              uniqueMap[id] = item;
-            }
-          }
-
-          _allShipments = uniqueMap.values.toList();
-
-          // Urutkan default: yang terbaru
-          _allShipments.sort((a, b) {
-            int idA = a['id'] ?? 0;
-            int idB = b['id'] ?? 0;
-            return idB.compareTo(idA);
-          });
-
           _isLoading = false;
+          _errorMessage = myOrdersResult['message']?.toString() ??
+              'Gagal memuat riwayat pengiriman kurir.';
         });
+        return;
       }
+
+      setState(() {
+        final List<Map<String, dynamic>> combined = [];
+
+        if (canFetchOffers &&
+            availableResult['success'] == true &&
+            availableResult['data'] is List) {
+          combined.addAll(List<Map<String, dynamic>>.from(availableResult['data']));
+        }
+
+        if (activeOrder != null) {
+          combined.add(activeOrder);
+        }
+
+        if (myOrdersResult['success'] == true && myOrdersResult['data'] is List) {
+          combined.addAll(List<Map<String, dynamic>>.from(myOrdersResult['data']));
+        }
+
+        // Hapus duplikat berdasarkan ID
+        final Map<dynamic, Map<String, dynamic>> uniqueMap = {};
+        for (var item in combined) {
+          final id = item['id'];
+          if (id != null) {
+            uniqueMap[id] = item;
+          }
+        }
+
+        _allShipments = uniqueMap.values.toList();
+        _allShipments.sort((a, b) {
+          final int idA = int.tryParse(a['id']?.toString() ?? '') ?? 0;
+          final int idB = int.tryParse(b['id']?.toString() ?? '') ?? 0;
+          return idB.compareTo(idA);
+        });
+
+        _isLoading = false;
+        _errorMessage = null;
+      });
     } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengambil data: $e')),
-        );
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Gagal mengambil data pengiriman: $e';
+        });
       }
     }
   }
 
   List<Map<String, dynamic>> get _filteredShipments {
-    final now = DateTime.now();
-
     switch (_selectedTabIndex) {
       case 0: // Semua
         return _allShipments;
 
       case 1: // Pesanan Baru (pending)
-        return _allShipments.where((s) => (s['status'] ?? 'pending') == 'pending').toList();
+        return _allShipments
+            .where((s) => (s['status'] ?? 'pending') == 'pending')
+            .toList();
 
-      case 2: // Pickup Hari Ini
-        final list = _allShipments.where((s) {
-          final status = s['status'] ?? 'pending';
-          if (status == 'delivered' || status == 'cancelled') return false;
+      case 2: // Ditugaskan (assigned)
+        return _allShipments
+            .where((s) => (s['status'] ?? '') == 'assigned')
+            .toList();
 
-          final scheduledAt = _getScheduledAt(s);
-          final isScheduled = _isOrderScheduled(s);
-
-          if (isScheduled && scheduledAt != null) {
-            return ScheduleTimeConfig.isScheduledForToday(scheduledAt, referenceNow: now);
-          }
-
-          // Jika non-terjadwal, cek tanggal pesanan dibuat
-          final createdAt = s['created_at'];
-          if (createdAt != null) {
-            final createdDt = ScheduleTimeConfig.parseDateTimeSafe(createdAt);
-            if (createdDt != null) {
-              return createdDt.year == now.year &&
-                     createdDt.month == now.month &&
-                     createdDt.day == now.day;
-            }
-          }
-          return false;
-        }).toList();
-
-        // Urutkan berdasarkan jam pickup terdekat
-        list.sort((a, b) {
-          final dtA = ScheduleTimeConfig.parseDateTimeSafe(_getScheduledAt(a)) ??
-              ScheduleTimeConfig.parseDateTimeSafe(a['created_at']) ??
-              DateTime.now();
-          final dtB = ScheduleTimeConfig.parseDateTimeSafe(_getScheduledAt(b)) ??
-              ScheduleTimeConfig.parseDateTimeSafe(b['created_at']) ??
-              DateTime.now();
-          return dtA.compareTo(dtB);
-        });
-        return list;
-
-      case 3: // Pickup Terjadwal (jadwal mendatang / assigned)
+      case 3: // Dalam Proses (picking_up, picked_up, delivering, in_transit)
         return _allShipments.where((s) {
-          final status = s['status'] ?? 'pending';
-          final isScheduled = _isOrderScheduled(s);
-          return isScheduled && (status == 'assigned' || status == 'pending');
+          final status = (s['status'] ?? '').toString();
+          return status == 'picking_up' ||
+              status == 'picked_up' ||
+              status == 'delivering' ||
+              status == 'in_transit';
         }).toList();
 
-      case 4: // Dalam Proses Pickup (picking_up)
-        return _allShipments.where((s) => s['status'] == 'picking_up').toList();
+      case 4: // Selesai (delivered)
+        return _allShipments
+            .where((s) => (s['status'] ?? '') == 'delivered')
+            .toList();
 
-      case 5: // Selesai / Terkirim
-        return _allShipments.where((s) {
-          final status = s['status'] ?? '';
-          return status == 'picked_up' || status == 'delivering' || status == 'delivered';
-        }).toList();
+      case 5: // Dibatalkan (cancelled)
+        return _allShipments
+            .where((s) => (s['status'] ?? '') == 'cancelled')
+            .toList();
 
       default:
         return _allShipments;
@@ -681,20 +653,58 @@ class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteA
                   ? const Center(
                       child: CircularProgressIndicator(color: Color(0xFFFF5A00)),
                     )
-                  : RefreshIndicator(
-                      onRefresh: _fetchShipments,
-                      color: const Color(0xFFFF5A00),
-                      child: _filteredShipments.isEmpty
-                          ? _buildEmptyState()
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-                              itemCount: _filteredShipments.length,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              itemBuilder: (context, index) {
-                                return _buildShipmentCard(_filteredShipments[index]);
-                              },
+                  : _errorMessage != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  size: 48,
+                                  color: Color(0xFFDC2626),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton(
+                                  onPressed: _fetchShipments,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFFF5A00),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: const Text('Coba Lagi'),
+                                ),
+                              ],
                             ),
-                    ),
+                          ),
+                        )
+                      : RefreshIndicator(
+                          onRefresh: _fetchShipments,
+                          color: const Color(0xFFFF5A00),
+                          child: _filteredShipments.isEmpty
+                              ? _buildEmptyState()
+                              : ListView.builder(
+                                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+                                  itemCount: _filteredShipments.length,
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  itemBuilder: (context, index) {
+                                    return _buildShipmentCard(_filteredShipments[index]);
+                                  },
+                                ),
+                        ),
             ),
           ],
         ),
@@ -790,44 +800,74 @@ class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteA
     final canPickup = ScheduleTimeConfig.canStartPickup(scheduledAt);
     final statusLabel = ScheduleTimeConfig.getCourierPickupStatusLabel(scheduledAt);
 
-    // Status translations
-    String badgeText = 'Pesanan Baru';
-    Color badgeBg = const Color(0xFFFEF3C7);
-    Color badgeFg = const Color(0xFFB45309);
+    // Warna status konsisten:
+    // Menunggu = Oranye, Ditugaskan / Dalam Proses = Biru, Selesai = Hijau, Dibatalkan = Merah
+    String badgeText = 'Menunggu';
+    Color badgeBg = const Color(0xFFFFF7ED);
+    Color badgeFg = const Color(0xFFEA580C);
 
     if (status == 'assigned') {
       badgeText = isScheduled ? 'Terjadwal' : 'Ditugaskan';
-      badgeBg = const Color(0xFFE0E7FF);
-      badgeFg = const Color(0xFF4338CA);
+      badgeBg = const Color(0xFFE0F2FE);
+      badgeFg = const Color(0xFF0284C7);
     } else if (status == 'picking_up') {
       badgeText = 'Proses Pickup';
-      badgeBg = const Color(0xFFDBEAFE);
-      badgeFg = const Color(0xFF1D4ED8);
+      badgeBg = const Color(0xFFE0F2FE);
+      badgeFg = const Color(0xFF0284C7);
     } else if (status == 'picked_up') {
       badgeText = 'Paket Diambil';
+      badgeBg = const Color(0xFFE0F2FE);
+      badgeFg = const Color(0xFF0284C7);
+    } else if (status == 'delivering' || status == 'in_transit') {
+      badgeText = 'Dalam Pengiriman';
+      badgeBg = const Color(0xFFE0F2FE);
+      badgeFg = const Color(0xFF0284C7);
+    } else if (status == 'delivered') {
+      badgeText = 'Selesai';
       badgeBg = const Color(0xFFDCFCE7);
       badgeFg = const Color(0xFF15803D);
-    } else if (status == 'delivering') {
-      badgeText = 'Dalam Perjalanan';
-      badgeBg = const Color(0xFFFFEDD5);
-      badgeFg = const Color(0xFFC2410C);
-    } else if (status == 'delivered') {
-      badgeText = 'Terkirim';
-      badgeBg = const Color(0xFFF1F5F9);
-      badgeFg = const Color(0xFF475569);
     } else if (status == 'cancelled') {
       badgeText = 'Dibatalkan';
       badgeBg = const Color(0xFFFEE2E2);
-      badgeFg = const Color(0xFFB91C1C);
+      badgeFg = const Color(0xFFDC2626);
     }
 
-    final senderName = shipment['sender_name'] ?? shipment['customer_name'] ?? 'Pengirim';
-    final pickupAddress = shipment['pickup_address'] ?? 'Alamat pickup belum ditentukan';
+    final customerName = (shipment['customer_name'] ?? '').toString().trim();
+    final pickupContactName = (shipment['pickup_contact_name'] ??
+            shipment['sender_name'] ??
+            customerName)
+        .toString()
+        .trim();
+    final senderName =
+        pickupContactName.isNotEmpty ? pickupContactName : 'Pengirim';
+    final hasDistinctCustomer = customerName.isNotEmpty &&
+        customerName.toLowerCase() != senderName.toLowerCase();
+    final pickupAddress =
+        shipment['pickup_address'] ?? 'Alamat pickup belum ditentukan';
     final receiverName = shipment['receiver_name'] ?? 'Penerima';
-    final deliveryAddress = shipment['delivery_address'] ?? 'Alamat tujuan belum ditentukan';
+    final deliveryAddress =
+        shipment['delivery_address'] ?? 'Alamat tujuan belum ditentukan';
     final packageDesc = shipment['package_description'] ?? 'Paket Standar';
     final weight = shipment['package_weight'] ?? '1';
-    final double price = double.tryParse(shipment['price']?.toString() ?? '0') ?? 0;
+    final double price =
+        double.tryParse(shipment['price']?.toString() ?? '0') ?? 0;
+    final double courierEarning =
+        double.tryParse(shipment['courier_earning']?.toString() ?? '') ??
+            (status == 'delivered' ? (price * 0.9) : 0);
+    final createdDt =
+        ScheduleTimeConfig.parseDateTimeSafe(shipment['created_at']);
+    final deliveredDt =
+        ScheduleTimeConfig.parseDateTimeSafe(shipment['delivered_at']);
+    final createdText =
+        createdDt != null ? DateFormat('dd MMM yyyy, HH:mm').format(createdDt) : null;
+    final completedText = deliveredDt != null
+        ? DateFormat('dd MMM yyyy, HH:mm').format(deliveredDt)
+        : null;
+    final txInfo = shipment['transaction_info'] is Map
+        ? Map<String, dynamic>.from(shipment['transaction_info'] as Map)
+        : null;
+    final earningStatus =
+        (txInfo?['status'] ?? shipment['earning_status'] ?? '').toString();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1048,25 +1088,117 @@ class _DriverShipmentScreenState extends State<DriverShipmentScreen> with RouteA
                 const Divider(height: 1, color: Color(0xFFF1F5F9)),
                 const SizedBox(height: 10),
 
-                // Package & Price Info
+                // Package, Date, Owner & Earning Info
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      '$packageDesc ($weight kg)',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$packageDesc ($weight kg)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (hasDistinctCustomer) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Customer: $customerName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Color(0xFF475569),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          if (createdText != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              completedText != null
+                                  ? 'Selesai: $completedText'
+                                  : 'Dibuat: $createdText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    Text(
-                      _formatCurrency(price),
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFFF5A00),
-                      ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (status == 'delivered' && courierEarning > 0) ...[
+                          const Text(
+                            'Pendapatan',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: Color(0xFF15803D),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            _formatCurrency(courierEarning),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                          if (earningStatus.isNotEmpty)
+                            Text(
+                              earningStatus == 'paid'
+                                  ? 'Sudah dicairkan'
+                                  : earningStatus == 'available'
+                                      ? 'Siap ditarik'
+                                      : earningStatus == 'pending'
+                                          ? 'Proses settlement'
+                                          : earningStatus,
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                        ] else if (status == 'cancelled') ...[
+                          const Text(
+                            'Pendapatan',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: Color(0xFF64748B),
+                            ),
+                          ),
+                          const Text(
+                            'Rp 0',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            _formatCurrency(price),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFFF5A00),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),

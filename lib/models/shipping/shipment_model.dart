@@ -2,6 +2,12 @@ class ShipmentModel {
   final int id;
   final String orderNumber;
   final String? trackingNumber;
+  /// Nama pemilik akun Customer yang membuat pesanan.
+  final String customerName;
+  final String? customerPhone;
+  /// Nama orang yang menyerahkan barang di lokasi penjemputan.
+  final String pickupContactName;
+  /// Alias backward-compatible untuk kontak pickup.
   final String senderName;
   final String? senderPhone;
   final String recipientName;
@@ -17,12 +23,15 @@ class ShipmentModel {
   final double totalPrice;
   final String status;
   final String statusLabel;
+  final int? courierId;
   final String? courierName;
   final String? courierPhone;
   final String? courierPhoto;
   final String? courierVehicleBrand;
   final String? courierVehicleModel;
   final String? courierVehiclePlate;
+  final double? courierRatingAvg;
+  final int? courierRatingCount;
   final DateTime? orderDate;
 
   /// Deskripsi kendaraan kurir (e.g. "Honda Vario • B 4920 SDC")
@@ -66,6 +75,12 @@ class ShipmentModel {
   final String? dropPointAddress;
   final int? orderId;
   final int? courierUserId;
+  final String? paymentMethod;
+  final DateTime? cancelledAt;
+  final String? cancellationReason;
+  final bool hasReview;
+  final bool canReview;
+  final Map<String, dynamic>? review;
 
   bool get isDropoff {
     final m = (shippingMethod ?? '').toLowerCase();
@@ -78,6 +93,9 @@ class ShipmentModel {
     required this.id,
     required this.orderNumber,
     this.trackingNumber,
+    String? customerName,
+    this.customerPhone,
+    String? pickupContactName,
     required this.senderName,
     this.senderPhone,
     required this.recipientName,
@@ -93,12 +111,15 @@ class ShipmentModel {
     required this.totalPrice,
     required this.status,
     required this.statusLabel,
+    this.courierId,
     this.courierName,
     this.courierPhone,
     this.courierPhoto,
     this.courierVehicleBrand,
     this.courierVehicleModel,
     this.courierVehiclePlate,
+    this.courierRatingAvg,
+    this.courierRatingCount,
     this.orderDate,
     this.pickupScheduledAt,
     this.estimatedDelivery,
@@ -121,7 +142,19 @@ class ShipmentModel {
     this.dropPointAddress,
     this.orderId,
     this.courierUserId,
-  });
+    this.paymentMethod,
+    this.cancelledAt,
+    this.cancellationReason,
+    this.hasReview = false,
+    this.canReview = false,
+    this.review,
+  })  : customerName = (customerName != null && customerName.trim().isNotEmpty)
+            ? customerName.trim()
+            : senderName,
+        pickupContactName =
+            (pickupContactName != null && pickupContactName.trim().isNotEmpty)
+                ? pickupContactName.trim()
+                : senderName;
 
   factory ShipmentModel.fromJson(Map<String, dynamic> json) {
     double parseDouble(dynamic value) {
@@ -139,11 +172,49 @@ class ShipmentModel {
         ? rawDropPointId
         : int.tryParse(rawDropPointId?.toString() ?? '');
 
+    DateTime? parseDateSafe(dynamic value) {
+      if (value == null) return null;
+      if (value is DateTime) return value.isUtc ? value.toLocal() : value;
+      final parsed = DateTime.tryParse(value.toString());
+      if (parsed == null) return null;
+      return parsed.isUtc ? parsed.toLocal() : parsed;
+    }
+
+    final rawOwner = (json['order_owner_name'] ?? json['customer_name'] ?? '')
+        .toString()
+        .trim();
+    final rawPickupContact =
+        (json['pickup_contact_name'] ?? json['sender_name'] ?? '')
+            .toString()
+            .trim();
+    final resolvedOwner = rawOwner.isNotEmpty
+        ? rawOwner
+        : (rawPickupContact.isNotEmpty ? rawPickupContact : 'Pengirim');
+    final resolvedPickupContact =
+        rawPickupContact.isNotEmpty ? rawPickupContact : resolvedOwner;
+
+    final courierMap = json['courier'] is Map
+        ? Map<String, dynamic>.from(json['courier'] as Map)
+        : null;
+    final rawCourierName =
+        (courierMap?['name'] ?? json['courier_name'])?.toString().trim();
+    // Abaikan nama kendaraan lama ("Motor"/"Mobil") bila belum ada kurir ditugaskan
+    final cleanCourierName = (rawCourierName != null &&
+            rawCourierName.isNotEmpty &&
+            (courierMap != null ||
+                (rawCourierName.toLowerCase() != 'motor' &&
+                    rawCourierName.toLowerCase() != 'mobil')))
+        ? rawCourierName
+        : null;
+
     return ShipmentModel(
       id: json['id'] ?? 0,
       orderNumber: json['shipment_number'] ?? json['order_number'] ?? '',
       trackingNumber: json['tracking_number'],
-      senderName: json['sender_name'] ?? 'N/A',
+      customerName: resolvedOwner,
+      customerPhone: json['customer_phone']?.toString(),
+      pickupContactName: resolvedPickupContact,
+      senderName: resolvedPickupContact,
       senderPhone: json['sender_phone'],
       recipientName: json['receiver_name'] ?? json['recipient_name'] ?? '',
       recipientPhone: json['receiver_phone'] ?? json['recipient_phone'] ?? '',
@@ -158,63 +229,60 @@ class ShipmentModel {
       totalPrice: parseDouble(json['total_cost'] ?? json['total_price']),
       status: json['status'] ?? 'pending',
       statusLabel: json['status_label'] ?? 'Sedang Diproses',
-      courierName: json['courier_name'] ?? (json['courier'] is Map ? json['courier']['name'] : null),
-      courierPhone: json['courier_phone'] ?? (json['courier'] is Map ? json['courier']['phone'] : null),
+      courierId: int.tryParse((json['courier_id'] ?? courierMap?['id'] ?? '').toString()),
+      courierName: cleanCourierName,
+      courierPhone: json['courier_phone'] ?? (courierMap?['phone']?.toString()),
       courierPhoto: json['courier_photo'] ??
           json['courier_avatar'] ??
           json['photo_url'] ??
-          (json['courier'] is Map
-              ? (json['courier']['photo'] ??
-                  json['courier']['avatar'] ??
-                  json['courier']['photo_url'] ??
-                  json['courier']['profile_photo_url'])
+          (courierMap != null
+              ? (courierMap['photo'] ??
+                  courierMap['avatar'] ??
+                  courierMap['photo_url'] ??
+                  courierMap['profile_photo_url'])
               : null),
       courierVehicleBrand: json['courier_vehicle_brand'] ??
           json['vehicle_brand'] ??
-          (json['courier'] is Map
-              ? (json['courier']['vehicle_brand'] ??
-                  (json['courier']['courier_details'] is Map ? json['courier']['courier_details']['vehicle_brand'] : null))
+          (courierMap != null
+              ? (courierMap['vehicle_brand'] ??
+                  (courierMap['courier_details'] is Map ? courierMap['courier_details']['vehicle_brand'] : null))
               : null) ??
           (json['courier_details'] is Map ? json['courier_details']['vehicle_brand'] : null),
       courierVehicleModel: json['courier_vehicle_model'] ??
           json['vehicle_model'] ??
-          (json['courier'] is Map
-              ? (json['courier']['vehicle_model'] ??
-                  (json['courier']['courier_details'] is Map ? json['courier']['courier_details']['vehicle_model'] : null))
+          (courierMap != null
+              ? (courierMap['vehicle_model'] ??
+                  (courierMap['courier_details'] is Map ? courierMap['courier_details']['vehicle_model'] : null))
               : null) ??
           (json['courier_details'] is Map ? json['courier_details']['vehicle_model'] : null),
       courierVehiclePlate: json['courier_vehicle_plate'] ??
           json['vehicle_plate'] ??
           json['plate_number'] ??
           json['courier_plate'] ??
-          (json['courier'] is Map
-              ? (json['courier']['vehicle_plate'] ??
-                  json['courier']['plate_number'] ??
-                  (json['courier']['courier_details'] is Map ? json['courier']['courier_details']['vehicle_plate'] : null))
+          (courierMap != null
+              ? (courierMap['vehicle_plate'] ??
+                  courierMap['plate_number'] ??
+                  (courierMap['courier_details'] is Map ? courierMap['courier_details']['vehicle_plate'] : null))
               : null) ??
           (json['courier_details'] is Map ? json['courier_details']['vehicle_plate'] : null),
-      orderDate: json['order_date'] != null
-          ? DateTime.parse(json['order_date'])
+      courierRatingAvg: (json['courier_rating_avg'] ?? courierMap?['rating_avg']) != null
+          ? parseDouble(json['courier_rating_avg'] ?? courierMap?['rating_avg'])
           : null,
-      pickupScheduledAt: json['pickup_scheduled_at'] != null
-          ? DateTime.parse(json['pickup_scheduled_at'])
-          : null,
-      estimatedDelivery: json['estimated_delivery'] != null
-          ? DateTime.parse(json['estimated_delivery'])
-          : null,
-      pickedUpAt: json['picked_up_at'] != null
-          ? DateTime.parse(json['picked_up_at'])
-          : null,
-      deliveredAt: json['delivered_at'] != null
-          ? DateTime.parse(json['delivered_at'])
-          : null,
+      courierRatingCount: int.tryParse(
+        (json['courier_rating_count'] ?? courierMap?['rating_count'] ?? '').toString(),
+      ),
+      orderDate: parseDateSafe(json['order_date']),
+      pickupScheduledAt: parseDateSafe(json['pickup_scheduled_at']),
+      estimatedDelivery: parseDateSafe(json['estimated_delivery']),
+      pickedUpAt: parseDateSafe(json['picked_up_at']),
+      deliveredAt: parseDateSafe(json['delivered_at']),
       notes: json['notes'],
       latitudePickup: json['latitude_pickup'] != null ? parseDouble(json['latitude_pickup']) : null,
       longitudePickup: json['longitude_pickup'] != null ? parseDouble(json['longitude_pickup']) : null,
       latitudeDelivery: json['latitude_delivery'] != null ? parseDouble(json['latitude_delivery']) : null,
       longitudeDelivery: json['longitude_delivery'] != null ? parseDouble(json['longitude_delivery']) : null,
-      createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
-      updatedAt: DateTime.parse(json['updated_at'] ?? DateTime.now().toIso8601String()),
+      createdAt: parseDateSafe(json['created_at']) ?? DateTime.now(),
+      updatedAt: parseDateSafe(json['updated_at']) ?? DateTime.now(),
       paymentInfo: json['payment_info'] != null 
           ? PaymentInfo.fromJson(json['payment_info']) 
           : null,
@@ -235,10 +303,18 @@ class ShipmentModel {
       orderId: int.tryParse((json['order_id'] ?? '').toString()),
       courierUserId: int.tryParse(
         (json['courier_user_id'] ??
-                (json['courier'] is Map ? json['courier']['user_id'] : null) ??
+                courierMap?['user_id'] ??
                 '')
             .toString(),
       ),
+      paymentMethod: json['payment_method']?.toString(),
+      cancelledAt: parseDateSafe(json['cancelled_at']),
+      cancellationReason: json['cancellation_reason']?.toString(),
+      hasReview: json['has_review'] == true || json['review'] != null,
+      canReview: json['can_review'] == true,
+      review: json['review'] is Map
+          ? Map<String, dynamic>.from(json['review'] as Map)
+          : null,
     );
   }
 

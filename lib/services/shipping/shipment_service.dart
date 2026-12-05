@@ -18,52 +18,26 @@ class ShipmentService {
     };
   }
 
-  /// Fetch user shipments, supporting comma-separated status values.
-  /// If [status] contains commas (e.g. 'confirmed,assigned'), each status
-  /// is fetched individually and results are merged + deduplicated.
+  /// Fetch user shipments with backend status filter (comma-separated supported),
+  /// optional search query, and pagination metadata.
   static Future<Map<String, dynamic>> getUserShipments({
     String? status,
+    String? search,
     int page = 1,
     int perPage = 20,
   }) async {
-    try {
-      // If multiple statuses are requested, fetch each separately and merge
-      if (status != null && status.contains(',')) {
-        final statuses = status.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-        final allShipments = <ShipmentModel>[];
-        for (final s in statuses) {
-          final result = await _fetchShipmentsForStatus(s, page: page, perPage: perPage);
-          if (result['success'] == true) {
-            allShipments.addAll(List<ShipmentModel>.from(result['data']));
-          }
-        }
-
-        // Deduplicate by shipment id
-        final Map<int, ShipmentModel> uniqueMap = {};
-        for (final s in allShipments) {
-          uniqueMap[s.id] = s;
-        }
-
-        return {
-          'success': true,
-          'data': uniqueMap.values.toList(),
-        };
-      }
-
-      // Single status or all shipments
-      return await _fetchShipmentsForStatus(
-        status,
-        page: page,
-        perPage: perPage,
-      );
-    } catch (e) {
-      return {'success': false, 'message': 'Terjadi kesalahan sistem: $e', 'data': []};
-    }
+    return await _fetchShipmentsForStatus(
+      status,
+      search: search,
+      page: page,
+      perPage: perPage,
+    );
   }
 
-  /// Internal: fetch shipments for a single status value.
+  /// Internal: fetch shipments from GET /api/shipments with pagination.
   static Future<Map<String, dynamic>> _fetchShipmentsForStatus(
     String? status, {
+    String? search,
     int page = 1,
     int perPage = 20,
   }) async {
@@ -72,8 +46,11 @@ class ShipmentService {
         'page': page.toString(),
         'per_page': perPage.toString(),
       };
-      if (status != null && status.isNotEmpty) {
-        queryParams['status'] = status;
+      if (status != null && status.trim().isNotEmpty && status.trim() != 'all') {
+        queryParams['status'] = status.trim();
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        queryParams['search'] = search.trim();
       }
 
       final queryString = Uri(queryParameters: queryParams).query;
@@ -92,18 +69,36 @@ class ShipmentService {
         
         // Laravel Pagination returns data in data['data']
         final List shipmentsData = (data is Map && data.containsKey('data')) 
-            ? data['data'] 
+            ? (data['data'] as List? ?? [])
             : (data is List ? data : []);
         
+        final seenIds = <int>{};
         for (var item in shipmentsData) {
           if (item is Map<String, dynamic>) {
-            shipmentsList.add(ShipmentModel.fromJson(item));
+            final model = ShipmentModel.fromJson(item);
+            if (model.id == 0 || seenIds.add(model.id)) {
+              shipmentsList.add(model);
+            }
           }
         }
+
+        final int currentPage = (data is Map && data['current_page'] is num)
+            ? (data['current_page'] as num).toInt()
+            : page;
+        final int lastPage = (data is Map && data['last_page'] is num)
+            ? (data['last_page'] as num).toInt()
+            : 1;
+        final int total = (data is Map && data['total'] is num)
+            ? (data['total'] as num).toInt()
+            : shipmentsList.length;
 
         return {
           'success': true,
           'data': shipmentsList,
+          'current_page': currentPage,
+          'last_page': lastPage,
+          'total': total,
+          'has_more': currentPage < lastPage,
         };
       }
       
@@ -114,9 +109,9 @@ class ShipmentService {
         message = responseData;
       }
       
-      return {'success': false, 'message': message, 'data': []};
+      return {'success': false, 'message': message, 'data': <ShipmentModel>[]};
     } catch (e) {
-      return {'success': false, 'message': 'Terjadi kesalahan sistem: $e', 'data': []};
+      return {'success': false, 'message': 'Terjadi kesalahan sistem: $e', 'data': <ShipmentModel>[]};
     }
   }
 
