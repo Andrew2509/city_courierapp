@@ -22,7 +22,9 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   String _typeFilter = 'all';
   int _page = 1;
   int _lastPage = 1;
+  int _requestSeq = 0;
   bool _loading = true;
+  bool _loadingMore = false;
   String? _error;
 
   static const _filters = [
@@ -40,31 +42,52 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
   }
 
   Future<void> _load({bool reset = false}) async {
-    if (reset) {
-      _page = 1;
-      _items.clear();
-    }
+    if (!reset && (_loading || _loadingMore)) return;
+
+    final int seq = ++_requestSeq;
+    final int targetPage = reset ? 1 : _page + 1;
+
     setState(() {
-      _loading = true;
+      if (reset) {
+        _page = 1;
+        _items.clear();
+        _loading = true;
+        _loadingMore = false;
+      } else {
+        _loadingMore = true;
+      }
       _error = null;
     });
+
     try {
       final res = await _service.getTransactions(
-        page: _page,
+        page: targetPage,
         type: _typeFilter,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       setState(() {
+        if (reset) _items.clear();
         _items.addAll(res.items);
+        _page = res.currentPage;
         _lastPage = res.lastPage;
         _loading = false;
+        _loadingMore = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
+      final errMsg = e.toString();
       setState(() {
-        _error = e.toString();
+        _error = reset && _items.isEmpty ? errMsg : null;
         _loading = false;
+        _loadingMore = false;
       });
+      if (!reset || _items.isNotEmpty) {
+        CityWalletUi.showSnackBar(
+          context,
+          errMsg,
+          backgroundColor: CityWalletUi.errorRed,
+        );
+      }
     }
   }
 
@@ -200,16 +223,15 @@ class _WalletTransactionsScreenState extends State<WalletTransactionsScreen> {
                           return Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: OutlinedButton(
-                              onPressed: () {
-                                _page++;
-                                _load();
-                              },
+                              onPressed: _loadingMore ? null : () => _load(),
                               style: CityWalletUi.secondaryButtonStyle(
                                 borderTint: CityWalletUi.lineColor(context),
                                 fgColor: CityWalletUi.primaryColor,
                                 context: context,
                               ),
-                              child: const Text('Muat Lebih Banyak'),
+                              child: Text(
+                                _loadingMore ? 'Memuat...' : 'Muat Lebih Banyak',
+                              ),
                             ),
                           );
                         }

@@ -28,10 +28,13 @@ class _CustomerWalletDashboardScreenState
   CustomerWalletSummary? _wallet;
   List<WalletTransactionV1> _recentTx = [];
   bool _loading = true;
+  bool _isFetching = false;
+  int _requestSeq = 0;
   bool _hideBalance = false;
   bool _biometricLocked = false;
   String? _biometricHint;
   String? _error;
+  String? _recentTxError;
 
   @override
   void initState() {
@@ -65,22 +68,60 @@ class _CustomerWalletDashboardScreenState
   }
 
   Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final walletFuture = _service.getWallet();
-      final txFuture = _service.getTransactions(page: 1, perPage: 6);
-      final wallet = await walletFuture;
-      final txPage = await txFuture;
-      final needsBiometric =
-          wallet.biometricEnabled && !BiometricGuardService.isSessionUnlocked;
+    if (_isFetching) return;
+    _isFetching = true;
+    final int seq = ++_requestSeq;
 
-      if (!mounted) return;
+    if (mounted) {
+      setState(() {
+        _loading = _wallet == null;
+        _error = null;
+        _recentTxError = null;
+      });
+    }
+
+    try {
+      CustomerWalletSummary? wallet;
+      Object? walletErr;
+      ({List<WalletTransactionV1> items, int currentPage, int lastPage})? txPage;
+      Object? txErr;
+
+      // Tangkap error masing-masing future sebelum Future.wait selesai agar
+      // tidak pernah meninggalkan Unhandled Exception saat kedua request berjalan paralel.
+      await Future.wait([
+        _service.getWallet().then((w) {
+          wallet = w;
+        }).catchError((Object e) {
+          walletErr = e;
+        }),
+        _service.getTransactions(page: 1, perPage: 6).then((p) {
+          txPage = p;
+        }).catchError((Object e) {
+          txErr = e;
+        }),
+      ]);
+
+      if (!mounted || seq != _requestSeq) return;
+
+      if (walletErr != null || wallet == null) {
+        setState(() {
+          _error = (walletErr ?? 'Gagal memuat data City Wallet.').toString();
+          _loading = false;
+        });
+        return;
+      }
+
+      final needsBiometric =
+          wallet!.biometricEnabled && !BiometricGuardService.isSessionUnlocked;
+
       setState(() {
         _wallet = wallet;
-        _recentTx = txPage.items;
+        if (txErr != null) {
+          _recentTxError = txErr.toString();
+        } else {
+          _recentTx = txPage?.items ?? [];
+          _recentTxError = null;
+        }
         _loading = false;
         _biometricLocked = needsBiometric;
       });
@@ -89,11 +130,15 @@ class _CustomerWalletDashboardScreenState
         await _unlockWithBiometric();
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || seq != _requestSeq) return;
       setState(() {
         _error = e.toString();
         _loading = false;
       });
+    } finally {
+      if (seq == _requestSeq) {
+        _isFetching = false;
+      }
     }
   }
 
@@ -509,6 +554,49 @@ class _CustomerWalletDashboardScreenState
   }
 
   Widget _buildRecentTransactionsSection() {
+    if (_recentTxError != null && _recentTx.isEmpty) {
+      return WalletDashboardHistoryCard(
+        onSeeAll: _openTransactions,
+        isEmpty: false,
+        emptyTitle: 'Belum ada transaksi wallet',
+        emptySubtitle:
+            'Top-up, pembayaran, dan refund Anda akan tercatat di sini.',
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: CityWalletUi.errorRed,
+                  size: 32,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _recentTxError!,
+                  textAlign: TextAlign.center,
+                  style: CityWalletUi.bodyStyle(context),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _load,
+                  style: CityWalletUi.secondaryButtonStyle(
+                    borderTint: CityWalletUi.primaryColor,
+                    fgColor: CityWalletUi.primaryColor,
+                    context: context,
+                  ).copyWith(
+                    minimumSize: const WidgetStatePropertyAll(Size(150, 40)),
+                  ),
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Coba Lagi'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     return WalletDashboardHistoryCard(
       onSeeAll: _openTransactions,
       isEmpty: _recentTx.isEmpty,

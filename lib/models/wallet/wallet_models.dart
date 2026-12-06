@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class WalletApiException implements Exception {
   final String message;
   final String? errorCode;
@@ -149,18 +151,38 @@ class WalletTransactionV1 {
   bool get isCredit => direction == 'credit' || signedAmount >= 0;
 
   factory WalletTransactionV1.fromJson(Map<String, dynamic> json) {
+    final amountVal = _asInt(json['amount']);
+    final direction = (json['direction'] ?? (amountVal >= 0 ? 'credit' : 'debit')).toString();
+    final absAmount = amountVal.abs();
+    final signedVal = json['signed_amount'] != null
+        ? _asInt(json['signed_amount'])
+        : (direction.toLowerCase() == 'debit' ? -absAmount : absAmount);
+
+    Map<String, dynamic> parsedMetadata = const {};
+    final rawMeta = json['metadata'];
+    if (rawMeta is Map) {
+      parsedMetadata = Map<String, dynamic>.from(rawMeta);
+    } else if (rawMeta is String && rawMeta.trim().startsWith('{')) {
+      try {
+        final decoded = jsonDecode(rawMeta);
+        if (decoded is Map) {
+          parsedMetadata = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
     return WalletTransactionV1(
       id: _asInt(json['id']),
       type: (json['type'] ?? '').toString(),
-      direction: (json['direction'] ?? 'credit').toString(),
-      amount: _asInt(json['amount']),
-      signedAmount: _asInt(json['signed_amount']),
+      direction: direction,
+      amount: absAmount,
+      signedAmount: signedVal,
       balanceAfter: json['balance_after'] != null ? _asInt(json['balance_after']) : null,
       status: (json['status'] ?? 'completed').toString(),
-      referenceId: json['reference_id']?.toString(),
+      referenceId: (json['reference_id'] ?? json['reference'])?.toString(),
       description: (json['description'] ?? '').toString(),
       mode: (json['mode'] ?? 'sandbox').toString(),
-      metadata: (json['metadata'] is Map) ? Map<String, dynamic>.from(json['metadata'] as Map) : const {},
+      metadata: parsedMetadata,
       createdAt: _parseDate(json['created_at']),
     );
   }
