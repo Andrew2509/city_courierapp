@@ -84,7 +84,7 @@ class _PickupScreenState extends State<PickupScreen> {
   }
 
   void _recalculateSelectedCourier([String? vehicle]) {
-    final v = vehicle ?? selectedVehicle;
+    final v = VehicleCapacityConfig.normalizeId(vehicle ?? selectedVehicle);
     final dist = CityCourierTariffService.calculateDistanceKm(
       originLat: senderData?['latitude'],
       originLng: senderData?['longitude'],
@@ -108,7 +108,7 @@ class _PickupScreenState extends State<PickupScreen> {
     selectedCourier = {
       'code': v,
       'courier_code': v,
-      'name': v == 'mobil' ? 'Mobil' : 'Motor',
+      'name': VehicleCapacityConfig.displayName(v),
       'service': 'Instant',
       'price': price,
       'duration': duration,
@@ -661,7 +661,65 @@ class _PickupScreenState extends State<PickupScreen> {
 
   Widget _buildInlineVehicleSelector(bool isDarkMode, Color primaryColor) {
     final bool isOver = isItemInfoSaved && currentDetection.isOverCapacity;
-    final bool canUseMotor = !isItemInfoSaved || currentDetection.isMotor;
+    final activeSpec = VehicleCapacityConfig.resolve(selectedVehicle);
+
+    Widget buildInlineTile(VehicleCapacityLimit limit) {
+      final bool isEligible = !isItemInfoSaved ||
+          limit.fits(
+            weight: effectiveShippingWeight,
+            length: itemPanjang,
+            width: itemLebar,
+            height: itemTinggi,
+          );
+      final bool isSelected =
+          VehicleCapacityConfig.normalizeId(selectedVehicle) == limit.id &&
+              !isOver &&
+              isEligible;
+
+      return _buildVehicleOption(
+        id: limit.id,
+        title: limit.name,
+        subtitle: limit.id == 'mobil'
+            ? 'Kapasitas Besar'
+            : 'Maks. ${limit.maxWeightLabel}',
+        icon: limit.icon,
+        isSelected: isSelected,
+        isDarkMode: isDarkMode,
+        primaryColor: primaryColor,
+        onTap: () {
+          if (isItemInfoSaved) {
+            final validation = VehicleCapacityConfig.validateSelection(
+              vehicleId: limit.id,
+              weight: itemBerat,
+              length: itemPanjang,
+              width: itemLebar,
+              height: itemTinggi,
+            );
+            if (!validation.isValid) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      validation.message ??
+                          VehicleCapacityConfig.messageOverCapacity,
+                    ),
+                    backgroundColor:
+                        currentDetection.isOverCapacity ? Colors.red : Colors.orange,
+                  ),
+                );
+              return;
+            }
+          }
+          if (VehicleCapacityConfig.normalizeId(selectedVehicle) != limit.id) {
+            setState(() {
+              selectedVehicle = limit.id;
+              _recalculateSelectedCourier(limit.id);
+            });
+          }
+        },
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,9 +730,7 @@ class _PickupScreenState extends State<PickupScreen> {
             Row(
               children: [
                 Icon(
-                  selectedVehicle == 'mobil'
-                      ? Icons.directions_car
-                      : Icons.two_wheeler,
+                  activeSpec.icon,
                   size: 14,
                   color: primaryColor,
                 ),
@@ -690,12 +746,16 @@ class _PickupScreenState extends State<PickupScreen> {
                 ),
               ],
             ),
-            Text(
-              selectedVehicle == 'mobil' ? 'Mobil (Kapasitas Besar)' : 'Motor (Maks. 20 kg)',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: isDarkMode ? Colors.orange.shade300 : primaryColor,
+            Flexible(
+              child: Text(
+                '${activeSpec.name} (Maks. ${activeSpec.maxWeightLabel})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: isDarkMode ? Colors.orange.shade300 : primaryColor,
+                ),
               ),
             ),
           ],
@@ -703,74 +763,25 @@ class _PickupScreenState extends State<PickupScreen> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(
-              child: _buildVehicleOption(
-                id: 'motor',
-                title: 'Motor',
-                subtitle: 'Maks. 20 kg',
-                icon: Icons.two_wheeler,
-                isSelected: selectedVehicle == 'motor' && !isOver,
-                isDarkMode: isDarkMode,
-                primaryColor: primaryColor,
-                onTap: () {
-                  if (isItemInfoSaved) {
-                    if (currentDetection.isOverCapacity) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(VehicleCapacityConfig.messageOverCapacity),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      return;
-                    }
-                    if (!canUseMotor) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(VehicleCapacityConfig.messageMobilAutoSelected),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                      return;
-                    }
-                  }
-                  if (selectedVehicle != 'motor') {
-                    setState(() {
-                      selectedVehicle = 'motor';
-                      _recalculateSelectedCourier('motor');
-                    });
-                  }
-                },
-              ),
-            ),
+            Expanded(child: buildInlineTile(VehicleCapacityConfig.motor)),
             const SizedBox(width: 10),
-            Expanded(
-              child: _buildVehicleOption(
-                id: 'mobil',
-                title: 'Mobil',
-                subtitle: 'Kapasitas Besar',
-                icon: Icons.directions_car,
-                isSelected: selectedVehicle == 'mobil' && !isOver,
-                isDarkMode: isDarkMode,
-                primaryColor: primaryColor,
-                onTap: () {
-                  if (isItemInfoSaved && currentDetection.isOverCapacity) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(VehicleCapacityConfig.messageOverCapacity),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                    return;
-                  }
-                  if (selectedVehicle != 'mobil') {
-                    setState(() {
-                      selectedVehicle = 'mobil';
-                      _recalculateSelectedCourier('mobil');
-                    });
-                  }
-                },
-              ),
-            ),
+            Expanded(child: buildInlineTile(VehicleCapacityConfig.mobil)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: buildInlineTile(VehicleCapacityConfig.boxTruck)),
+            const SizedBox(width: 10),
+            Expanded(child: buildInlineTile(VehicleCapacityConfig.pickupTruck)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: buildInlineTile(VehicleCapacityConfig.largeTruck)),
+            const SizedBox(width: 10),
+            const Expanded(child: SizedBox()),
           ],
         ),
         if (isItemInfoSaved) ...[
@@ -781,14 +792,14 @@ class _PickupScreenState extends State<PickupScreen> {
             decoration: BoxDecoration(
               color: isOver
                   ? (isDarkMode ? Colors.red.shade900.withOpacity(0.2) : Colors.red.shade50)
-                  : (currentDetection.isMobil
+                  : (!currentDetection.isMotor
                       ? (isDarkMode ? Colors.amber.shade900.withOpacity(0.2) : Colors.amber.shade50)
                       : (isDarkMode ? Colors.green.shade900.withOpacity(0.2) : Colors.green.shade50)),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isOver
                     ? (isDarkMode ? Colors.red.shade800 : Colors.red.shade300)
-                    : (currentDetection.isMobil
+                    : (!currentDetection.isMotor
                         ? (isDarkMode ? Colors.amber.shade800 : Colors.amber.shade300)
                         : (isDarkMode ? Colors.green.shade800 : Colors.green.shade300)),
               ),
@@ -799,11 +810,13 @@ class _PickupScreenState extends State<PickupScreen> {
                 Icon(
                   isOver
                       ? Icons.warning_amber_rounded
-                      : (currentDetection.isMobil ? Icons.directions_car : Icons.check_circle_outline),
+                      : (!currentDetection.isMotor
+                          ? VehicleCapacityConfig.iconFor(currentDetection.recommendedVehicle)
+                          : Icons.check_circle_outline),
                   size: 14,
                   color: isOver
                       ? Colors.red
-                      : (currentDetection.isMobil ? Colors.orange.shade800 : Colors.green.shade700),
+                      : (!currentDetection.isMotor ? Colors.orange.shade800 : Colors.green.shade700),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -813,7 +826,7 @@ class _PickupScreenState extends State<PickupScreen> {
                       fontSize: 10,
                       color: isOver
                           ? Colors.red
-                          : (currentDetection.isMobil
+                          : (!currentDetection.isMotor
                               ? (isDarkMode ? Colors.orange.shade200 : Colors.orange.shade900)
                               : (isDarkMode ? Colors.green.shade200 : Colors.green.shade900)),
                     ),
@@ -1848,11 +1861,11 @@ class _PickupScreenState extends State<PickupScreen> {
     if (asuransiPengiriman) totalHarga += 2500;
     if (packingKayu) totalHarga += 50000;
 
-    final curVehicle = selectedCourier?['vehicle'] ?? selectedVehicle;
-    final isMobil = curVehicle.toString().toLowerCase() == 'mobil';
-    final vehicleTitle = isMobil ? 'City Courier Mobil' : 'City Courier Motor';
+    final curVehicle = (selectedCourier?['vehicle'] ?? selectedVehicle).toString();
+    final curSpec = VehicleCapacityConfig.resolve(curVehicle);
+    final vehicleTitle = 'City Courier ${curSpec.name}';
     final durationText = selectedCourier?['duration']?.toString() ??
-        (isMobil ? 'Estimasi 30–90 menit' : 'Estimasi 30–60 menit');
+        (curSpec.id == 'motor' ? 'Estimasi 30–60 menit' : 'Estimasi 30–90 menit');
 
     if (isItemInfoSaved) {
       return Container(
@@ -1911,7 +1924,7 @@ class _PickupScreenState extends State<PickupScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        isMobil ? Icons.directions_car : Icons.two_wheeler,
+                        curSpec.icon,
                         color: primaryColor,
                         size: 26,
                       ),

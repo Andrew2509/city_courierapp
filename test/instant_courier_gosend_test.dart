@@ -160,14 +160,14 @@ void main() {
       expect(find.textContaining('Panjang 60 cm melebihi batas motor'), findsOneWidget);
     });
 
-    // 4. Barang melebihi kapasitas mobil: Berat > 100 kg -> Tidak dapat dikirim
-    testWidgets('Skenario 4: Barang melebihi kapasitas mobil (> 100 kg) -> Tidak dapat dikirim', (tester) async {
+    // 4. Barang melebihi kapasitas armada maksimal (> 5.000 kg) -> Tidak dapat dikirim
+    testWidgets('Skenario 4: Barang melebihi kapasitas maksimal armada (> 5.000 kg) -> Tidak dapat dikirim', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: SelectCourierScreen(
             originName: 'brightness - SIDOARJO',
             destinationName: 'andrew - SURABAYA',
-            actualWeight: 110.0,
+            actualWeight: 5100.0,
             length: 50,
             width: 50,
             height: 50,

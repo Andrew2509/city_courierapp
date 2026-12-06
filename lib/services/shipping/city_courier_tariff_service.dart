@@ -119,64 +119,86 @@ class CityCourierTariffService {
     return now.hour >= operatingStartHour && now.hour < operatingEndHour;
   }
 
-  /// Menghitung tarif pengiriman City Courier:
-  /// Tarif dasar + (Jarak × Tarif per km) + Biaya berat jika ada.
+  /// Menghitung tarif pengiriman City Courier untuk seluruh 5 pilihan armada:
+  /// - `motor`: Rp9.000 (3 km pertama) + Rp1.800/km + Rp800/kg (> 5 kg)
+  /// - `mobil`: Rp16.000 (3 km pertama) + Rp3.000/km + Rp500/kg (> 20 kg)
+  /// - `pickup_truck`: Rp65.000 (3 km pertama) + Rp6.500/km + Rp400/kg (> 100 kg)
+  /// - `box_truck`: Rp95.000 (3 km pertama) + Rp8.500/km + Rp350/kg (> 300 kg)
+  /// - `large_truck`: Rp165.000 (3 km pertama) + Rp12.500/km + Rp300/kg (> 1.000 kg)
   ///
-  /// Contoh:
-  /// - Motor: Rp9.000 (3 km pertama) + Rp1.800/km selanjutnya.
-  ///   Untuk 5 km = Rp9.000 + (2 × Rp1.800) = Rp12.600!
-  /// - Mobil: Rp16.000 (3 km pertama) + Rp3.000/km selanjutnya.
-  ///   Untuk 4.3 km = Rp16.000 + (1.33 × Rp3.000) = Rp20.000!
+  /// Pembulatan hasil akhir ke kelipatan Rp100 terdekat.
   static int calculatePrice({
     required String vehicleType,
     required double distanceKm,
     required double shippingWeightKg,
   }) {
-    final isMobil = vehicleType.toLowerCase() == 'mobil';
+    final normalized = VehicleCapacityConfig.normalizeId(vehicleType);
     final dist = max(1.0, distanceKm);
     final weight = max(0.1, shippingWeightKg);
 
-    if (isMobil) {
-      // Mobil
-      const int basePrice = 16000;
-      const double baseKm = 3.0;
-      const int pricePerKm = 3000;
+    const double baseKm = 3.0;
+    final ({int basePrice, int pricePerKm, double weightThreshold, int surchargePerKg}) spec =
+        switch (normalized) {
+      'mobil' => (
+          basePrice: 16000,
+          pricePerKm: 3000,
+          weightThreshold: 20.0,
+          surchargePerKg: 500,
+        ),
+      'pickup_truck' => (
+          basePrice: 65000,
+          pricePerKm: 6500,
+          weightThreshold: 100.0,
+          surchargePerKg: 400,
+        ),
+      'box_truck' => (
+          basePrice: 95000,
+          pricePerKm: 8500,
+          weightThreshold: 300.0,
+          surchargePerKg: 350,
+        ),
+      'large_truck' => (
+          basePrice: 165000,
+          pricePerKm: 12500,
+          weightThreshold: 1000.0,
+          surchargePerKg: 300,
+        ),
+      _ => (
+          basePrice: 9000,
+          pricePerKm: 1800,
+          weightThreshold: 5.0,
+          surchargePerKg: 800,
+        ),
+    };
 
-      double total = basePrice.toDouble();
-      if (dist > baseKm) {
-        total += (dist - baseKm) * pricePerKm;
-      }
-
-      // Biaya tambahan berat di atas 20 kg
-      if (weight > 20.0) {
-        total += (weight - 20.0) * 500;
-      }
-
-      // Pembulatan ke kelipatan 100 terdekat
-      return (total / 100).round() * 100;
-    } else {
-      // Motor
-      const int basePrice = 9000;
-      const double baseKm = 3.0;
-      const int pricePerKm = 1800;
-
-      double total = basePrice.toDouble();
-      if (dist > baseKm) {
-        total += (dist - baseKm) * pricePerKm;
-      }
-
-      // Biaya tambahan berat di atas 5 kg
-      if (weight > 5.0) {
-        total += (weight - 5.0) * 800;
-      }
-
-      // Pembulatan ke kelipatan 100 terdekat
-      return (total / 100).round() * 100;
+    double total = spec.basePrice.toDouble();
+    if (dist > baseKm) {
+      total += (dist - baseKm) * spec.pricePerKm;
     }
+    if (weight > spec.weightThreshold) {
+      total += (weight - spec.weightThreshold) * spec.surchargePerKg;
+    }
+
+    return (total / 100).round() * 100;
+  }
+
+  /// Apakah kendaraan ini termasuk armada kargo internal City Courier
+  /// (tidak menggunakan tarif paket reguler RajaOngkir).
+  static bool isInternalCargoFleet(String vehicleType) {
+    final id = VehicleCapacityConfig.normalizeId(vehicleType);
+    return id == 'pickup_truck' || id == 'box_truck' || id == 'large_truck';
+  }
+
+  /// Label sumber perhitungan tarif untuk transparansi di UI.
+  static String pricingSourceLabel(String vehicleType) {
+    final id = VehicleCapacityConfig.normalizeId(vehicleType);
+    return isInternalCargoFleet(id)
+        ? 'Tarif Armada Kargo City Courier (${VehicleCapacityConfig.displayName(id)})'
+        : 'Tarif Instan City Courier (${VehicleCapacityConfig.displayName(id)})';
   }
 
   /// Format teks estimasi tiba berbasis waktu (bukan hari):
-  /// - Pickup Sekarang: "Estimasi 30–60 menit" atau "Estimasi 30–90 menit"
+  /// - Pickup Sekarang: "Estimasi 30–60 menit" / "Estimasi 60–90 menit" / jam
   /// - Jadwal Pickup: "Tiba sekitar 11:00 AM–12:00 PM"
   static String calculateEstimationText({
     required String vehicleType,
@@ -185,53 +207,50 @@ class CityCourierTariffService {
     DateTime? scheduledDateTime,
     DateTime? referenceNow,
   }) {
-    final isMobil = vehicleType.toLowerCase() == 'mobil';
+    final normalized = VehicleCapacityConfig.normalizeId(vehicleType);
     final dist = max(1.0, distanceKm);
+
+    final ({double prepMins, double minsPerKm}) timing = switch (normalized) {
+      'mobil' => (prepMins: 20.0, minsPerKm: 3.5),
+      'pickup_truck' => (prepMins: 25.0, minsPerKm: 4.0),
+      'box_truck' => (prepMins: 30.0, minsPerKm: 4.5),
+      'large_truck' => (prepMins: 40.0, minsPerKm: 5.0),
+      _ => (prepMins: 15.0, minsPerKm: 2.5),
+    };
 
     // 1. Jika Dijadwalkan (isScheduled == true dan ada waktu pickup)
     if (isScheduled && scheduledDateTime != null) {
-      // Durasi perjalanan perkiraan:
-      // Motor: 15-20 menit persiapan + ~2.5 min/km
-      // Mobil: 20-25 menit persiapan + ~3.5 min/km
-      final double travelMins = isMobil ? (20 + dist * 3.5) : (15 + dist * 2.5);
-
-      // Mulai tiba: scheduledDateTime + durasi perjalanan minimum (dibulatkan)
+      final double travelMins = timing.prepMins + dist * timing.minsPerKm;
       final startMins = max(30, (travelMins * 0.8).round());
       final endMins = max(startMins + 30, (travelMins * 1.3).round());
 
       final startArrival = scheduledDateTime.add(Duration(minutes: startMins));
       final endArrival = scheduledDateTime.add(Duration(minutes: endMins));
 
-      final startStr = ScheduleTimeConfig.format12Hour(startArrival.hour, startArrival.minute);
-      final endStr = ScheduleTimeConfig.format12Hour(endArrival.hour, endArrival.minute);
+      final startStr =
+          ScheduleTimeConfig.format12Hour(startArrival.hour, startArrival.minute);
+      final endStr =
+          ScheduleTimeConfig.format12Hour(endArrival.hour, endArrival.minute);
 
       return 'Tiba sekitar $startStr–$endStr';
     }
 
     // 2. Pickup Sekarang
-    if (isMobil) {
-      final totalMinutes = 20 + (dist * 3.5);
-      if (totalMinutes <= 60) {
-        return 'Estimasi 30–90 menit';
-      } else if (totalMinutes <= 90) {
-        return 'Estimasi 60–90 menit';
-      } else {
-        final startH = (totalMinutes / 60).floor();
-        final endH = (totalMinutes / 60).ceil();
-        return 'Estimasi $startH–$endH jam';
-      }
+    final totalMinutes = timing.prepMins + (dist * timing.minsPerKm);
+    if (normalized == 'motor') {
+      if (totalMinutes <= 45) return 'Estimasi 30–60 menit';
+      if (totalMinutes <= 75) return 'Estimasi 45–60 menit';
+    } else if (normalized == 'mobil') {
+      if (totalMinutes <= 60) return 'Estimasi 30–90 menit';
+      if (totalMinutes <= 90) return 'Estimasi 60–90 menit';
     } else {
-      final totalMinutes = 15 + (dist * 2.5);
-      if (totalMinutes <= 45) {
-        return 'Estimasi 30–60 menit';
-      } else if (totalMinutes <= 75) {
-        return 'Estimasi 45–60 menit';
-      } else {
-        final startH = (totalMinutes / 60).floor();
-        final endH = (totalMinutes / 60).ceil();
-        return 'Estimasi $startH–$endH jam';
-      }
+      if (totalMinutes <= 75) return 'Estimasi 45–90 menit';
+      if (totalMinutes <= 120) return 'Estimasi 60–120 menit';
     }
+
+    final startH = max(1, (totalMinutes / 60).floor());
+    final endH = max(startH + 1, (totalMinutes / 60).ceil());
+    return 'Estimasi $startH–$endH jam';
   }
 }
 

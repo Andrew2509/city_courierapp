@@ -1,7 +1,5 @@
 import 'package:city_courierapp/core/config/app_typography.dart';
-import 'package:city_courierapp/core/utils/currency_format.dart';
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
-import 'package:city_courierapp/screens/wallet/customer_withdrawal_screen.dart';
 import 'package:city_courierapp/screens/wallet/topup_amount_screen.dart';
 import 'package:city_courierapp/screens/wallet/wallet_transaction_detail_screen.dart';
 import 'package:city_courierapp/screens/wallet/wallet_transactions_screen.dart';
@@ -219,11 +217,6 @@ class _CustomerWalletDashboardScreenState
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _buildCustomerWithdrawalStrip(),
-                    ),
                     const SizedBox(height: 16),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
@@ -409,147 +402,6 @@ class _CustomerWalletDashboardScreenState
               );
               if (changed == true) _load();
             },
-    );
-  }
-
-  Widget _buildCustomerWithdrawalStrip() {
-    final w = _wallet!;
-    final canWithdraw = w.withdrawalEnabled && !w.isFrozen;
-    final summaryText = _hideBalance
-        ? 'Total Saldo & Penarikan disembunyikan'
-        : 'Total Saldo: ${formatRupiah(w.effectiveTotalBalance)} • Ditarik: ${formatRupiah(w.totalWithdrawn)}';
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: CityWalletUi.cardDecoration(context, radius: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            summaryText,
-            style: CityWalletUi.captionStyle(context).copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: CityWalletUi.secondaryInk(context),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CustomerWithdrawalScreen(
-                          wallet: w,
-                          service: _service,
-                        ),
-                      ),
-                    ).then((_) => _load());
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: CityWalletUi.primaryColor,
-                    side: BorderSide(
-                      color: canWithdraw
-                          ? CityWalletUi.primaryColor
-                          : CityWalletUi.lineColor(context),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  icon: const Icon(Icons.account_balance_wallet_outlined, size: 17),
-                  label: Text(canWithdraw ? 'Tarik Saldo' : 'Riwayat Penarikan'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _showNotificationsSheet,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: CityWalletUi.ink(context),
-                    side: BorderSide(color: CityWalletUi.lineColor(context)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                  ),
-                  icon: const Icon(Icons.notifications_none_rounded, size: 17),
-                  label: const Text('Notifikasi'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _showNotificationsSheet() async {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.55,
-        minChildSize: 0.35,
-        maxChildSize: 0.85,
-        builder: (_, controller) => FutureBuilder<List<CustomerWalletNotificationItem>>(
-          future: _service.getNotifications(),
-          builder: (context, snapshot) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Notifikasi City Wallet',
-                    style: CityWalletUi.sectionTitleStyle(context),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: snapshot.connectionState == ConnectionState.waiting
-                        ? const Center(child: CircularProgressIndicator())
-                        : snapshot.hasError
-                            ? Center(child: Text('${snapshot.error}'))
-                            : (snapshot.data ?? []).isEmpty
-                                ? const Center(
-                                    child: Text('Belum ada notifikasi.'),
-                                  )
-                                : ListView.separated(
-                                    controller: controller,
-                                    itemCount: snapshot.data!.length,
-                                    separatorBuilder: (_, _) => const Divider(height: 16),
-                                    itemBuilder: (_, i) {
-                                      final n = snapshot.data![i];
-                                      return ListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(
-                                          n.title,
-                                          style: CityWalletUi.cardTitleStyle(context)
-                                              .copyWith(fontSize: 13.5),
-                                        ),
-                                        subtitle: Text(
-                                          n.message,
-                                          style: CityWalletUi.bodyStyle(context)
-                                              .copyWith(fontSize: 12),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 

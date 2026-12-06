@@ -84,8 +84,8 @@ class _CityCourierVehicleBottomSheetState
     extends State<CityCourierVehicleBottomSheet> {
   late String _selectedVehicle;
 
-  bool get _isMotorEligible {
-    return VehicleCapacityConfig.motor.fits(
+  bool _isVehicleEligible(VehicleCapacityLimit limit) {
+    return limit.fits(
       weight: widget.shippingWeight,
       length: widget.length,
       width: widget.width,
@@ -93,31 +93,24 @@ class _CityCourierVehicleBottomSheetState
     );
   }
 
-  bool get _isMobilEligible {
-    return VehicleCapacityConfig.mobil.fits(
-      weight: widget.shippingWeight,
-      length: widget.length,
-      width: widget.width,
-      height: widget.height,
-    );
-  }
-
-  bool get _isOverCapacity => !_isMotorEligible && !_isMobilEligible;
+  bool get _isOverCapacity =>
+      !VehicleCapacityConfig.allByCapacity.any(_isVehicleEligible);
 
   @override
   void initState() {
     super.initState();
-    final init = widget.initialVehicle.toLowerCase();
-    if (init == 'mobil' && _isMobilEligible) {
-      _selectedVehicle = 'mobil';
-    } else if (init == 'motor' && _isMotorEligible) {
-      _selectedVehicle = 'motor';
-    } else if (_isMotorEligible) {
-      _selectedVehicle = 'motor';
-    } else if (_isMobilEligible) {
-      _selectedVehicle = 'mobil';
+    final initId = VehicleCapacityConfig.normalizeId(widget.initialVehicle);
+    final initLimit = VehicleCapacityConfig.resolve(initId);
+    if (_isVehicleEligible(initLimit)) {
+      _selectedVehicle = initLimit.id;
     } else {
-      _selectedVehicle = 'motor';
+      final firstEligible = VehicleCapacityConfig.allByCapacity
+          .cast<VehicleCapacityLimit?>()
+          .firstWhere(
+            (v) => v != null && _isVehicleEligible(v),
+            orElse: () => null,
+          );
+      _selectedVehicle = firstEligible?.id ?? 'motor';
     }
   }
 
@@ -148,20 +141,20 @@ class _CityCourierVehicleBottomSheetState
     return val % 1 == 0 ? '${val.toInt()} kg' : '${val.toStringAsFixed(1)} kg';
   }
 
-  String _getMotorIneligibilityReason() {
-    if (widget.shippingWeight > VehicleCapacityConfig.motor.maxWeight) {
-      return 'Berat ${_formatWeight(widget.shippingWeight)} melebihi batas motor (${VehicleCapacityConfig.motor.maxWeight.toInt()} kg)';
+  String _getIneligibilityReason(VehicleCapacityLimit limit) {
+    if (widget.shippingWeight > limit.maxWeight) {
+      return 'Berat ${_formatWeight(widget.shippingWeight)} melebihi batas ${limit.name.toLowerCase()} (${limit.maxWeightLabel})';
     }
-    if (widget.length > VehicleCapacityConfig.motor.maxLength) {
-      return 'Panjang ${widget.length.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxLength.toInt()} cm)';
+    if (widget.length > limit.maxLength) {
+      return 'Panjang ${widget.length.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxLength.toInt()} cm)';
     }
-    if (widget.width > VehicleCapacityConfig.motor.maxWidth) {
-      return 'Lebar ${widget.width.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxWidth.toInt()} cm)';
+    if (widget.width > limit.maxWidth) {
+      return 'Lebar ${widget.width.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxWidth.toInt()} cm)';
     }
-    if (widget.height > VehicleCapacityConfig.motor.maxHeight) {
-      return 'Tinggi ${widget.height.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxHeight.toInt()} cm)';
+    if (widget.height > limit.maxHeight) {
+      return 'Tinggi ${widget.height.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxHeight.toInt()} cm)';
     }
-    return 'Melebihi batas kapasitas motor';
+    return 'Melebihi batas kapasitas ${limit.name.toLowerCase()}';
   }
 
   @override
@@ -284,32 +277,43 @@ class _CityCourierVehicleBottomSheetState
             const SizedBox(height: 14),
           ],
 
-          // 4. Daftar Kartu Kendaraan (Layout Konsep GoSend Image 2)
-          _buildVehicleCard(
-            key: const Key('vehicle_sheet_motor'),
-            vehicleId: 'motor',
-            title: 'City Courier Motor',
-            capacityDesc: 'Maks. 20 kg',
-            dimensionDesc: '40×40×50 cm',
-            icon: Icons.two_wheeler,
-            tagBadge: 'CEPAT',
-            subDescription: 'Langsung dijemput & dikirim',
-            isEligible: _isMotorEligible,
-            ineligibleReason: _getMotorIneligibilityReason(),
-          ),
-          const SizedBox(height: 12),
-
-          _buildVehicleCard(
-            key: const Key('vehicle_sheet_mobil'),
-            vehicleId: 'mobil',
-            title: 'City Courier Mobil',
-            capacityDesc: 'Maks. 100 kg',
-            dimensionDesc: '100×100×80 cm',
-            icon: Icons.directions_car,
-            tagBadge: 'MUATAN BESAR',
-            subDescription: 'Cocok untuk barang besar & banyak',
-            isEligible: _isMobilEligible,
-            ineligibleReason: 'Melebihi kapasitas mobil (maks. 100 kg)',
+          // 4. Daftar 5 Kartu Kendaraan (scrollable agar tidak overflow pada layar kecil)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.48,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (int i = 0; i < VehicleCapacityConfig.allByCapacity.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    () {
+                      final limit = VehicleCapacityConfig.allByCapacity[i];
+                      final isEligible = _isVehicleEligible(limit);
+                      final subtitle = switch (limit.id) {
+                        'motor' => 'Langsung dijemput & dikirim',
+                        'mobil' => 'Cocok untuk barang besar & banyak',
+                        _ => limit.shortDescription,
+                      };
+                      final tag = limit.id == 'mobil' ? 'MUATAN BESAR' : limit.tagBadge;
+                      return _buildVehicleCard(
+                        key: Key('vehicle_sheet_${limit.id}'),
+                        vehicleId: limit.id,
+                        title: 'City Courier ${limit.name}',
+                        capacityDesc: 'Maks. ${limit.maxWeightLabel}',
+                        dimensionDesc: limit.dimensionsLabel,
+                        icon: limit.icon,
+                        tagBadge: tag,
+                        subDescription: subtitle,
+                        isEligible: isEligible,
+                        ineligibleReason: _getIneligibilityReason(limit),
+                      );
+                    }(),
+                  ],
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 14),
 
@@ -385,7 +389,7 @@ class _CityCourierVehicleBottomSheetState
                       final courierData = {
                         'code': _selectedVehicle,
                         'courier_code': _selectedVehicle,
-                        'name': _selectedVehicle == 'mobil' ? 'Mobil' : 'Motor',
+                        'name': VehicleCapacityConfig.displayName(_selectedVehicle),
                         'service': 'Instant',
                         'price': selectedPrice,
                         'duration': selectedDuration,

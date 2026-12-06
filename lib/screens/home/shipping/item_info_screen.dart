@@ -118,17 +118,31 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
     }
 
     // Evaluasi awal kendaraan berdasarkan berat dan dimensi
+    final normalizedInit = VehicleCapacityConfig.normalizeId(
+      widget.initialVehicle,
+    );
     final initialDetection = VehicleCapacityConfig.detect(
       weight: berat,
       length: panjang,
       width: lebar,
       height: tinggi,
     );
+    final initSelectionValidation = VehicleCapacityConfig.validateSelection(
+      vehicleId: normalizedInit,
+      weight: berat,
+      length: panjang,
+      width: lebar,
+      height: tinggi,
+    );
 
-    if (initialDetection.isValid && initialDetection.recommendedVehicle != null) {
+    if (widget.initialBerat != null && initSelectionValidation.isValid) {
+      // Pertahankan kendaraan yang sebelumnya sudah dipilih pengguna jika masih muat.
+      selectedKendaraan = normalizedInit;
+    } else if (initialDetection.isValid &&
+        initialDetection.recommendedVehicle != null) {
       selectedKendaraan = initialDetection.recommendedVehicle!;
     } else {
-      selectedKendaraan = widget.initialVehicle;
+      selectedKendaraan = normalizedInit;
     }
 
     panjangController.addListener(_onDimensionOrWeightChanged);
@@ -140,11 +154,7 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
   void _onDimensionOrWeightChanged() {
     final result = detectionResult;
     if (result.isValid && result.recommendedVehicle != null) {
-      if (result.isMobil) {
-        selectedKendaraan = 'mobil';
-      } else if (result.isMotor) {
-        selectedKendaraan = 'motor';
-      }
+      selectedKendaraan = result.recommendedVehicle!;
     }
     if (mounted) setState(() {});
   }
@@ -442,7 +452,7 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFFEC5B13);
+    const primaryColor = Color(0xFFFF5A00);
     const bgLight = Color(0xFFF8FAFC);
     const bgDark = Color(0xFF0F172A);
 
@@ -1452,11 +1462,9 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
     );
   }
 
-  // --- KARTU 3: PILIHAN KENDARAAN & REKOMENDASI KAPASITAS ---
+  // --- KARTU 3: PILIHAN KENDARAAN (5 ARMADA) & REKOMENDASI KAPASITAS ---
   Widget _buildCardPilihanKendaraan(bool isDarkMode, Color primaryColor) {
     final result = detectionResult;
-    final bool canUseMotor = result.isMotor;
-    final bool canUseMobil = !result.isOverCapacity;
 
     Color bannerBg;
     Color bannerBorder;
@@ -1465,23 +1473,93 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
     String bannerTitle;
 
     if (result.isOverCapacity) {
-      bannerBg = isDarkMode ? Colors.red.shade900.withOpacity(0.2) : Colors.red.shade50;
+      bannerBg = isDarkMode
+          ? Colors.red.shade900.withValues(alpha: 0.2)
+          : Colors.red.shade50;
       bannerBorder = isDarkMode ? Colors.red.shade800 : Colors.red.shade300;
-      bannerTextColor = isDarkMode ? Colors.red.shade200 : Colors.red.shade800;
+      bannerTextColor =
+          isDarkMode ? Colors.red.shade200 : Colors.red.shade800;
       bannerIcon = Icons.warning_amber_rounded;
       bannerTitle = 'Kapasitas Melebihi Batas';
-    } else if (result.isMobil) {
-      bannerBg = isDarkMode ? Colors.amber.shade900.withOpacity(0.2) : Colors.amber.shade50;
-      bannerBorder = isDarkMode ? Colors.amber.shade800 : Colors.amber.shade300;
-      bannerTextColor = isDarkMode ? Colors.amber.shade200 : Colors.amber.shade900;
-      bannerIcon = Icons.swap_horiz;
-      bannerTitle = 'Dialihkan ke Mobil Otomatis';
-    } else {
-      bannerBg = isDarkMode ? Colors.green.shade900.withOpacity(0.2) : Colors.green.shade50;
+    } else if (result.isMotor) {
+      bannerBg = isDarkMode
+          ? Colors.green.shade900.withValues(alpha: 0.2)
+          : Colors.green.shade50;
       bannerBorder = isDarkMode ? Colors.green.shade800 : Colors.green.shade300;
-      bannerTextColor = isDarkMode ? Colors.green.shade200 : Colors.green.shade900;
+      bannerTextColor =
+          isDarkMode ? Colors.green.shade200 : Colors.green.shade900;
       bannerIcon = Icons.check_circle_outline;
       bannerTitle = 'Motor Direkomendasikan';
+    } else {
+      final recName = VehicleCapacityConfig.displayName(
+        result.recommendedVehicle,
+      );
+      bannerBg = isDarkMode
+          ? Colors.amber.shade900.withValues(alpha: 0.2)
+          : Colors.amber.shade50;
+      bannerBorder = isDarkMode ? Colors.amber.shade800 : Colors.amber.shade300;
+      bannerTextColor =
+          isDarkMode ? Colors.amber.shade200 : Colors.amber.shade900;
+      bannerIcon = Icons.swap_horiz;
+      bannerTitle = 'Dialihkan ke $recName Otomatis';
+    }
+
+    Widget buildTileFor(VehicleCapacityLimit limit) {
+      final fits = limit.fits(
+        weight: beratPengiriman,
+        length: panjang,
+        width: lebar,
+        height: tinggi,
+      );
+      final isRecommended =
+          !result.isOverCapacity && result.recommendedVehicle == limit.id;
+      final isSelected =
+          VehicleCapacityConfig.normalizeId(selectedKendaraan) == limit.id &&
+              !result.isOverCapacity &&
+              fits;
+
+      return _buildVehicleCard(
+        id: limit.id,
+        title: limit.name,
+        weightText: 'Maks. ${limit.maxWeightLabel}',
+        dimensionsText: limit.dimensionsLabel,
+        icon: limit.icon,
+        isSelected: isSelected,
+        isRecommended: isRecommended,
+        isDisabled: !fits,
+        disabledBadge: result.isOverCapacity
+            ? 'Tidak Tersedia'
+            : (fits ? null : 'Melebihi Batas'),
+        isDarkMode: isDarkMode,
+        primaryColor: primaryColor,
+        onTap: () {
+          final validation = VehicleCapacityConfig.validateSelection(
+            vehicleId: limit.id,
+            weight: beratAktual,
+            length: panjang,
+            width: lebar,
+            height: tinggi,
+          );
+          if (!validation.isValid) {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    validation.message ??
+                        VehicleCapacityConfig.messageOverCapacity,
+                  ),
+                  backgroundColor:
+                      result.isOverCapacity ? Colors.red : Colors.orange,
+                ),
+              );
+            return;
+          }
+          setState(() {
+            selectedKendaraan = limit.id;
+          });
+        },
+      );
     }
 
     return _buildSectionCard(
@@ -1490,14 +1568,14 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildCardHeader(
-            icon: Icons.electric_moped_outlined,
+            icon: Icons.local_shipping_outlined,
             title: 'PILIHAN KENDARAAN',
             isDarkMode: isDarkMode,
             primaryColor: primaryColor,
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: primaryColor.withOpacity(0.1),
+                color: primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -1543,11 +1621,12 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
                         result.message,
                         style: TextStyle(
                           fontSize: 10,
-                          color: bannerTextColor.withOpacity(0.9),
+                          color: bannerTextColor.withValues(alpha: 0.9),
                           height: 1.25,
                         ),
                       ),
-                      if (result.exceededReasons.isNotEmpty && result.isOverCapacity) ...[
+                      if (result.exceededReasons.isNotEmpty &&
+                          result.isOverCapacity) ...[
                         const SizedBox(height: 4),
                         ...result.exceededReasons.map(
                           (reason) => Padding(
@@ -1570,79 +1649,38 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
 
-          // Pilihan Kartu Motor & Mobil
+          // Grid 2 Kolom (Baris 1: Motor & Mobil | Baris 2: Box Truck & Pickup Truck | Baris 3: Large Truck)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: buildTileFor(VehicleCapacityConfig.motor)),
+                const SizedBox(width: 8),
+                Expanded(child: buildTileFor(VehicleCapacityConfig.mobil)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: buildTileFor(VehicleCapacityConfig.boxTruck)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: buildTileFor(VehicleCapacityConfig.pickupTruck),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(
-                child: _buildVehicleCard(
-                  id: 'motor',
-                  title: 'Motor',
-                  subtitle: 'Maks. 20 kg (40×40×50 cm)',
-                  icon: Icons.two_wheeler,
-                  isSelected: selectedKendaraan == 'motor' && !result.isOverCapacity,
-                  isDisabled: !canUseMotor,
-                  disabledBadge: result.isOverCapacity
-                      ? 'Tidak Tersedia'
-                      : (canUseMotor ? null : 'Melebihi Batas Motor'),
-                  isDarkMode: isDarkMode,
-                  primaryColor: primaryColor,
-                  onTap: () {
-                    if (result.isOverCapacity) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(VehicleCapacityConfig.messageOverCapacity),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      return;
-                    }
-                    if (!canUseMotor) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Barang melebihi batas Motor (maks. 20 kg & 40×40×50 cm). Silakan gunakan Mobil.',
-                          ),
-                          backgroundColor: Colors.orange,
-                        ),
-                      );
-                      return;
-                    }
-                    setState(() {
-                      selectedKendaraan = 'motor';
-                    });
-                  },
-                ),
-              ),
+              Expanded(child: buildTileFor(VehicleCapacityConfig.largeTruck)),
               const SizedBox(width: 8),
-              Expanded(
-                child: _buildVehicleCard(
-                  id: 'mobil',
-                  title: 'Mobil',
-                  subtitle: 'Maks. 100 kg (100×100×80 cm)',
-                  icon: Icons.directions_car,
-                  isSelected: selectedKendaraan == 'mobil' && !result.isOverCapacity,
-                  isDisabled: !canUseMobil,
-                  disabledBadge: canUseMobil ? null : 'Melebihi Batas Mobil',
-                  isDarkMode: isDarkMode,
-                  primaryColor: primaryColor,
-                  onTap: () {
-                    if (result.isOverCapacity) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(VehicleCapacityConfig.messageOverCapacity),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      return;
-                    }
-                    setState(() {
-                      selectedKendaraan = 'mobil';
-                    });
-                  },
-                ),
-              ),
+              const Expanded(child: SizedBox()),
             ],
           ),
         ],
@@ -1653,18 +1691,23 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
   Widget _buildVehicleCard({
     required String id,
     required String title,
-    required String subtitle,
+    required String weightText,
+    required String dimensionsText,
     required IconData icon,
     required bool isSelected,
+    bool isRecommended = false,
     bool isDisabled = false,
     String? disabledBadge,
     required bool isDarkMode,
     required Color primaryColor,
     required VoidCallback onTap,
   }) {
+    const tertiaryBlue = Color(0xFF0095FC);
+    const secondaryDark = Color(0xFF111827);
+
     final activeBg = isDarkMode
-        ? primaryColor.withOpacity(0.18)
-        : primaryColor.withOpacity(0.08);
+        ? primaryColor.withValues(alpha: 0.16)
+        : primaryColor.withValues(alpha: 0.06);
     final inactiveBg = isDarkMode ? const Color(0xFF0F172A) : Colors.white;
 
     final activeBorder = primaryColor;
@@ -1677,7 +1720,7 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
       borderRadius: BorderRadius.circular(12),
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 200),
-        opacity: isDisabled ? 0.6 : 1.0,
+        opacity: isDisabled ? 0.58 : 1.0,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.all(10),
@@ -1691,8 +1734,8 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
             boxShadow: [
               BoxShadow(
                 color: isSelected
-                    ? primaryColor.withOpacity(0.1)
-                    : Colors.black.withOpacity(0.02),
+                    ? primaryColor.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.02),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -1700,99 +1743,144 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? primaryColor
-                          : (isDarkMode
-                              ? Colors.grey.shade800
-                              : Colors.grey.shade100),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      icon,
-                      size: 16,
-                      color: isSelected
-                          ? Colors.white
-                          : (isDarkMode
-                              ? Colors.grey.shade300
-                              : Colors.grey.shade600),
-                    ),
-                  ),
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isSelected ? primaryColor : Colors.transparent,
-                      border: Border.all(
-                        color: isSelected ? primaryColor : Colors.grey.shade400,
-                        width: isSelected ? 1.8 : 1.2,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? primaryColor
+                              : (isDarkMode
+                                  ? Colors.grey.shade800
+                                  : const Color(0xFFF8FAFC)),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 17,
+                          color: isSelected
+                              ? Colors.white
+                              : (isDarkMode
+                                  ? Colors.grey.shade300
+                                  : secondaryDark),
+                        ),
                       ),
-                    ),
-                    child: isSelected
-                        ? const Icon(Icons.check, size: 11, color: Colors.white)
-                        : null,
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color:
+                              isSelected ? primaryColor : Colors.transparent,
+                          border: Border.all(
+                            color: isSelected
+                                ? primaryColor
+                                : Colors.grey.shade400,
+                            width: isSelected ? 1.8 : 1.2,
+                          ),
+                        ),
+                        child: isSelected
+                            ? const Icon(
+                                Icons.check,
+                                size: 11,
+                                color: Colors.white,
+                              )
+                            : null,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected
-                      ? primaryColor
-                      : (isDarkMode ? Colors.white : Colors.grey.shade800),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  color: isSelected
-                      ? (isDarkMode
-                          ? Colors.orange.shade200
-                          : primaryColor.withOpacity(0.85))
-                      : (isDarkMode
-                          ? Colors.grey.shade400
-                          : Colors.grey.shade500),
-                ),
-              ),
-              if (disabledBadge != null) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: isDarkMode
-                        ? Colors.red.shade900.withOpacity(0.3)
-                        : Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: isDarkMode ? Colors.red.shade800 : Colors.red.shade200,
-                      width: 0.5,
-                    ),
-                  ),
-                  child: Text(
-                    disabledBadge,
+                  const SizedBox(height: 8),
+                  Text(
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 8.5,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: isDarkMode ? Colors.red.shade300 : Colors.red.shade700,
+                      color: isSelected
+                          ? primaryColor
+                          : (isDarkMode ? Colors.white : secondaryDark),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$weightText ($dimensionsText)',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      height: 1.25,
+                      color: isSelected
+                          ? (isDarkMode
+                              ? Colors.orange.shade200
+                              : primaryColor.withValues(alpha: 0.9))
+                          : (isDarkMode
+                              ? Colors.grey.shade400
+                              : Colors.grey.shade600),
+                    ),
+                  ),
+                ],
+              ),
+              if (disabledBadge != null || isRecommended) ...[
+                const SizedBox(height: 6),
+                if (disabledBadge != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDarkMode
+                          ? Colors.red.shade900.withValues(alpha: 0.3)
+                          : Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: isDarkMode
+                            ? Colors.red.shade800
+                            : Colors.red.shade200,
+                        width: 0.5,
+                      ),
+                    ),
+                    child: Text(
+                      disabledBadge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.bold,
+                        color: isDarkMode
+                            ? Colors.red.shade300
+                            : Colors.red.shade700,
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tertiaryBlue.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'Direkomendasikan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: tertiaryBlue,
+                      ),
+                    ),
+                  ),
               ],
             ],
           ),
@@ -2107,6 +2195,28 @@ class _ItemInfoScreenState extends State<ItemInfoScreen> {
                     SnackBar(
                       content: Text(VehicleCapacityConfig.messageOverCapacity),
                       backgroundColor: Colors.red,
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                  return;
+                }
+
+                final selectionValidation =
+                    VehicleCapacityConfig.validateSelection(
+                  vehicleId: selectedKendaraan,
+                  weight: beratAktual,
+                  length: panjang,
+                  width: lebar,
+                  height: tinggi,
+                );
+                if (!selectionValidation.isValid) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        selectionValidation.message ??
+                            VehicleCapacityConfig.messageOverCapacity,
+                      ),
+                      backgroundColor: Colors.orange,
                       duration: const Duration(seconds: 3),
                     ),
                   );

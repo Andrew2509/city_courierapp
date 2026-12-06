@@ -5,6 +5,7 @@ import 'package:city_courierapp/services/shipping/shipment_service.dart';
 import 'package:city_courierapp/models/shipping/shipment_model.dart';
 import 'package:city_courierapp/screens/history/shipping_history_screen.dart';
 import 'package:city_courierapp/models/shipping/schedule_time_config.dart';
+import 'package:city_courierapp/models/shipping/vehicle_capacity_config.dart';
 
 class DashedLinePainter extends CustomPainter {
   final Color color;
@@ -275,7 +276,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
             final s = candidate?.toString().trim() ?? '';
             if (s.isNotEmpty) return s;
           }
-          return widget.selectedVehicle == 'mobil' ? 'Mobil' : 'Motor';
+          return VehicleCapacityConfig.displayName(widget.selectedVehicle);
         })(),
         'courier_service': (() {
           for (final candidate in [
@@ -287,8 +288,12 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
           }
           return 'Instant';
         })(),
-        'vehicle_type': widget.selectedVehicle.isNotEmpty ? widget.selectedVehicle : 'motor',
-        'vehicle': widget.selectedVehicle.isNotEmpty ? widget.selectedVehicle : 'motor',
+        'vehicle_type': widget.selectedVehicle.isNotEmpty
+            ? VehicleCapacityConfig.normalizeId(widget.selectedVehicle)
+            : 'motor',
+        'vehicle': widget.selectedVehicle.isNotEmpty
+            ? VehicleCapacityConfig.normalizeId(widget.selectedVehicle)
+            : 'motor',
         if (widget.itemPanjang != null) 'length': widget.itemPanjang,
         if (widget.itemLebar != null) 'width': widget.itemLebar,
         if (widget.itemTinggi != null) 'height': widget.itemTinggi,
@@ -961,12 +966,14 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
   }
 
   Widget _buildKendaraanCard(bool isDarkMode, Color primaryColor) {
-    final isMobil = widget.selectedVehicle.toLowerCase() == 'mobil';
-    final vehicleName = isMobil ? 'Mobil' : 'Motor';
-    final vehicleDesc = isMobil
-        ? 'Kapasitas besar / banyak barang'
-        : 'Standar reguler (Maks. 20 kg)';
-    final vehicleIcon = isMobil ? Icons.directions_car : Icons.two_wheeler;
+    final spec = VehicleCapacityConfig.resolve(widget.selectedVehicle);
+    final vehicleName = spec.name;
+    final vehicleDesc = switch (spec.id) {
+      'motor' => 'Standar reguler (Maks. 20 kg)',
+      'mobil' => 'Kapasitas besar / banyak barang',
+      _ => '${spec.shortDescription} (Maks. ${spec.maxWeightLabel})',
+    };
+    final vehicleIcon = spec.icon;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

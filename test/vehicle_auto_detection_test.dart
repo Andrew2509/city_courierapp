@@ -201,27 +201,46 @@ void main() {
       expect(result.exceededReasons.any((r) => r.contains('Panjang')), isTrue);
     });
 
-    // 6. Berat melebihi 100 kg -> tidak dapat melanjutkan (Over capacity)
-    test('6. Berat melebihi 100 kg -> tidak dapat melanjutkan (Over Capacity)', () {
-      // Contoh 4 dari user: Berat = 101 kg -> Melebihi kapasitas kendaraan
-      final result = VehicleCapacityConfig.detect(
+    // 6. Berat melebihi 100 kg (> Mobil) direkomendasikan Pickup Truck; melebihi 5.000 kg -> Over Capacity
+    test('6. Berat 101 kg -> Pickup Truck, Berat > 5.000 kg -> Over Capacity', () {
+      final resultPickup = VehicleCapacityConfig.detect(
         weight: 101.0,
         length: 30.0,
         width: 30.0,
         height: 30.0,
       );
-      expect(result.status, VehicleDetectionStatus.overCapacity);
-      expect(result.recommendedVehicle, isNull);
-      expect(result.isValid, isFalse);
-      expect(result.message, VehicleCapacityConfig.messageOverCapacity);
+      expect(resultPickup.status, VehicleDetectionStatus.pickupTruckAutoSelected);
+      expect(resultPickup.recommendedVehicle, 'pickup_truck');
+      expect(resultPickup.isValid, isTrue);
+
+      final resultOver = VehicleCapacityConfig.detect(
+        weight: 5001.0,
+        length: 100.0,
+        width: 100.0,
+        height: 100.0,
+      );
+      expect(resultOver.status, VehicleDetectionStatus.overCapacity);
+      expect(resultOver.recommendedVehicle, isNull);
+      expect(resultOver.isValid, isFalse);
+      expect(resultOver.message, VehicleCapacityConfig.messageOverCapacity);
     });
 
-    // 7. Dimensi melebihi kapasitas Mobil -> tidak dapat melanjutkan
-    test('7. Dimensi melebihi kapasitas Mobil -> tidak dapat melanjutkan', () {
-      // Panjang > 100 cm
-      final resultPanjang = VehicleCapacityConfig.detect(
+    // 7. Dimensi melebihi kapasitas Mobil -> naik ke armada truk; melebihi Large Truck -> Over Capacity
+    test('7. Dimensi melebihi Mobil -> Pickup Truck, melebihi Large Truck -> Over Capacity', () {
+      // Panjang 105 cm (> 100 cm Mobil, <= 220 cm Pickup Truck)
+      final resultPanjangMobil = VehicleCapacityConfig.detect(
         weight: 10.0,
         length: 105.0,
+        width: 40.0,
+        height: 40.0,
+      );
+      expect(resultPanjangMobil.recommendedVehicle, 'pickup_truck');
+      expect(resultPanjangMobil.isValid, isTrue);
+
+      // Dimensi melebihi Large Truck (420 x 200 x 200 cm) -> Over Capacity
+      final resultPanjang = VehicleCapacityConfig.detect(
+        weight: 10.0,
+        length: 425.0,
         width: 40.0,
         height: 40.0,
       );
@@ -229,22 +248,22 @@ void main() {
       expect(resultPanjang.isValid, isFalse);
       expect(resultPanjang.message, VehicleCapacityConfig.messageOverCapacity);
 
-      // Lebar > 100 cm
+      // Lebar > 200 cm
       final resultLebar = VehicleCapacityConfig.detect(
         weight: 10.0,
         length: 40.0,
-        width: 105.0,
+        width: 205.0,
         height: 40.0,
       );
       expect(resultLebar.status, VehicleDetectionStatus.overCapacity);
       expect(resultLebar.isValid, isFalse);
 
-      // Tinggi > 80 cm
+      // Tinggi > 200 cm
       final resultTinggi = VehicleCapacityConfig.detect(
         weight: 10.0,
         length: 40.0,
         width: 40.0,
-        height: 85.0,
+        height: 205.0,
       );
       expect(resultTinggi.status, VehicleDetectionStatus.overCapacity);
       expect(resultTinggi.isValid, isFalse);

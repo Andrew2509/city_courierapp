@@ -124,21 +124,21 @@ class _SelectCourierScreenState extends State<SelectCourierScreen> {
     if (_detection.isOverCapacity) {
       _selectedVehicle = null;
     } else if (widget.selectedVehicle != null) {
-      final desired = widget.selectedVehicle!.toLowerCase();
-      if (desired == 'motor' && _isMotorEligible) {
-        _selectedVehicle = 'motor';
-      } else if (desired == 'mobil' && _isMobilEligible) {
-        _selectedVehicle = 'mobil';
+      final desired = VehicleCapacityConfig.normalizeId(widget.selectedVehicle);
+      final limit = VehicleCapacityConfig.resolve(desired);
+      if (_isVehicleEligible(limit)) {
+        _selectedVehicle = limit.id;
       } else {
         _selectedVehicle = _detection.recommendedVehicle;
       }
     } else if (widget.currentCourier != null &&
         widget.currentCourier!['vehicle'] != null) {
-      final curVeh = widget.currentCourier!['vehicle'].toString().toLowerCase();
-      if (curVeh == 'mobil' && _isMobilEligible) {
-        _selectedVehicle = 'mobil';
-      } else if (curVeh == 'motor' && _isMotorEligible) {
-        _selectedVehicle = 'motor';
+      final curVeh = VehicleCapacityConfig.normalizeId(
+        widget.currentCourier!['vehicle'].toString(),
+      );
+      final limit = VehicleCapacityConfig.resolve(curVeh);
+      if (_isVehicleEligible(limit)) {
+        _selectedVehicle = limit.id;
       } else {
         _selectedVehicle = _detection.recommendedVehicle;
       }
@@ -184,8 +184,8 @@ class _SelectCourierScreenState extends State<SelectCourierScreen> {
     }
   }
 
-  bool get _isMotorEligible {
-    return VehicleCapacityConfig.motor.fits(
+  bool _isVehicleEligible(VehicleCapacityLimit limit) {
+    return limit.fits(
       weight: _shippingWeightKg,
       length: _itemLength,
       width: _itemWidth,
@@ -193,29 +193,20 @@ class _SelectCourierScreenState extends State<SelectCourierScreen> {
     );
   }
 
-  bool get _isMobilEligible {
-    return VehicleCapacityConfig.mobil.fits(
-      weight: _shippingWeightKg,
-      length: _itemLength,
-      width: _itemWidth,
-      height: _itemHeight,
-    );
-  }
-
-  String _getMotorIneligibilityReason() {
-    if (_shippingWeightKg > VehicleCapacityConfig.motor.maxWeight) {
-      return 'Berat ${_formatWeight(_shippingWeightKg)} melebihi batas motor (${VehicleCapacityConfig.motor.maxWeight.toInt()} kg)';
+  String _getIneligibilityReason(VehicleCapacityLimit limit) {
+    if (_shippingWeightKg > limit.maxWeight) {
+      return 'Berat ${_formatWeight(_shippingWeightKg)} melebihi batas ${limit.name.toLowerCase()} (${limit.maxWeightLabel})';
     }
-    if (_itemLength > VehicleCapacityConfig.motor.maxLength) {
-      return 'Panjang ${_itemLength.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxLength.toInt()} cm)';
+    if (_itemLength > limit.maxLength) {
+      return 'Panjang ${_itemLength.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxLength.toInt()} cm)';
     }
-    if (_itemWidth > VehicleCapacityConfig.motor.maxWidth) {
-      return 'Lebar ${_itemWidth.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxWidth.toInt()} cm)';
+    if (_itemWidth > limit.maxWidth) {
+      return 'Lebar ${_itemWidth.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxWidth.toInt()} cm)';
     }
-    if (_itemHeight > VehicleCapacityConfig.motor.maxHeight) {
-      return 'Tinggi ${_itemHeight.toStringAsFixed(0)} cm melebihi batas motor (${VehicleCapacityConfig.motor.maxHeight.toInt()} cm)';
+    if (_itemHeight > limit.maxHeight) {
+      return 'Tinggi ${_itemHeight.toStringAsFixed(0)} cm melebihi batas ${limit.name.toLowerCase()} (${limit.maxHeight.toInt()} cm)';
     }
-    return 'Melebihi batas kapasitas motor';
+    return 'Melebihi batas kapasitas ${limit.name.toLowerCase()}';
   }
 
   /// Poin 10: Query background RajaOngkir sebagai data referensi sistem
@@ -309,34 +300,29 @@ class _SelectCourierScreenState extends State<SelectCourierScreen> {
                       if (_detection.isOverCapacity)
                         _buildOverCapacityWarning(isDarkMode)
                       else ...[
-                        // CARD MOTOR
-                        _buildVehicleCard(
-                          context: context,
-                          vehicleId: 'motor',
-                          name: 'Motor',
-                          subtitle: 'Cocok untuk barang kecil',
-                          capacityDesc: 'Maks. 20 kg • 40×40×50 cm',
-                          icon: Icons.two_wheeler,
-                          isEligible: _isMotorEligible,
-                          ineligibleReason: _getMotorIneligibilityReason(),
-                          isDarkMode: isDarkMode,
-                          primaryColor: primaryColor,
-                        ),
-                        const SizedBox(height: 12),
-
-                        // CARD MOBIL
-                        _buildVehicleCard(
-                          context: context,
-                          vehicleId: 'mobil',
-                          name: 'Mobil',
-                          subtitle: 'Cocok untuk barang besar',
-                          capacityDesc: 'Maks. 100 kg • 100×100×80 cm',
-                          icon: Icons.directions_car,
-                          isEligible: _isMobilEligible,
-                          ineligibleReason: 'Melebihi kapasitas mobil (maks. 100 kg)',
-                          isDarkMode: isDarkMode,
-                          primaryColor: primaryColor,
-                        ),
+                        for (int i = 0; i < VehicleCapacityConfig.allByCapacity.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
+                          () {
+                            final limit = VehicleCapacityConfig.allByCapacity[i];
+                            final subtitle = switch (limit.id) {
+                              'motor' => 'Cocok untuk barang kecil',
+                              'mobil' => 'Cocok untuk barang besar',
+                              _ => limit.shortDescription,
+                            };
+                            return _buildVehicleCard(
+                              context: context,
+                              vehicleId: limit.id,
+                              name: limit.name,
+                              subtitle: subtitle,
+                              capacityDesc: 'Maks. ${limit.maxWeightLabel} • ${limit.dimensionsLabel}',
+                              icon: limit.icon,
+                              isEligible: _isVehicleEligible(limit),
+                              ineligibleReason: _getIneligibilityReason(limit),
+                              isDarkMode: isDarkMode,
+                              primaryColor: primaryColor,
+                            );
+                          }(),
+                        ],
                       ],
 
                       const SizedBox(height: 120),
@@ -1252,23 +1238,26 @@ class _SelectCourierScreenState extends State<SelectCourierScreen> {
               onTap: canProceed
                   ? () {
                       final chosenVehicle = _selectedVehicle!;
+                      final chosenSpec = VehicleCapacityConfig.resolve(chosenVehicle);
                       final price = _currentPrice;
                       final duration = _currentDuration;
+                      final chosenDesc = switch (chosenSpec.id) {
+                        'motor' => 'Cocok untuk barang kecil',
+                        'mobil' => 'Cocok untuk barang besar',
+                        _ => chosenSpec.shortDescription,
+                      };
 
                       final result = {
-                        'code': chosenVehicle,
-                        'name': chosenVehicle == 'mobil' ? 'Mobil' : 'Motor',
+                        'code': chosenSpec.id,
+                        'name': chosenSpec.name,
                         'service': 'Instant',
-                        'description': chosenVehicle == 'mobil'
-                            ? 'Cocok untuk barang besar'
-                            : 'Cocok untuk barang kecil',
+                        'description': chosenDesc,
                         'duration': duration,
                         'price': price,
-                        'vehicle': chosenVehicle,
+                        'vehicle': chosenSpec.id,
+                        'vehicle_type': chosenSpec.id,
                         'is_sameday': true,
-                        'icon': chosenVehicle == 'mobil'
-                            ? Icons.directions_car
-                            : Icons.two_wheeler,
+                        'icon': chosenSpec.icon,
                         'isScheduled': _isScheduled,
                         'scheduledDateTime': _scheduledDateTime,
                         'scheduledTimeText': _scheduledTimeText,
