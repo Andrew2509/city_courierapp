@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:city_courierapp/data/models/address_model.dart';
 import 'package:city_courierapp/screens/home/shipping/add_sender_screen.dart';
 import 'package:city_courierapp/screens/home/shipping/pickup_screen.dart';
+import 'package:city_courierapp/screens/home/shipping/select_sender_screen.dart';
 import 'package:city_courierapp/screens/profile/edit_profile_screen.dart';
 import 'package:city_courierapp/screens/profile/favorite_address_screen.dart';
 import 'package:city_courierapp/services/maps/geocoding_service.dart';
@@ -254,7 +255,7 @@ void main() {
     );
 
     testWidgets(
-      '3. PickupScreen menyediakan pilihan 1-ketuk Alamat Utama (Rumah) tanpa mengetik ulang',
+      '3. PickupScreen & SelectSenderScreen tidak menampilkan badge pengirim, tombol biru alamat utama, maupun field kontak penjemputan',
       (tester) async {
         tester.view.physicalSize = const Size(720, 1600);
         tester.view.devicePixelRatio = 1.0;
@@ -292,27 +293,37 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final quickHomeBtn = find.byKey(
-          const Key('pickup_use_primary_home_button'),
-        );
-        expect(quickHomeBtn, findsOneWidget);
+        // Tidak tampil di PickupScreen
+        expect(find.byKey(const Key('pickup_account_owner_badge')), findsNothing);
         expect(
-          find.textContaining('Pakai Alamat Utama (Rumah)'),
-          findsOneWidget,
+          find.byKey(const Key('pickup_use_primary_home_button')),
+          findsNothing,
         );
+        expect(find.byKey(const Key('pickup_contact_name_field')), findsNothing);
+        expect(find.text('Nama Kontak Penjemputan (Opsional)'), findsNothing);
 
-        // Ketuk sekali -> alamat Rumah langsung terpasang sebagai lokasi pickup
-        await tester.tap(quickHomeBtn);
+        // Buka Pilih Alamat Penjemputan -> elemen tersebut juga tidak tampil di SelectSenderScreen
+        await tester.tap(find.byKey(const Key('pickup_sender_selector')));
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('pickup_account_owner_badge')), findsNothing);
         expect(
-          find.text('Alamat Utama (Rumah) dipilih'),
-          findsOneWidget,
+          find.byKey(const Key('pickup_use_primary_home_button')),
+          findsNothing,
         );
-        expect(
-          find.text('Rumah • Jl. Raya Darmo No. 12, Surabaya'),
-          findsOneWidget,
-        );
+        expect(find.byKey(const Key('pickup_contact_name_field')), findsNothing);
+        expect(find.text('Nama Kontak Penjemputan (Opsional)'), findsNothing);
+        expect(find.textContaining('Nama Pengirim:'), findsNothing);
+        expect(find.textContaining('Pakai Alamat Utama'), findsNothing);
+
+        // Alamat Rumah tampil bersih di daftar SelectSenderScreen dengan badge Alamat Utama
+        expect(find.text('Rumah'), findsOneWidget);
+        expect(find.text('Alamat Utama'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('select_sender_card_10')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Andi Pratama (0812...)'), findsOneWidget);
       },
     );
 
@@ -343,6 +354,68 @@ void main() {
         expect(find.text('Pilih Kelurahan atau Kecamatan'), findsOneWidget);
         expect(find.text('Kode Pos (Opsional)'), findsOneWidget);
         expect(find.text('Gunakan & Simpan Lokasi'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '5. SelectSenderScreen menampilkan tampilan minimalis seragam dengan Alamat Favorit',
+      (tester) async {
+        tester.view.physicalSize = const Size(720, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SelectSenderScreen(
+              title: 'Pilih Penerima',
+              subtitle: 'Pilih penerima untuk pengiriman',
+              addressesFetcher: () async => [
+                {
+                  'id': 1,
+                  'label': 'Rumah',
+                  'name': 'Princenton Andrew B Masrikat',
+                  'phone': '085218574781',
+                  'address': 'Real Estate Wisma Waru Indah, Wedoro, Waru',
+                  'city_name': 'Sidoarjo',
+                  'province_name': 'Jawa Timur',
+                  'is_default': true,
+                  'is_favorite': true,
+                  'is_profile_home': true,
+                },
+                {
+                  'id': 2,
+                  'name': 'Fajar',
+                  'phone': '085889017323',
+                  'address': 'Gerbang Masuk Utama, Jl. Semolowaru No.45',
+                  'city_name': 'Surabaya',
+                  'is_default': false,
+                  'is_favorite': true,
+                },
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pilih Penerima'), findsOneWidget);
+        expect(find.text('Pilih penerima untuk pengiriman'), findsOneWidget);
+        expect(
+          find.byKey(const Key('select_sender_filter_all')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('select_sender_filter_fav')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('select_sender_add_button')),
+          findsOneWidget,
+        );
+        expect(find.text('Rumah'), findsOneWidget);
+        expect(find.text('Alamat Utama'), findsOneWidget);
+        expect(find.text('Fajar'), findsOneWidget);
+        // Tidak lagi menampilkan tombol sticky besar lama di bawah layar
+        expect(find.text('Tambah Penerima Baru'), findsNothing);
       },
     );
   });
