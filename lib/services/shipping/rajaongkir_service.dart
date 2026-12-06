@@ -14,20 +14,54 @@ class RajaOngkirService {
     Map<String, String> headers,
   )? httpGetOverride;
 
-  static String _formatNetworkError(Object error) {
+  @visibleForTesting
+  static Future<http.Response> Function(
+    Uri uri,
+    Map<String, String> headers,
+    String body,
+  )? httpPostOverride;
+
+  @visibleForTesting
+  static Future<String?> Function()? tokenReaderOverride;
+
+  static Map<String, dynamic> _networkErrorResponse(Object error) {
     if (error is TimeoutException) {
-      return 'Waktu koneksi ke server habis. Periksa jaringan/Wi-Fi Anda lalu tekan Coba Lagi.';
+      return {
+        'success': false,
+        'error_code': 'PROVIDER_TIMEOUT',
+        'message':
+            'Waktu koneksi ke server habis. Periksa jaringan/Wi-Fi Anda lalu tekan Coba Lagi.',
+      };
     }
     final raw = error.toString();
     if (raw.contains('SocketException') ||
         raw.contains('ClientException') ||
         raw.contains('HandshakeException')) {
-      return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.';
+      return {
+        'success': false,
+        'error_code': 'NETWORK_ERROR',
+        'message':
+            'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.',
+      };
     }
-    return 'Gagal menghubungi server wilayah. Silakan coba beberapa saat lagi.';
+    return {
+      'success': false,
+      'error_code': 'PROVIDER_UNAVAILABLE',
+      'message':
+          'Gagal menghubungi server wilayah. Silakan coba beberapa saat lagi.',
+    };
   }
 
-  static Future<String?> _getToken() async => TokenStore.read();
+  static String _formatNetworkError(Object error) {
+    return _networkErrorResponse(error)['message'] as String;
+  }
+
+  static Future<String?> _getToken() async {
+    if (tokenReaderOverride != null) {
+      return await tokenReaderOverride!();
+    }
+    return await TokenStore.read();
+  }
 
   static Future<Map<String, String>> _getHeaders() async {
     final token = await _getToken();
@@ -56,14 +90,31 @@ class RajaOngkirService {
       final result = map ?? <String, dynamic>{};
       result['success'] = false;
       result['status_code'] = response.statusCode;
-      if (response.statusCode == 401) {
+      final errorCode = (result['error_code'] ?? '').toString().toUpperCase();
+      final existingMsg = (result['message'] ?? '').toString().trim();
+
+      if (errorCode == 'API_KEY_INVALID') {
+        result['message'] = existingMsg.isNotEmpty
+            ? existingMsg
+            : 'Konfigurasi API ongkos kirim tidak valid atau ditolak provider.';
+      } else if (response.statusCode == 401 && existingMsg.isEmpty) {
         result['message'] =
             'Akses data wilayah belum diizinkan tanpa login. Silakan masuk terlebih dahulu atau coba lagi nanti.';
-      } else if (response.statusCode == 429) {
+      } else if (response.statusCode == 401 && errorCode.isEmpty) {
         result['message'] =
-            'Terlalu banyak permintaan ke server. Tunggu 1 menit lalu tekan Coba Lagi.';
-      } else {
-        result['message'] ??= '$fallbackError (${response.statusCode})';
+            'Akses data wilayah belum diizinkan tanpa login. Silakan masuk terlebih dahulu atau coba lagi nanti.';
+      } else if (errorCode == 'PROVIDER_TIMEOUT' || response.statusCode == 504) {
+        result['error_code'] = 'PROVIDER_TIMEOUT';
+        result['message'] = existingMsg.isNotEmpty
+            ? existingMsg
+            : 'Waktu tunggu ke provider ongkos kirim habis. Silakan tekan Coba Lagi.';
+      } else if (errorCode == 'RATE_LIMITED' || response.statusCode == 429) {
+        result['error_code'] = 'RATE_LIMITED';
+        result['message'] = existingMsg.isNotEmpty
+            ? existingMsg
+            : 'Terlalu banyak permintaan ke server. Tunggu 1 menit lalu tekan Coba Lagi.';
+      } else if (existingMsg.isEmpty) {
+        result['message'] = '$fallbackError (${response.statusCode})';
       }
       return result;
     }
@@ -104,7 +155,7 @@ class RajaOngkirService {
 
       return _normalizeResponse(response, fallbackError: fallbackError);
     } catch (e) {
-      return {'success': false, 'message': _formatNetworkError(e)};
+      return _networkErrorResponse(e);
     }
   }
 
@@ -142,26 +193,50 @@ class RajaOngkirService {
     required int weight,
     required String courier,
   }) async {
+    final cleanOrigin = origin.trim();
+    final cleanDestination = destination.trim();
+    if (cleanOrigin.isEmpty || cleanDestination.isEmpty) {
+      return {
+        'success': false,
+        'error_code': 'REGION_ID_INVALID',
+        'message': 'ID wilayah asal atau tujuan belum tersedia.',
+      };
+    }
+    if (weight < 1 || weight > 1000000) {
+      return {
+        'success': false,
+        'error_code': 'VALIDATION_ERROR',
+        'message': weight < 1
+            ? 'Berat barang minimal 1 gram (> 0 Kg).'
+            : 'Berat barang melebihi batas maksimal 1.000 Kg.',
+      };
+    }
+
     try {
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/shipping/cost'),
-            headers: await _getHeaders(),
-            body: json.encode({
-              'origin': origin,
-              'destination': destination,
-              'weight': weight,
-              'courier': courier,
-            }),
-          )
-          .timeout(const Duration(seconds: 25));
+      final uri = Uri.parse('$baseUrl/shipping/cost');
+      final headers = await _getHeaders();
+      final body = json.encode({
+        'origin': cleanOrigin,
+        'destination': cleanDestination,
+        'weight': weight,
+        'courier': courier.trim().isEmpty
+            ? 'jne:sicepat:jnt:pos:tiki'
+            : courier.trim(),
+      });
+
+      final response = httpPostOverride != null
+          ? await httpPostOverride!(uri, headers, body)
+              .timeout(const Duration(seconds: 25))
+          : await http
+              .post(uri, headers: headers, body: body)
+              .timeout(const Duration(seconds: 25));
 
       return _normalizeResponse(
         response,
-        fallbackError: 'Respons tarif tidak valid',
+        fallbackError: 'Gagal menghitung ongkos kirim',
       );
     } catch (e) {
-      return {'success': false, 'message': _formatNetworkError(e)};
+      return _networkErrorResponse(e);
     }
   }
 
@@ -186,28 +261,44 @@ class RajaOngkirService {
     String? postalCode,
   }) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/shipping/match-region'),
-        headers: await _getHeaders(),
-        body: json.encode({
-          'lat': latitude,
-          'lng': longitude,
-          // ignore: use_null_aware_elements
-          if (fullAddress != null) 'formatted_address': fullAddress,
-          // ignore: use_null_aware_elements
-          if (village != null) 'village': village,
-          // ignore: use_null_aware_elements
-          if (district != null) 'district': district,
-          // ignore: use_null_aware_elements
-          if (city != null) 'city': city,
-          // ignore: use_null_aware_elements
-          if (province != null) 'province': province,
-          // ignore: use_null_aware_elements
-          if (postalCode != null) 'postal_code': postalCode,
-        }),
-      ).timeout(const Duration(seconds: 6));
+      final uri = Uri.parse('$baseUrl/shipping/match-region');
+      final headers = await _getHeaders();
+      final body = json.encode({
+        'lat': latitude,
+        'lng': longitude,
+        // ignore: use_null_aware_elements
+        if (fullAddress != null) 'formatted_address': fullAddress,
+        // ignore: use_null_aware_elements
+        if (village != null) 'village': village,
+        // ignore: use_null_aware_elements
+        if (district != null) 'district': district,
+        // ignore: use_null_aware_elements
+        if (city != null) 'city': city,
+        // ignore: use_null_aware_elements
+        if (province != null) 'province': province,
+        // ignore: use_null_aware_elements
+        if (postalCode != null) 'postal_code': postalCode,
+      });
 
-      return json.decode(response.body);
+      final response = httpPostOverride != null
+          ? await httpPostOverride!(uri, headers, body)
+              .timeout(const Duration(seconds: 6))
+          : await http
+              .post(uri, headers: headers, body: body)
+              .timeout(const Duration(seconds: 6));
+
+      if (response.statusCode >= 400) {
+        return {
+          'matched': false,
+          'status_code': response.statusCode,
+          'message': 'Pencocokan wilayah gagal (${response.statusCode})',
+        };
+      }
+      final decoded = json.decode(response.body);
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+      return {'matched': false, 'message': 'Format respons wilayah tidak valid'};
     } catch (e) {
       return {'matched': false, 'message': _formatNetworkError(e)};
     }

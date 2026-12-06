@@ -34,6 +34,8 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   String? _receiverId;
   Address? _senderAddress;
   Address? _receiverAddress;
+  Map<String, dynamic>? _senderMatch;
+  Map<String, dynamic>? _receiverMatch;
   List<String> _senderFallbackIds = [];
   List<String> _receiverFallbackIds = [];
   bool _resolvingSender = false;
@@ -49,11 +51,12 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   List<String> _extractCandidateIds(Map<String, dynamic> result) {
     final candidates = <String>[];
     for (final key in const [
-      'rajaongkir_subdistrict_id',
+      'rajaongkir_district_id',
+      'district_id',
       'rajaongkir_region_id',
+      'rajaongkir_subdistrict_id',
       'kecamatan_id',
       'subdistrict_id',
-      'district_id',
       'kelurahan_id',
       'rajaongkir_city_id',
       'kabupaten_id',
@@ -156,6 +159,7 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
       if (isSender) {
         _resolvingSender = false;
         _senderAddress = picked;
+        _senderMatch = match;
         _senderLoc = regionLabel;
         _senderSubLoc = mapDetail;
         _senderId = candidates.isNotEmpty ? candidates.first : '';
@@ -164,6 +168,7 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
       } else {
         _resolvingReceiver = false;
         _receiverAddress = picked;
+        _receiverMatch = match;
         _receiverLoc = regionLabel;
         _receiverSubLoc = mapDetail;
         _receiverId = candidates.isNotEmpty ? candidates.first : '';
@@ -196,9 +201,9 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
     final double l = _parseDecimal(_lengthController.text);
     final double w = _parseDecimal(_widthController.text);
     final double h = _parseDecimal(_heightController.text);
-    
+
     setState(() {
-      _volumeWeight = (l * w * h) / 6000;
+      _volumeWeight = (l > 0 && w > 0 && h > 0) ? (l * w * h) / 6000 : 0.0;
     });
   }
 
@@ -370,10 +375,7 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
             height: 50,
             child: ElevatedButton(
               onPressed: () {
-                if (_senderLoc == null ||
-                    _receiverLoc == null ||
-                    (_senderId?.isEmpty ?? true) ||
-                    (_receiverId?.isEmpty ?? true)) {
+                if (_senderLoc == null || _receiverLoc == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Pilih lokasi pengirim dan penerima terlebih dahulu.'),
@@ -381,14 +383,52 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
                   );
                   return;
                 }
+                if (_senderId?.isEmpty ?? true) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'ID wilayah asal belum terdeteksi. Pilih ulang lokasi pengirim pada peta.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+                if (_receiverId?.isEmpty ?? true) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'ID wilayah tujuan belum terdeteksi. Pilih ulang lokasi penerima pada peta.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
 
                 final double weight = _parseDecimal(_weightController.text);
-                final double finalWeight = weight > _volumeWeight ? weight : _volumeWeight;
+                if (weight < 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Berat barang tidak boleh bernilai negatif.'),
+                    ),
+                  );
+                  return;
+                }
+
+                final double finalWeight =
+                    weight > _volumeWeight ? weight : _volumeWeight;
 
                 if (finalWeight <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Masukkan berat barang (Kg) atau dimensi terlebih dahulu.'),
+                    ),
+                  );
+                  return;
+                }
+                if (finalWeight > 1000) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Berat barang maksimal 1.000 Kg per pengiriman.'),
                     ),
                   );
                   return;
@@ -405,6 +445,28 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
                       weight: finalWeight,
                       originFallbackIds: _senderFallbackIds,
                       destinationFallbackIds: _receiverFallbackIds,
+                      originProvince: _senderMatch?['province_name']?.toString() ??
+                          _senderAddress?.province,
+                      originCity: _senderMatch?['city_name']?.toString() ??
+                          _senderAddress?.city,
+                      originDistrict: _senderMatch?['district_name']?.toString() ??
+                          _senderAddress?.district,
+                      originVillage: _senderMatch?['village']?.toString() ??
+                          _senderAddress?.village,
+                      originFullAddress: _senderAddress?.formattedAddress,
+                      destinationProvince:
+                          _receiverMatch?['province_name']?.toString() ??
+                              _receiverAddress?.province,
+                      destinationCity:
+                          _receiverMatch?['city_name']?.toString() ??
+                              _receiverAddress?.city,
+                      destinationDistrict:
+                          _receiverMatch?['district_name']?.toString() ??
+                              _receiverAddress?.district,
+                      destinationVillage:
+                          _receiverMatch?['village']?.toString() ??
+                              _receiverAddress?.village,
+                      destinationFullAddress: _receiverAddress?.formattedAddress,
                     ),
                   ),
                 );

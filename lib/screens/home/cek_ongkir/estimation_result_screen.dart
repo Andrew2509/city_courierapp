@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../core/utils/auth_guard.dart';
+import '../../../services/shipping/rajaongkir_matcher_service.dart';
 import '../../../services/shipping/rajaongkir_service.dart';
 import '../../../services/shipping/rajaongkir_parser.dart';
+import '../shipping/pickup_screen.dart';
 
 class EstimationResultScreen extends StatefulWidget {
   final String origin;
@@ -10,6 +13,16 @@ class EstimationResultScreen extends StatefulWidget {
   final double weight;
   final List<String> originFallbackIds;
   final List<String> destinationFallbackIds;
+  final String? originProvince;
+  final String? originCity;
+  final String? originDistrict;
+  final String? originVillage;
+  final String? originFullAddress;
+  final String? destinationProvince;
+  final String? destinationCity;
+  final String? destinationDistrict;
+  final String? destinationVillage;
+  final String? destinationFullAddress;
 
   const EstimationResultScreen({
     super.key,
@@ -20,6 +33,16 @@ class EstimationResultScreen extends StatefulWidget {
     required this.weight,
     this.originFallbackIds = const [],
     this.destinationFallbackIds = const [],
+    this.originProvince,
+    this.originCity,
+    this.originDistrict,
+    this.originVillage,
+    this.originFullAddress,
+    this.destinationProvince,
+    this.destinationCity,
+    this.destinationDistrict,
+    this.destinationVillage,
+    this.destinationFullAddress,
   });
 
   @override
@@ -29,6 +52,9 @@ class EstimationResultScreen extends StatefulWidget {
 class _EstimationResultScreenState extends State<EstimationResultScreen> {
   bool get isDarkMode => Theme.of(context).brightness == Brightness.dark;
   bool _isLoading = true;
+  bool _isFetching = false;
+  bool _hasEmptyResponse = false;
+  int _requestSequence = 0;
   String? _errorMessage;
   List<Map<String, dynamic>> _availableServices = [];
   Map<String, dynamic>? _selectedService;
@@ -73,35 +99,157 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
     return services;
   }
 
+  ({String? district, String? city}) _parseLabelHints(String label) {
+    final parts = label
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.length >= 2) {
+      return (district: parts.first, city: parts.last);
+    }
+    if (parts.length == 1) {
+      return (district: parts.first, city: null);
+    }
+    return (district: null, city: null);
+  }
+
+  Future<({String origin, String destination})?> _resolveLiveRegionPair() async {
+    final origHints = _parseLabelHints(widget.origin);
+    final destHints = _parseLabelHints(widget.destination);
+
+    final origResolved = await RajaOngkirMatcherService.resolveKomerceDistrictId(
+      province: widget.originProvince,
+      city: widget.originCity ?? origHints.city,
+      district: widget.originDistrict ?? origHints.district,
+      village: widget.originVillage,
+      fullAddress: widget.originFullAddress ?? widget.origin,
+    );
+    final destResolved = await RajaOngkirMatcherService.resolveKomerceDistrictId(
+      province: widget.destinationProvince,
+      city: widget.destinationCity ?? destHints.city,
+      district: widget.destinationDistrict ?? destHints.district,
+      village: widget.destinationVillage,
+      fullAddress: widget.destinationFullAddress ?? widget.destination,
+    );
+
+    final origId = origResolved?['district_id']?.trim() ?? '';
+    final destId = destResolved?['district_id']?.trim() ?? '';
+    if (origId.isEmpty || destId.isEmpty) return null;
+    return (origin: origId, destination: destId);
+  }
+
+  String _friendlyErrorMessage(Map<String, dynamic> response) {
+    final errorCode = (response['error_code'] ?? '').toString().toUpperCase();
+    final rawMsg = (response['message'] ?? '').toString().trim();
+
+    switch (errorCode) {
+      case 'API_KEY_INVALID':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'Konfigurasi API ongkos kirim bermasalah atau API Key tidak valid.';
+      case 'PROVIDER_TIMEOUT':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'Koneksi ke layanan tarif habis waktu. Silakan tekan Coba Lagi.';
+      case 'RATE_LIMITED':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'Permintaan terlalu sering ke provider tarif. Tunggu sebentar lalu coba lagi.';
+      case 'REGION_ID_INVALID':
+      case 'REGION_NOT_FOUND':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'ID wilayah asal atau tujuan tidak dikenali oleh provider pengiriman.';
+      case 'PROVIDER_DISABLED':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'Layanan perhitungan ongkos kirim otomatis sedang dinonaktifkan.';
+      case 'VALIDATION_ERROR':
+      case 'INVALID_WEIGHT':
+        return rawMsg.isNotEmpty
+            ? rawMsg
+            : 'Data rute atau berat paket tidak valid untuk dihitung.';
+      default:
+        return rawMsg.isNotEmpty ? rawMsg : 'Gagal menghitung ongkos kirim';
+    }
+  }
+
   Future<void> _fetchShippingCosts() async {
+    if (_isFetching) return;
+
+    if (widget.weight <= 0 || widget.weight > 1000) {
+      setState(() {
+        _isLoading = false;
+        _hasEmptyResponse = false;
+        _errorMessage = widget.weight <= 0
+            ? 'Berat barang harus lebih dari 0 Kg.'
+            : 'Berat barang melebihi batas maksimal 1.000 Kg.';
+      });
+      return;
+    }
+
+    _isFetching = true;
+    final int seq = ++_requestSequence;
+
     setState(() {
       _isLoading = true;
+      _hasEmptyResponse = false;
       _errorMessage = null;
     });
 
     try {
       final rawGrams = (widget.weight * 1000).round();
-      final weightGrams = rawGrams < 1 ? 1000 : rawGrams;
+      final int weightGrams = rawGrams < 1 ? 1 : rawGrams;
 
-      // Maksimal 2 percobaan (utama + 1 fallback city_id) agar tidak memicu rate limit 429
-      final pairs = <({String origin, String destination})>[
-        (origin: widget.originId.trim(), destination: widget.destinationId.trim()),
-      ];
+      final triedKeys = <String>{};
+      final pairs = <({String origin, String destination})>[];
+
+      void addPair(String o, String d) {
+        final co = o.trim();
+        final cd = d.trim();
+        if (co.isEmpty || cd.isEmpty) return;
+        final key = '$co->$cd';
+        if (triedKeys.add(key)) {
+          pairs.add((origin: co, destination: cd));
+        }
+      }
+
+      addPair(widget.originId, widget.destinationId);
+
       final fallbackOrigin = widget.originFallbackIds.isNotEmpty
           ? widget.originFallbackIds.last.trim()
           : widget.originId.trim();
       final fallbackDest = widget.destinationFallbackIds.isNotEmpty
           ? widget.destinationFallbackIds.last.trim()
           : widget.destinationId.trim();
-      if (fallbackOrigin.isNotEmpty &&
-          fallbackDest.isNotEmpty &&
-          (fallbackOrigin != pairs.first.origin ||
-              fallbackDest != pairs.first.destination)) {
-        pairs.add((origin: fallbackOrigin, destination: fallbackDest));
+      if (fallbackOrigin.isNotEmpty && fallbackDest.isNotEmpty) {
+        addPair(fallbackOrigin, fallbackDest);
+      }
+
+      if (pairs.isEmpty) {
+        final resolved = await _resolveLiveRegionPair();
+        if (resolved != null) {
+          addPair(resolved.origin, resolved.destination);
+        }
+      }
+
+      if (pairs.isEmpty) {
+        if (!mounted || seq != _requestSequence) return;
+        setState(() {
+          _errorMessage =
+              'ID wilayah asal atau tujuan belum tersedia. Pilih ulang lokasi di peta.';
+          _hasEmptyResponse = false;
+          _isLoading = false;
+        });
+        return;
       }
 
       List<Map<String, dynamic>> resolvedServices = [];
       String? lastError;
+      bool stopRetryingPairs = false;
+      bool receivedEmptySuccess = false;
+      bool shouldTryLiveDistrictRecovery = false;
 
       for (final pair in pairs) {
         final response = await RajaOngkirService.calculateCost(
@@ -111,40 +259,120 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
           courier: 'jne:pos:tiki:sicepat:jnt',
         );
 
-        if (response['success'] == true && response['data'] != null) {
+        if (!mounted || seq != _requestSequence) return;
+
+        if (response['success'] == true) {
           final parsed = _mapParsedServices(response);
           if (parsed.isNotEmpty) {
             resolvedServices = parsed;
             break;
           }
+          receivedEmptySuccess = true;
+          continue;
         }
 
-        lastError = response['message']?.toString();
+        lastError = _friendlyErrorMessage(response);
         final statusCode = response['status_code'];
-        // Hentikan segera jika kena rate limit (429) atau unauthorized (401)
-        if (statusCode == 429 || statusCode == 401) {
+        final errorCode =
+            (response['error_code'] ?? '').toString().toUpperCase();
+
+        if (errorCode == 'NO_SERVICES_AVAILABLE') {
+          receivedEmptySuccess = true;
+          lastError = null;
+          continue;
+        }
+
+        if (statusCode == 429 ||
+            statusCode == 401 ||
+            errorCode == 'API_KEY_INVALID' ||
+            errorCode == 'RATE_LIMITED' ||
+            errorCode == 'PROVIDER_DISABLED') {
+          stopRetryingPairs = true;
           break;
+        }
+
+        if (statusCode == 400 ||
+            statusCode == 404 ||
+            statusCode == 422 ||
+            errorCode == 'REGION_ID_INVALID' ||
+            errorCode == 'REGION_NOT_FOUND') {
+          shouldTryLiveDistrictRecovery = true;
         }
       }
 
-      if (!mounted) return;
+      // Pemulihan otomatis ID Kecamatan Komerce jika ID awal/lama ditolak (400/404/REGION_ID_INVALID)
+      if (resolvedServices.isEmpty &&
+          !stopRetryingPairs &&
+          shouldTryLiveDistrictRecovery) {
+        final recoveredPair = await _resolveLiveRegionPair();
+        if (!mounted || seq != _requestSequence) return;
+
+        if (recoveredPair != null &&
+            triedKeys.add('${recoveredPair.origin}->${recoveredPair.destination}')) {
+          final recoveryResponse = await RajaOngkirService.calculateCost(
+            origin: recoveredPair.origin,
+            destination: recoveredPair.destination,
+            weight: weightGrams,
+            courier: 'jne:pos:tiki:sicepat:jnt',
+          );
+
+          if (!mounted || seq != _requestSequence) return;
+
+          if (recoveryResponse['success'] == true) {
+            final parsed = _mapParsedServices(recoveryResponse);
+            if (parsed.isNotEmpty) {
+              resolvedServices = parsed;
+              lastError = null;
+            } else {
+              receivedEmptySuccess = true;
+            }
+          } else {
+            lastError = _friendlyErrorMessage(recoveryResponse);
+          }
+        }
+      }
+
+      if (!mounted || seq != _requestSequence) return;
+
       if (resolvedServices.isNotEmpty) {
         setState(() {
           _availableServices = resolvedServices;
+          _selectedService = null;
+          _errorMessage = null;
+          _hasEmptyResponse = false;
+          _isLoading = false;
+        });
+      } else if (receivedEmptySuccess && lastError == null) {
+        setState(() {
+          _availableServices = [];
+          _selectedService = null;
+          _errorMessage = null;
+          _hasEmptyResponse = true;
           _isLoading = false;
         });
       } else {
         setState(() {
-          _errorMessage = lastError ?? 'Gagal mengambil data ongkir';
+          _availableServices = [];
+          _selectedService = null;
+          _hasEmptyResponse = false;
+          _errorMessage = lastError ?? 'Gagal menghitung ongkos kirim';
           _isLoading = false;
         });
       }
-    } catch (e) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || seq != _requestSequence) return;
       setState(() {
-        _errorMessage = 'Terjadi kesalahan koneksi. Pastikan ID wilayah benar.';
+        _availableServices = [];
+        _selectedService = null;
+        _hasEmptyResponse = false;
+        _errorMessage =
+            'Terjadi kesalahan saat menghitung ongkos kirim. Silakan coba lagi.';
         _isLoading = false;
       });
+    } finally {
+      if (seq == _requestSequence) {
+        _isFetching = false;
+      }
     }
   }
 
@@ -204,10 +432,22 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
               _buildRouteSummary(isDarkMode),
               Expanded(
                 child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 12),
+                            Text(
+                              'Menghitung estimasi ongkos kirim...',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          ],
+                        ),
+                      )
                     : _errorMessage != null
                         ? _buildErrorState()
-                        : _availableServices.isEmpty
+                        : _hasEmptyResponse || _availableServices.isEmpty
                             ? _buildEmptyState()
                             : _buildServiceList(),
               ),
@@ -245,25 +485,38 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
   }
 
   Widget _buildEmptyState() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.sentiment_dissatisfied, size: 48, color: Colors.grey),
-          SizedBox(height: 16),
-          Text(
-            'Tidak ada layanan pengiriman tersedia\nuntuk rute ini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.sentiment_dissatisfied, size: 48, color: Colors.grey),
+            const SizedBox(height: 16),
+            const Text(
+              'Tidak ada layanan pengiriman tersedia\nuntuk rute ini.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: _fetchShippingCosts,
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildServiceList() {
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        _selectedService != null ? 100 : 16,
+      ),
       itemCount: _availableServices.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -477,7 +730,19 @@ class _EstimationResultScreenState extends State<EstimationResultScreen> {
         ),
         child: ElevatedButton(
           onPressed: () {
-            // Future: Implement ordering flow
+            AuthGuard.runWithAuth(
+              context,
+              onAuthenticated: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PickupScreen(
+                      initialVehicle: widget.weight > 15 ? 'mobil' : 'motor',
+                    ),
+                  ),
+                );
+              },
+            );
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: primaryColor,

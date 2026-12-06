@@ -49,14 +49,47 @@ class RajaOngkirParser {
     // 3. Mapping alternatif dari nama service / description
     final s = (service ?? '').trim().toUpperCase();
     final d = (description ?? '').trim().toUpperCase();
-    if (s.startsWith('JNE') || s.contains('JTR') || s.contains('REG') || s.contains('OKE')) {
-      return 'JNE';
+    if (s.contains('POS') || s.contains('PAKETPOS') || d.contains('POS ')) {
+      return 'POS Indonesia';
     }
-    if (s.startsWith('SICEPAT') || s.contains('SIUNT') || s.contains('GOKIL') || s.contains('HALU')) {
+    if (s.startsWith('J&T') ||
+        s.startsWith('JNT') ||
+        s == 'EZ' ||
+        s.contains('JNT') ||
+        d.contains('J&T')) {
+      return 'J&T Express';
+    }
+    if (s.startsWith('SICEPAT') ||
+        s.contains('SIUNT') ||
+        s.contains('GOKIL') ||
+        s.contains('HALU') ||
+        s == 'BEST' ||
+        d.contains('SICEPAT')) {
       return 'SiCepat';
     }
-    if (s.startsWith('J&T') || s.startsWith('JNT') || s.contains('EZ') || s.contains('ECO')) {
-      return 'J&T Express';
+    if (s.startsWith('TIKI') ||
+        s == 'ECO' ||
+        s == 'ONS' ||
+        s == 'SDS' ||
+        s == 'TRC' ||
+        s == 'T15' ||
+        s == 'T25' ||
+        s == 'T60' ||
+        s == 'DAT' ||
+        s == 'SRP' ||
+        s == 'TRX' ||
+        d.contains('TIKI')) {
+      return 'TIKI';
+    }
+    if (s.startsWith('JNE') ||
+        s.contains('JTR') ||
+        s.contains('REG') ||
+        s.contains('OKE') ||
+        s == 'YES' ||
+        s.startsWith('CTC') ||
+        s == 'SPS' ||
+        d.contains('JNE')) {
+      return 'JNE';
     }
     if (s.contains('INSTANT') || d.contains('INSTANT') || s.contains('SAMEDAY') || d.contains('SAMEDAY')) {
       return 'Instant';
@@ -219,8 +252,13 @@ class RajaOngkirParser {
             etd: rawEtd,
           );
 
+          final effectiveCode =
+              (courierCode.isNotEmpty && courierCode.toLowerCase() != 'unknown')
+                  ? courierCode
+                  : courierName;
+
           result.add({
-            'code': courierCode,
+            'code': effectiveCode,
             'name': courierName,
             'service': serviceName.isNotEmpty ? serviceName : 'REG',
             'description': description,
@@ -228,7 +266,7 @@ class RajaOngkirParser {
             'etd': rawEtd,
             'duration': formatEtd(rawEtd, service: serviceName, description: description),
             'is_sameday': sameDay,
-            'icon': getCourierIcon(courierCode),
+            'icon': getCourierIcon(effectiveCode),
           });
         }
       }
@@ -263,8 +301,13 @@ class RajaOngkirParser {
           etd: rawEtd,
         );
 
+        final effectiveCode =
+            (courierCode.isNotEmpty && courierCode.toLowerCase() != 'unknown')
+                ? courierCode
+                : courierName;
+
         result.add({
-          'code': courierCode,
+          'code': effectiveCode,
           'name': courierName,
           'service': serviceName.isNotEmpty ? serviceName : 'REG',
           'description': description,
@@ -272,7 +315,7 @@ class RajaOngkirParser {
           'etd': rawEtd,
           'duration': formatEtd(rawEtd, service: serviceName, description: description),
           'is_sameday': sameDay,
-          'icon': getCourierIcon(courierCode),
+          'icon': getCourierIcon(effectiveCode),
         });
       }
     }

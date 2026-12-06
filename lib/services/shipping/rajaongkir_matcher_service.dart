@@ -11,9 +11,21 @@ import 'package:city_courierapp/services/shipping/rajaongkir_service.dart';
 ///    dan Kota/Kabupaten harus berada dalam Provinsi yang sesuai.
 /// 4. Kode pos dari peta tidak boleh dianggap sebagai kode pos RajaOngkir kecuali terverifikasi.
 class RajaOngkirMatcherService {
+  static List<Map<String, dynamic>>? _provincesCache;
+  static final Map<String, List<Map<String, dynamic>>> _citiesCache = {};
+  static final Map<String, List<Map<String, dynamic>>> _districtsCache = {};
+
+  @visibleForTesting
+  static void clearLiveRegionCache() {
+    _provincesCache = null;
+    _citiesCache.clear();
+    _districtsCache.clear();
+  }
+
   /// Cocokkan titik lokasi ke data wilayah RajaOngkir.
   /// Memvalidasi hierarki secara ketat sebelum menerima respons backend,
-  /// dan fallback ke Master Dataset RajaOngkir lokal jika backend gagal atau tidak konsisten.
+  /// memastikan `rajaongkir_region_id` memakai ID Kecamatan Komerce jika API tersedia,
+  /// dan fallback ke Master Dataset RajaOngkir lokal jika backend offline/tidak konsisten.
   static Future<Map<String, dynamic>> match({
     required double latitude,
     required double longitude,
@@ -84,6 +96,51 @@ class RajaOngkirMatcherService {
         );
 
         if (isValidHierarchy) {
+          // Pastikan ID wilayah yang dipakai untuk `/shipping/cost` adalah District ID Komerce,
+          // bukan Village ID dengan `rajaongkir_city_id` kosong.
+          final existingDistrictId =
+              (apiResult['rajaongkir_district_id'] ?? '').toString().trim();
+          final existingCityId =
+              (apiResult['rajaongkir_city_id'] ?? '').toString().trim();
+
+          if (existingDistrictId.isEmpty || existingCityId.isEmpty) {
+            final live = await resolveKomerceDistrictId(
+              province: apiResult['province_name']?.toString() ?? province,
+              city: apiResult['city_name']?.toString() ?? city,
+              district: apiResult['district_name']?.toString() ?? district,
+              village: apiResult['village']?.toString() ??
+                  apiResult['subdistrict_name']?.toString() ??
+                  village,
+              fullAddress: fullAddress,
+            );
+            if (live != null && (live['district_id'] ?? '').isNotEmpty) {
+              final prevRegionId =
+                  (apiResult['rajaongkir_region_id'] ?? '').toString().trim();
+              if (prevRegionId.isNotEmpty &&
+                  prevRegionId != live['district_id']) {
+                apiResult['rajaongkir_village_id'] ??= prevRegionId;
+              }
+              apiResult['rajaongkir_region_id'] = live['district_id'];
+              apiResult['rajaongkir_district_id'] = live['district_id'];
+              apiResult['rajaongkir_subdistrict_id'] = live['district_id'];
+              if ((live['city_id'] ?? '').isNotEmpty) {
+                apiResult['rajaongkir_city_id'] = live['city_id'];
+              }
+              if ((live['province_id'] ?? '').isNotEmpty) {
+                apiResult['province_id'] = live['province_id'];
+              }
+              if ((live['district_name'] ?? '').isNotEmpty) {
+                apiResult['district_name'] = _titleCase(live['district_name']!);
+              }
+              if ((live['city_name'] ?? '').isNotEmpty) {
+                apiResult['city_name'] = _titleCase(live['city_name']!);
+              }
+              if ((live['province_name'] ?? '').isNotEmpty) {
+                apiResult['province_name'] = _titleCase(live['province_name']!);
+              }
+            }
+          }
+
           apiResult['latitude'] = latitude;
           apiResult['longitude'] = longitude;
           apiResult['map_postal_code'] = postalCode;
@@ -102,7 +159,58 @@ class RajaOngkirMatcherService {
       debugPrint('[RajaOngkirMatcher] Backend match error: $e');
     }
 
-    // 2. Fallback: Cocokkan dengan Master Dataset Resmi RajaOngkir
+    // 2. Fallback online: cari District ID Komerce via /provinces -> /cities -> /districts
+    try {
+      final liveDirect = await resolveKomerceDistrictId(
+        province: cleanProv.isNotEmpty ? cleanProv : province,
+        city: cleanCit.isNotEmpty ? cleanCit : city,
+        district: cleanDist.isNotEmpty ? cleanDist : district,
+        village: cleanVil.isNotEmpty ? cleanVil : village,
+        fullAddress: fullAddress,
+      );
+      if (liveDirect != null && (liveDirect['district_id'] ?? '').isNotEmpty) {
+        final localHint = _lookupLocalDataset(
+          cleanVil,
+          cleanDist,
+          cleanCit,
+          cleanProv,
+          fullAddress,
+          mapPostalCode: postalCode,
+        );
+        final verifiedZip = localHint?['postal_code']?.toString();
+        final distName = liveDirect['district_name'] ?? district ?? '';
+        final cityName = liveDirect['city_name'] ?? city ?? '';
+        final provName = liveDirect['province_name'] ?? province ?? '';
+        final vilLabel = cleanVil.isNotEmpty ? '${_titleCase(cleanVil)}, ' : '';
+        return {
+          'matched': true,
+          'rajaongkir_region_id': liveDirect['district_id'],
+          'rajaongkir_district_id': liveDirect['district_id'],
+          'rajaongkir_subdistrict_id': liveDirect['district_id'],
+          'rajaongkir_city_id': liveDirect['city_id'] ?? '',
+          'province_id': liveDirect['province_id'] ?? '',
+          'village': cleanVil.isNotEmpty ? _titleCase(cleanVil) : localHint?['village'],
+          'subdistrict_name': distName,
+          'district_name': distName,
+          'city_name': cityName,
+          'province_name': provName,
+          'postal_code': verifiedZip ?? postalCode,
+          'postal_code_verified': verifiedZip != null && verifiedZip.isNotEmpty,
+          'is_postal_code_verified': verifiedZip != null && verifiedZip.isNotEmpty,
+          'full_label': '$vilLabel$distName, $cityName',
+          'formatted_address': fullAddress ?? '$vilLabel$distName, $cityName',
+          'latitude': latitude,
+          'longitude': longitude,
+          'map_postal_code': postalCode,
+          'source': 'komerce_hierarchy_api',
+          'status_badge': '✓ Wilayah terdeteksi otomatis',
+        };
+      }
+    } catch (e) {
+      debugPrint('[RajaOngkirMatcher] Live hierarchy fallback error: $e');
+    }
+
+    // 3. Fallback offline: Cocokkan dengan Master Dataset Resmi RajaOngkir
     final localMatch = _lookupLocalDataset(
       cleanVil,
       cleanDist,
@@ -121,7 +229,7 @@ class RajaOngkirMatcherService {
       return localMatch;
     }
 
-    // 3. Fallback bila tidak ada yang cocok secara hierarkis atau ambigu
+    // 4. Fallback bila tidak ada yang cocok secara hierarkis atau ambigu
     return {
       'matched': false,
       'message': 'Wilayah belum dapat dicocokkan secara otomatis. Silakan pilih wilayah secara manual.',
@@ -136,6 +244,234 @@ class RajaOngkirMatcherService {
         'longitude': longitude,
       },
     };
+  }
+
+  /// Resolusi dinamis District ID Komerce (RajaOngkir V2) melalui endpoint
+  /// `/shipping/provinces` -> `/shipping/cities` -> `/shipping/districts`.
+  static Future<Map<String, String>?> resolveKomerceDistrictId({
+    String? province,
+    String? city,
+    String? district,
+    String? village,
+    String? fullAddress,
+  }) async {
+    String cleanProv = cleanName(province);
+    String cleanCit = cleanName(city);
+    String cleanDist = cleanName(district);
+    String cleanVil = cleanName(village);
+
+    final combinedHint = fullAddress ??
+        [village, district, city, province]
+            .where((e) => e != null && e.trim().isNotEmpty)
+            .join(', ');
+
+    // Inferensi jika hanya diberi string label seperti "Baratajaya, Surabaya"
+    var inferred = _lookupLocalDataset(
+      cleanVil.isNotEmpty ? cleanVil : cleanDist,
+      cleanDist,
+      cleanCit,
+      cleanProv,
+      combinedHint,
+    );
+    // Jika hasil masih berupa fallback level kota (atau null) karena nama kelurahan
+    // masuk ke parameter district (mis. district="Baratajaya"), coba ulang tanpa filter
+    // district agar Step 1 (Village Match) menemukan kecamatan induknya ("Gubeng").
+    if (inferred == null || inferred['source'] == 'master_rajaongkir_city') {
+      final villageInferred = _lookupLocalDataset(
+        cleanVil.isNotEmpty ? cleanVil : cleanDist,
+        '',
+        cleanCit,
+        cleanProv,
+        combinedHint,
+      );
+      if (villageInferred != null &&
+          villageInferred['source'] != 'master_rajaongkir_city') {
+        inferred = villageInferred;
+      }
+    }
+    if (inferred != null) {
+      if (cleanProv.isEmpty) {
+        cleanProv = cleanName(inferred['province_name']?.toString());
+      }
+      if (cleanCit.isEmpty || cleanCit == cleanDist) {
+        cleanCit = cleanName(inferred['city_name']?.toString());
+      }
+      final isDistrictOrVillageMatch =
+          inferred['source'] != 'master_rajaongkir_city';
+      if (cleanDist.isEmpty ||
+          (isDistrictOrVillageMatch &&
+              cleanDist == cleanName(inferred['village']?.toString()) &&
+              cleanName(inferred['district_name']?.toString()).isNotEmpty)) {
+        cleanDist = cleanName(inferred['district_name']?.toString());
+      }
+    }
+
+    if (cleanCit.isEmpty && cleanProv.isEmpty) {
+      return null;
+    }
+
+    // 1. Ambil daftar provinsi
+    if (_provincesCache == null) {
+      final provResp = await RajaOngkirService.getProvinces();
+      if (provResp['success'] != true || provResp['data'] is! List) {
+        return null;
+      }
+      _provincesCache = (provResp['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    final provMatch = _findBestRegionItem(
+      _provincesCache!,
+      cleanProv.isNotEmpty ? cleanProv : 'jawa timur',
+      nameKeys: const ['province', 'province_name', 'name'],
+    );
+    if (provMatch == null) return null;
+
+    final provIdStr = _extractItemId(
+      provMatch,
+      const ['province_id', 'id'],
+    );
+    final provId = int.tryParse(provIdStr);
+    if (provId == null || provId <= 0) return null;
+
+    // 2. Ambil daftar kota/kabupaten di provinsi tersebut
+    if (!_citiesCache.containsKey(provIdStr)) {
+      final cityResp = await RajaOngkirService.getCities(provId);
+      if (cityResp['success'] != true || cityResp['data'] is! List) {
+        return null;
+      }
+      _citiesCache[provIdStr] = (cityResp['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    final cityQuery = cleanCit.isNotEmpty ? cleanCit : cleanDist;
+    final cityMatch = _findBestRegionItem(
+      _citiesCache[provIdStr]!,
+      cityQuery,
+      nameKeys: const ['city_name', 'name', 'type_name'],
+    );
+    if (cityMatch == null) return null;
+
+    final cityIdStr = _extractItemId(cityMatch, const ['city_id', 'id']);
+    final cityId = int.tryParse(cityIdStr);
+    if (cityId == null || cityId <= 0) return null;
+
+    // 3. Ambil daftar kecamatan di kota/kabupaten tersebut
+    if (!_districtsCache.containsKey(cityIdStr)) {
+      final distResp = await RajaOngkirService.getDistricts(cityId);
+      if (distResp['success'] != true || distResp['data'] is! List) {
+        return null;
+      }
+      _districtsCache[cityIdStr] = (distResp['data'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+
+    final districts = _districtsCache[cityIdStr]!;
+    if (districts.isEmpty) return null;
+
+    Map<String, dynamic>? distMatch;
+    if (cleanDist.isNotEmpty) {
+      distMatch = _findBestRegionItem(
+        districts,
+        cleanDist,
+        nameKeys: const ['district_name', 'subdistrict_name', 'name'],
+      );
+    }
+    if (distMatch == null && inferred != null) {
+      final inferredDist = cleanName(inferred['district_name']?.toString());
+      if (inferredDist.isNotEmpty) {
+        distMatch = _findBestRegionItem(
+          districts,
+          inferredDist,
+          nameKeys: const ['district_name', 'subdistrict_name', 'name'],
+        );
+      }
+    }
+    if (distMatch == null) {
+      // Fallback aman hanya ke kecamatan pertama jika kota cocok namun kecamatan tidak disebut sama sekali
+      if (cleanDist.isNotEmpty && cleanVil.isNotEmpty) {
+        return null;
+      }
+      distMatch = districts.first;
+    }
+
+    final distIdStr = _extractItemId(
+      distMatch,
+      const ['district_id', 'subdistrict_id', 'id'],
+    );
+    if (distIdStr.isEmpty) return null;
+
+    return {
+      'district_id': distIdStr,
+      'district_name':
+          (distMatch['district_name'] ?? distMatch['subdistrict_name'] ?? distMatch['name'] ?? '')
+              .toString(),
+      'city_id': cityIdStr,
+      'city_name': (cityMatch['city_name'] ?? cityMatch['name'] ?? '').toString(),
+      'province_id': provIdStr,
+      'province_name':
+          (provMatch['province'] ?? provMatch['province_name'] ?? provMatch['name'] ?? '')
+              .toString(),
+    };
+  }
+
+  static String _extractItemId(
+    Map<String, dynamic> item,
+    List<String> keys,
+  ) {
+    for (final k in keys) {
+      final val = item[k]?.toString().trim() ?? '';
+      if (val.isNotEmpty && val != '0') return val;
+    }
+    return '';
+  }
+
+  static Map<String, dynamic>? _findBestRegionItem(
+    List<Map<String, dynamic>> items,
+    String cleanQuery, {
+    required List<String> nameKeys,
+  }) {
+    if (cleanQuery.isEmpty) return null;
+    Map<String, dynamic>? partialMatch;
+    int bestScore = 0;
+
+    for (final item in items) {
+      String rawName = '';
+      for (final k in nameKeys) {
+        final v = item[k]?.toString().trim() ?? '';
+        if (v.isNotEmpty) {
+          rawName = v;
+          break;
+        }
+      }
+      if (rawName.isEmpty) continue;
+      final candidate = cleanName(rawName);
+      if (candidate == cleanQuery) {
+        return item;
+      }
+      int score = 0;
+      if (candidate.contains(cleanQuery) || cleanQuery.contains(candidate)) {
+        score = 80;
+      } else {
+        final qTokens = cleanQuery.split(' ').where((t) => t.length >= 3).toSet();
+        final cTokens = candidate.split(' ').where((t) => t.length >= 3).toSet();
+        final overlap = qTokens.intersection(cTokens).length;
+        if (overlap > 0) {
+          score = 40 + (overlap * 15);
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        partialMatch = item;
+      }
+    }
+    return partialMatch;
   }
 
   /// Memvalidasi hierarki hasil pencocokan dari backend agar tidak terjadi false-positive silang wilayah
