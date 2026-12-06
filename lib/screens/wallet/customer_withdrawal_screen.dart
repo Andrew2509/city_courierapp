@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:city_courierapp/core/config/app_typography.dart';
 import 'package:city_courierapp/core/utils/currency_format.dart';
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
 import 'package:city_courierapp/screens/profile/keamanan_akun/widgets/transaction_pin_prompt_sheet.dart';
+import 'package:city_courierapp/screens/wallet/customer_withdrawal_status_screen.dart';
 import 'package:city_courierapp/screens/wallet/widgets/wallet_ui_components.dart';
 import 'package:city_courierapp/services/security/transaction_security_guard.dart';
 import 'package:city_courierapp/services/wallet/customer_wallet_service.dart';
@@ -26,7 +25,8 @@ class CustomerWithdrawalScreen extends StatefulWidget {
       _CustomerWithdrawalScreenState();
 }
 
-class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
+class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen>
+    with WidgetsBindingObserver {
   static const List<(String, String)> _defaultBankChannels = [
     ('ID_BCA', 'Bank BCA'),
     ('ID_BRI', 'Bank BRI'),
@@ -66,25 +66,31 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
   bool _loading = true;
   bool _submitting = false;
   String? _error;
-  Timer? _followUpPollTimer;
-  int _followUpAttempts = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _inquiry.addListener(_onInquiryUpdated);
     _load();
   }
 
   @override
   void dispose() {
-    _followUpPollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _inquiry.removeListener(_onInquiryUpdated);
     _inquiry.dispose();
     _numberCtrl.dispose();
     _holderCtrl.dispose();
     _amountCtrl.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _load();
+    }
   }
 
   void _onInquiryUpdated() {
@@ -431,48 +437,16 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
     _showManualNameField = false;
     CityWalletUi.showWithdrawalOutcomeSnackBar(context, payout);
     _load();
-    _scheduleFollowUpPollIfNeeded(payout);
-  }
-
-  void _scheduleFollowUpPollIfNeeded(PayoutTransactionV1 payout) {
-    _followUpPollTimer?.cancel();
-    _followUpAttempts = 0;
-    final st = payout.status.trim().toLowerCase();
-    final isInFlight = st == 'pending' || st == 'processing';
-    if (!isInFlight || payout.provider.trim().toLowerCase() == 'mock') {
-      return;
-    }
-    _scheduleNextFollowUpPoll(payout.id);
-  }
-
-  void _scheduleNextFollowUpPoll(int payoutId) {
-    if (!mounted || _followUpAttempts >= 3) return;
-    final delaySeconds = _followUpAttempts == 0 ? 3 : 5;
-    _followUpAttempts++;
-    _followUpPollTimer = Timer(Duration(seconds: delaySeconds), () async {
-      if (!mounted) return;
-      try {
-        final items = await _service.getWithdrawals();
-        if (!mounted) return;
-        PayoutTransactionV1? match;
-        for (final item in items) {
-          if (item.id == payoutId) {
-            match = item;
-            break;
-          }
-        }
-        if (match != null) {
-          final norm = match.status.trim().toLowerCase();
-          if (norm != 'pending' && norm != 'processing') {
-            setState(() => _history = items);
-            CityWalletUi.showWithdrawalOutcomeSnackBar(context, match);
-            return;
-          }
-        }
-      } catch (_) {
-        // Ignore transient sync errors during follow-up polling
-      }
-      _scheduleNextFollowUpPoll(payoutId);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CustomerWithdrawalStatusScreen(
+          initialPayout: payout,
+          service: _service,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) _load();
     });
   }
 
@@ -1265,6 +1239,14 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
                 displayNumber,
               ),
               if (holderName.isNotEmpty) _summaryRow('Atas Nama', holderName),
+              if (amount > 0) ...[
+                _summaryRow('Nominal Penarikan', formatRupiah(amount)),
+                _summaryRow(
+                  'Biaya Transaksi',
+                  formatRupiah(widget.wallet.withdrawalFeeIdr),
+                ),
+                _summaryRow('Total Potongan', formatRupiah(amount)),
+              ],
               if (amount > 0 && _validationError != null) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -1292,7 +1274,7 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Nominal Penarikan',
+                        'Dana Diterima',
                         style: AppTypography.titleSmall.copyWith(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1301,7 +1283,11 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
                       ),
                     ),
                     Text(
-                      formatRupiah(amount),
+                      formatRupiah(
+                        amount > widget.wallet.withdrawalFeeIdr
+                            ? amount - widget.wallet.withdrawalFeeIdr
+                            : 0,
+                      ),
                       style: AppTypography.headline2.copyWith(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
@@ -1378,32 +1364,46 @@ class _CustomerWithdrawalScreenState extends State<CustomerWithdrawalScreen> {
           )
         else
           ..._history.map(
-            (w) => Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: CityWalletUi.cardDecoration(context, radius: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          formatRupiah(w.amount),
-                          style: CityWalletUi.cardTitleStyle(context),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${w.channelCode} • ${w.accountNumberMasked}\n${w.reference}',
-                          style: CityWalletUi.bodyStyle(context).copyWith(
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+            (w) => InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CustomerWithdrawalStatusScreen(
+                      initialPayout: w,
+                      service: _service,
                     ),
                   ),
-                  WalletStatusChip(status: w.status),
-                ],
+                ).then((_) => _load());
+              },
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: CityWalletUi.cardDecoration(context, radius: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            formatRupiah(w.amount),
+                            style: CityWalletUi.cardTitleStyle(context),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${w.channelCode} • ${w.accountNumberMasked}\n${w.reference}',
+                            style: CityWalletUi.bodyStyle(context).copyWith(
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    WalletStatusChip(status: w.status),
+                  ],
+                ),
               ),
             ),
           ),

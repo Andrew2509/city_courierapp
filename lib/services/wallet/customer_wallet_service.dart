@@ -192,6 +192,7 @@ class CustomerWalletService {
     required String accountNumber,
     required String accountHolderName,
     bool isDefault = true,
+    String? otpCode,
   }) async {
     final res = await _client.post(
       _v1('/destinations'),
@@ -202,16 +203,36 @@ class CustomerWalletService {
         'account_number': accountNumber,
         'account_holder_name': accountHolderName,
         'is_default': isDefault,
+        if (otpCode != null && otpCode.isNotEmpty) 'otp_code': otpCode,
       }),
     );
     return PayoutDestinationV1.fromJson(_decodeData(res));
   }
 
-  Future<PayoutDestinationV1> setDefaultDestination(int id) async {
+  Future<String> requestDestinationOtp() async {
+    final res = await _client.post(
+      _v1('/destinations/request-otp'),
+      headers: await _headers(),
+    );
+    final decoded = jsonDecode(res.body) as Map<String, dynamic>? ?? {};
+    if (res.statusCode >= 200 && res.statusCode < 300 && decoded['success'] == true) {
+      return (decoded['message'] ?? 'Kode OTP telah dikirim.').toString();
+    }
+    throw WalletApiException(
+      (decoded['message'] ?? 'Gagal mengirim kode OTP.').toString(),
+      errorCode: decoded['error_code']?.toString(),
+      statusCode: res.statusCode,
+    );
+  }
+
+  Future<PayoutDestinationV1> setDefaultDestination(int id, {String? otpCode}) async {
     final res = await _client.patch(
       _v1('/destinations/$id'),
       headers: await _headers(),
-      body: jsonEncode({'is_default': true}),
+      body: jsonEncode({
+        'is_default': true,
+        if (otpCode != null && otpCode.isNotEmpty) 'otp_code': otpCode,
+      }),
     );
     return PayoutDestinationV1.fromJson(_decodeData(res));
   }
@@ -222,6 +243,26 @@ class CustomerWalletService {
     return (data['items'] as List? ?? [])
         .whereType<Map>()
         .map((e) => PayoutTransactionV1.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<PayoutTransactionV1> getWithdrawalDetail(int id) async {
+    final res = await _client.get(
+      _v1('/withdrawals/$id'),
+      headers: await _headers(),
+    );
+    return PayoutTransactionV1.fromJson(_decodeData(res));
+  }
+
+  Future<List<CustomerWalletNotificationItem>> getNotifications() async {
+    final res = await _client.get(
+      _v1('/notifications'),
+      headers: await _headers(),
+    );
+    final data = _decodeData(res);
+    return (data['items'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => CustomerWalletNotificationItem.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
 

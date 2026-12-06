@@ -23,6 +23,8 @@ class CustomerWalletSummary {
   final int availableBalance;
   final int pendingBalance;
   final int reservedBalance;
+  final int totalBalance;
+  final int totalWithdrawn;
   final int totalCredited;
   final int totalDebited;
   final String mode;
@@ -34,10 +36,15 @@ class CustomerWalletSummary {
   final String? withdrawalBlockedReason;
   final int withdrawalMinIdr;
   final int withdrawalMaxIdr;
+  final int withdrawalFeeIdr;
   final int topupMinIdr;
   final int topupMaxIdr;
   final bool hasTransactionPin;
   final bool biometricEnabled;
+  final bool requiresOtpForDestinationChange;
+
+  int get effectiveTotalBalance =>
+      totalBalance > 0 ? totalBalance : (availableBalance + reservedBalance);
 
   const CustomerWalletSummary({
     required this.walletId,
@@ -49,6 +56,8 @@ class CustomerWalletSummary {
     required this.availableBalance,
     required this.pendingBalance,
     required this.reservedBalance,
+    this.totalBalance = 0,
+    this.totalWithdrawn = 0,
     required this.totalCredited,
     required this.totalDebited,
     required this.mode,
@@ -60,16 +69,20 @@ class CustomerWalletSummary {
     this.withdrawalBlockedReason,
     required this.withdrawalMinIdr,
     required this.withdrawalMaxIdr,
+    this.withdrawalFeeIdr = 0,
     required this.topupMinIdr,
     required this.topupMaxIdr,
     this.hasTransactionPin = false,
     this.biometricEnabled = false,
+    this.requiresOtpForDestinationChange = false,
   });
 
   factory CustomerWalletSummary.fromJson(Map<String, dynamic> json) {
     final wd = (json['withdrawal_policy'] as Map?)?.cast<String, dynamic>() ?? {};
     final topup = (json['topup_policy'] as Map?)?.cast<String, dynamic>() ?? {};
     final security = (json['security'] as Map?)?.cast<String, dynamic>() ?? {};
+    final avail = _asInt(json['available_balance']);
+    final reserved = _asInt(json['reserved_balance']);
     return CustomerWalletSummary(
       walletId: _asInt(json['wallet_id']),
       walletType: (json['wallet_type'] ?? 'customer').toString(),
@@ -77,9 +90,11 @@ class CustomerWalletSummary {
       status: (json['status'] ?? 'active').toString(),
       isFrozen: json['is_frozen'] == true,
       freezeReason: json['freeze_reason']?.toString(),
-      availableBalance: _asInt(json['available_balance']),
+      availableBalance: avail,
       pendingBalance: _asInt(json['pending_balance']),
-      reservedBalance: _asInt(json['reserved_balance']),
+      reservedBalance: reserved,
+      totalBalance: _asInt(json['total_balance'], fallback: avail + reserved),
+      totalWithdrawn: _asInt(json['total_withdrawn']),
       totalCredited: _asInt(json['total_credited']),
       totalDebited: _asInt(json['total_debited']),
       mode: (json['mode'] ?? 'sandbox').toString(),
@@ -91,10 +106,13 @@ class CustomerWalletSummary {
       withdrawalBlockedReason: wd['blocked_reason']?.toString(),
       withdrawalMinIdr: _asInt(wd['min_amount_idr'], fallback: 10000),
       withdrawalMaxIdr: _asInt(wd['max_amount_idr'], fallback: 5000000),
+      withdrawalFeeIdr: _asInt(wd['fee_idr'], fallback: 0),
       topupMinIdr: _asInt(topup['min_amount_idr'], fallback: 10000),
       topupMaxIdr: _asInt(topup['max_amount_idr'], fallback: 10000000),
       hasTransactionPin: security['has_transaction_pin'] == true,
       biometricEnabled: security['biometric_enabled'] == true,
+      requiresOtpForDestinationChange:
+          security['requires_otp_for_destination_change'] == true,
     );
   }
 }
@@ -366,11 +384,16 @@ class PayoutTransactionV1 {
   final int fee;
   final int netAmount;
   final String status;
+  final String statusCode;
+  final String statusLabel;
+  final bool requiresAction;
   final String? providerReference;
+  final String? estimatedArrivalTime;
   final String? failureCode;
   final String? failureReason;
   final List<Map<String, dynamic>> statusHistory;
   final DateTime? scheduledAt;
+  final DateTime? submittedAt;
   final DateTime? completedAt;
   final DateTime? failedAt;
   final DateTime? createdAt;
@@ -390,17 +413,23 @@ class PayoutTransactionV1 {
     required this.fee,
     required this.netAmount,
     required this.status,
+    this.statusCode = '',
+    this.statusLabel = '',
+    this.requiresAction = false,
     this.providerReference,
+    this.estimatedArrivalTime,
     this.failureCode,
     this.failureReason,
     required this.statusHistory,
     this.scheduledAt,
+    this.submittedAt,
     this.completedAt,
     this.failedAt,
     this.createdAt,
   });
 
   factory PayoutTransactionV1.fromJson(Map<String, dynamic> json) {
+    final status = (json['status'] ?? 'pending').toString();
     return PayoutTransactionV1(
       id: _asInt(json['id']),
       reference: (json['reference'] ?? '').toString(),
@@ -415,8 +444,13 @@ class PayoutTransactionV1 {
       amount: _asInt(json['amount']),
       fee: _asInt(json['fee']),
       netAmount: _asInt(json['net_amount']),
-      status: (json['status'] ?? 'pending').toString(),
-      providerReference: json['provider_reference']?.toString(),
+      status: status,
+      statusCode: (json['status_code'] ?? status.toUpperCase()).toString(),
+      statusLabel: (json['status_label'] ?? '').toString(),
+      requiresAction: json['requires_action'] == true,
+      providerReference:
+          (json['provider_reference'] ?? json['xendit_reference_id'])?.toString(),
+      estimatedArrivalTime: json['estimated_arrival_time']?.toString(),
       failureCode: json['failure_code']?.toString(),
       failureReason: json['failure_reason']?.toString(),
       statusHistory: (json['status_history'] as List? ?? [])
@@ -424,8 +458,47 @@ class PayoutTransactionV1 {
           .map((e) => Map<String, dynamic>.from(e))
           .toList(),
       scheduledAt: _parseDate(json['scheduled_at']),
+      submittedAt: _parseDate(json['submitted_at']),
       completedAt: _parseDate(json['completed_at']),
       failedAt: _parseDate(json['failed_at']),
+      createdAt: _parseDate(json['created_at']),
+    );
+  }
+}
+
+class CustomerWalletNotificationItem {
+  final String id;
+  final int? payoutId;
+  final String? reference;
+  final String type;
+  final String level;
+  final String status;
+  final String title;
+  final String message;
+  final DateTime? createdAt;
+
+  const CustomerWalletNotificationItem({
+    required this.id,
+    this.payoutId,
+    this.reference,
+    required this.type,
+    required this.level,
+    required this.status,
+    required this.title,
+    required this.message,
+    this.createdAt,
+  });
+
+  factory CustomerWalletNotificationItem.fromJson(Map<String, dynamic> json) {
+    return CustomerWalletNotificationItem(
+      id: (json['id'] ?? '').toString(),
+      payoutId: json['payout_id'] is num ? (json['payout_id'] as num).toInt() : null,
+      reference: json['reference']?.toString(),
+      type: (json['type'] ?? 'info').toString(),
+      level: (json['level'] ?? 'info').toString(),
+      status: (json['status'] ?? 'info').toString(),
+      title: (json['title'] ?? '').toString(),
+      message: (json['message'] ?? '').toString(),
       createdAt: _parseDate(json['created_at']),
     );
   }
