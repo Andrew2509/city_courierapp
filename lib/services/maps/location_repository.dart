@@ -20,12 +20,13 @@ class LocationRepository {
   final GeocodingService _nominatim;
   final GeocodingService _photon;
 
-  final Map<String, _CacheEntry<List<Address>>> _searchCache = {};
+  final Map<String, _CacheEntry<_SearchCacheResult>> _searchCache = {};
   final Map<String, _CacheEntry<Address?>> _reverseCache = {};
   DateTime? _lastDirectNominatimCallAt;
 
   bool lastSearchHadNetworkError = false;
   bool lastReverseHadNetworkError = false;
+  List<Address> lastApproximateSuggestions = const [];
 
   LocationRepository({
     GeocodingService? backend,
@@ -45,6 +46,7 @@ class LocationRepository {
     int minResults = 1,
   }) async {
     lastSearchHadNetworkError = false;
+    lastApproximateSuggestions = const [];
     final normalized = AddressQueryNormalizer.normalize(query);
     if (normalized.isEmpty) return [];
 
@@ -54,13 +56,21 @@ class LocationRepository {
     }
 
     final variants = AddressQueryNormalizer.buildSearchVariants(query);
+    final prefersNearby = AddressQueryNormalizer.prefersNearby(query);
+    final biasScale = prefersNearby ? '0.6' : '0.35';
+    final categoryIntent = AddressQueryNormalizer.detectCategoryIntent(query);
+    final primaryOsmTag =
+        (categoryIntent != null && categoryIntent.osmTags.isNotEmpty)
+            ? categoryIntent.osmTags.first
+            : null;
     final cacheKey =
         '${normalized.toLowerCase()}_${latitude != null ? latitude.toStringAsFixed(3) : ""}_${longitude != null ? longitude.toStringAsFixed(3) : ""}_$limit';
 
     final cached = _searchCache[cacheKey];
     if (cached != null && !cached.isExpired) {
       debugPrint('[LocationRepo] Cache hit for: $normalized');
-      return cached.data;
+      lastApproximateSuggestions = cached.data.alternatives;
+      return cached.data.results;
     }
 
     final fetchLimit = limit < 8 ? 10 : limit;
@@ -71,12 +81,21 @@ class LocationRepository {
     // 1️⃣ Primary: Photon (autocomplete-friendly, tanpa lang=id)
     for (final variant in variants.take(2)) {
       try {
-        final photonResults = await _photon.searchAddress(
-          variant,
-          latitude: latitude,
-          longitude: longitude,
-          limit: fetchLimit,
-        );
+        final photonResults = _photon is PhotonGeocodingService
+            ? await _photon.searchAddressWithOptions(
+                variant,
+                latitude: latitude,
+                longitude: longitude,
+                limit: fetchLimit,
+                biasScale: biasScale,
+                osmTag: primaryOsmTag,
+              )
+            : await _photon.searchAddress(
+                variant,
+                latitude: latitude,
+                longitude: longitude,
+                limit: fetchLimit,
+              );
         final failed = _didProviderFail(_photon);
         if (failed) {
           anyProviderFailed = true;
@@ -94,7 +113,27 @@ class LocationRepository {
       }
     }
 
-    var ranked = AddressQueryNormalizer.filterAndRank(
+    // Category synonym fallback on Photon if primary tag/query returned empty
+    if (candidates.isEmpty &&
+        categoryIntent != null &&
+        _photon is PhotonGeocodingService &&
+        categoryIntent.synonymQueries.isNotEmpty) {
+      try {
+        final synonymResults = await _photon.searchAddressWithOptions(
+          categoryIntent.synonymQueries.first,
+          latitude: latitude,
+          longitude: longitude,
+          limit: fetchLimit,
+          biasScale: biasScale,
+        );
+        if (!_didProviderFail(_photon)) {
+          anyProviderSucceeded = true;
+          candidates.addAll(synonymResults);
+        }
+      } catch (_) {}
+    }
+
+    var ranked = AddressQueryNormalizer.filterAndRankWithAlternatives(
       AddressQueryNormalizer.deduplicateAndEnrich(candidates),
       query,
       biasLat: latitude,
@@ -103,13 +142,16 @@ class LocationRepository {
     );
 
     final wantsStreet = AddressQueryNormalizer.isStreetOrDetailedQuery(query);
-    final hasStreetMatch = ranked.any((a) => a.hasStreetName);
+    final hasStreetMatch = ranked.results.any((a) => a.hasStreetName);
     final needsMore =
-        ranked.length < minResults || (wantsStreet && !hasStreetMatch);
+        ranked.results.length < minResults || (wantsStreet && !hasStreetMatch);
 
-    if (!needsMore && ranked.isNotEmpty) {
-      _searchCache[cacheKey] = _CacheEntry(ranked);
-      return ranked;
+    if (!needsMore && ranked.results.isNotEmpty) {
+      lastApproximateSuggestions = ranked.alternatives;
+      _searchCache[cacheKey] = _CacheEntry(
+        _SearchCacheResult(ranked.results, ranked.alternatives),
+      );
+      return ranked.results;
     }
 
     // 2️⃣ Secondary: Backend Laravel Geocoding Proxy
@@ -133,13 +175,17 @@ class LocationRepository {
       } else {
         anyProviderSucceeded = true;
         candidates.addAll(backendResults);
+        if (_backend is BackendGeocodingService &&
+            _backend.lastAlternatives.isNotEmpty) {
+          candidates.addAll(_backend.lastAlternatives);
+        }
       }
     } catch (e) {
       anyProviderFailed = true;
       debugPrint('[LocationRepo] Backend failed: $e');
     }
 
-    ranked = AddressQueryNormalizer.filterAndRank(
+    ranked = AddressQueryNormalizer.filterAndRankWithAlternatives(
       AddressQueryNormalizer.deduplicateAndEnrich(candidates),
       query,
       biasLat: latitude,
@@ -147,13 +193,20 @@ class LocationRepository {
       limit: limit,
     );
 
-    final hasStreetAfterBackend = ranked.any((a) => a.hasStreetName);
+    final hasStreetAfterBackend = ranked.results.any((a) => a.hasStreetName);
     final stillNeedsNominatim =
-        ranked.length < minResults || (wantsStreet && !hasStreetAfterBackend);
+        ranked.results.length < minResults ||
+        (wantsStreet && !hasStreetAfterBackend);
 
     // 3️⃣ Fallback: Direct Nominatim (throttled per OSM usage policy)
     if (stillNeedsNominatim) {
-      final nominatimVariants = ranked.isEmpty ? variants : [variants.first];
+      final nominatimVariants = <String>[
+        ...(ranked.results.isEmpty ? variants : [variants.first]),
+        if (ranked.results.isEmpty &&
+            categoryIntent != null &&
+            categoryIntent.synonymQueries.isNotEmpty)
+          categoryIntent.synonymQueries.first,
+      ];
       for (final variant in nominatimVariants) {
         await _respectNominatimRateLimit();
         try {
@@ -179,7 +232,7 @@ class LocationRepository {
         }
       }
 
-      ranked = AddressQueryNormalizer.filterAndRank(
+      ranked = AddressQueryNormalizer.filterAndRankWithAlternatives(
         AddressQueryNormalizer.deduplicateAndEnrich(candidates),
         query,
         biasLat: latitude,
@@ -188,9 +241,13 @@ class LocationRepository {
       );
     }
 
-    if (ranked.isNotEmpty) {
-      _searchCache[cacheKey] = _CacheEntry(ranked);
-      return ranked;
+    lastApproximateSuggestions = ranked.alternatives;
+
+    if (ranked.results.isNotEmpty) {
+      _searchCache[cacheKey] = _CacheEntry(
+        _SearchCacheResult(ranked.results, ranked.alternatives),
+      );
+      return ranked.results;
     }
 
     if (!anyProviderSucceeded && anyProviderFailed) {
@@ -204,6 +261,9 @@ class LocationRepository {
   /// Tries backend first, then Nominatim (zoom=18), then Photon.
   Future<Address?> reverseGeocode(double lat, double lng) async {
     lastReverseHadNetworkError = false;
+    if (!AddressQueryNormalizer.hasValidCoordinates(lat, lng)) {
+      return null;
+    }
 
     if (!await ProviderAvailabilityService.isProviderEnabled('map')) {
       debugPrint('[LocationRepo] Map & Geocoding disabled by Admin.');
@@ -306,6 +366,13 @@ class LocationRepository {
     _searchCache.clear();
     _reverseCache.clear();
   }
+}
+
+class _SearchCacheResult {
+  final List<Address> results;
+  final List<Address> alternatives;
+
+  const _SearchCacheResult(this.results, this.alternatives);
 }
 
 class _CacheEntry<T> {

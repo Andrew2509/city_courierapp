@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:city_courierapp/core/config/app_typography.dart';
 import 'package:city_courierapp/core/utils/currency_format.dart';
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
-import 'package:city_courierapp/screens/courier/ci_word/wallet/courier_payout_detail_screen.dart';
 import 'package:city_courierapp/screens/profile/keamanan_akun/widgets/transaction_pin_prompt_sheet.dart';
 import 'package:city_courierapp/screens/wallet/widgets/wallet_ui_components.dart';
 import 'package:city_courierapp/services/security/transaction_security_guard.dart';
@@ -61,7 +60,6 @@ class _CourierWithdrawalV1ScreenState extends State<CourierWithdrawalV1Screen> {
   List<(String, String)> _bankChannels = _defaultBankChannels;
   List<(String, String)> _ewalletChannels = _defaultEwalletChannels;
   List<PayoutDestinationV1> _destinations = [];
-  List<PayoutTransactionV1> _history = [];
   PayoutDestinationV1? _selectedDest;
   String _selectedType = 'bank';
   String _selectedChannelCode = _defaultBankChannels.first.$1;
@@ -160,16 +158,10 @@ class _CourierWithdrawalV1ScreenState extends State<CourierWithdrawalV1Screen> {
       final results = await Future.wait([
         _service.getWallet(),
         _service.getDestinationsBundle(),
-        _service.getPayouts(),
       ]);
       if (!mounted) return;
       final summary = results[0] as CourierWalletV1Summary;
       final bundle = results[1] as PayoutDestinationsBundle;
-      final payouts = results[2]
-          as ({
-            CourierAutoPayoutStatusV1 autoPayoutStatus,
-            List<PayoutTransactionV1> items,
-          });
 
       final nextBanks =
           bundle.hasServerChannels ? bundle.bankChannels : _defaultBankChannels;
@@ -212,7 +204,6 @@ class _CourierWithdrawalV1ScreenState extends State<CourierWithdrawalV1Screen> {
         if (savedDest != null && _numberCtrl.text.trim().isEmpty) {
           _holderCtrl.text = savedDest.accountHolderName;
         }
-        _history = payouts.items;
         _loading = false;
       });
     } catch (e) {
@@ -548,8 +539,6 @@ class _CourierWithdrawalV1ScreenState extends State<CourierWithdrawalV1Screen> {
                               _buildAmountSection(summary, blocked),
                               const SizedBox(height: 16),
                               _buildSummarySection(summary),
-                              const SizedBox(height: 20),
-                              _buildHistorySection(),
                             ],
                           ),
                         ),
@@ -1471,95 +1460,6 @@ class _CourierWithdrawalV1ScreenState extends State<CourierWithdrawalV1Screen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildHistorySection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Riwayat Penarikan',
-          style: CityWalletUi.sectionTitleStyle(context),
-        ),
-        const SizedBox(height: 10),
-        if (_history.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-            decoration: CityWalletUi.cardDecoration(context, radius: 16),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.receipt_long_outlined,
-                  size: 34,
-                  color: CityWalletUi.mutedInk(context),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Belum ada riwayat penarikan.',
-                  style: CityWalletUi.bodyStyle(context).copyWith(
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          ..._history.map(
-            (w) => Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: CityWalletUi.cardDecoration(context, radius: 14),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CourierPayoutDetailScreen(
-                        payoutId: w.id,
-                        service: _service,
-                      ),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                formatRupiah(w.amount),
-                                style: CityWalletUi.cardTitleStyle(context),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${w.channelCode} • ${w.accountNumberMasked}\n${w.reference}',
-                                style: CityWalletUi.bodyStyle(context).copyWith(
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        WalletStatusChip(status: w.status),
-                        const SizedBox(width: 4),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 18,
-                          color: CityWalletUi.mutedInk(context),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

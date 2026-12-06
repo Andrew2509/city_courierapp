@@ -6,7 +6,6 @@ import 'package:city_courierapp/models/wallet/wallet_models.dart';
 import 'package:city_courierapp/screens/courier/ci_word/home/driver_home_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/profile/driver_profile_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/shipment/driver_shipment_screen.dart';
-import 'package:city_courierapp/screens/courier/ci_word/wallet/courier_earnings_overview_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/wallet/courier_withdrawal_v1_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/wallet/riwayat_transaksi_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/wallet/transaction_detail_screen.dart';
@@ -183,16 +182,6 @@ class _DompetScreenState extends State<DompetScreen> {
     if (mounted) await _load();
   }
 
-  Future<void> _openEarningsReport() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CourierEarningsOverviewScreen(service: _v1Service),
-      ),
-    );
-    if (mounted) await _load();
-  }
-
   Future<void> _openHistory() async {
     await Navigator.push(
       context,
@@ -276,11 +265,6 @@ class _DompetScreenState extends State<DompetScreen> {
                                   ],
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 14),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: _buildEarningsReportBanner(),
                             ),
                             const SizedBox(height: 14),
                             Padding(
@@ -510,78 +494,6 @@ class _DompetScreenState extends State<DompetScreen> {
       primaryIcon: Icons.save_alt_rounded,
       primaryLabel: 'Tarik Saldo',
       onPrimaryPressed: canWithdraw ? _openTarikSaldo : null,
-    );
-  }
-
-  Widget _buildEarningsReportBanner() {
-    return InkWell(
-      key: const Key('dompet_earnings_report_card'),
-      onTap: _openEarningsReport,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.bar_chart_rounded,
-                color: Color(0xFFFF5A00),
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Laporan Pendapatan & Grafik',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Filter harian, mingguan, bulanan, statistik & riwayat penarikan',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFF64748B),
-              size: 22,
-            ),
-          ],
-        ),
-      ),
     );
   }
 

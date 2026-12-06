@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:geolocator/geolocator.dart';
 import '../../data/models/address_model.dart';
+import '../../services/maps/address_query_normalizer.dart';
 import '../../services/maps/location_repository.dart';
 import '../../services/shipping/rajaongkir_matcher_service.dart';
 import '../../core/config/map_config.dart';
@@ -103,6 +104,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   List<Address> _searchResults = [];
+  List<Address> _approximateResults = [];
   bool _isSearching = false;
   bool _showResults = false;
   bool _searchNetworkError = false;
@@ -335,6 +337,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     if (query.trim().isEmpty) {
       setState(() {
         _searchResults = [];
+        _approximateResults = [];
         _showResults = false;
         _searchNetworkError = false;
         _searchErrorMessage = '';
@@ -352,11 +355,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
       try {
         final queryClean = query.trim().toLowerCase();
+        final normalizedClean =
+            AddressQueryNormalizer.normalize(query).toLowerCase();
 
         // 1. Check instant known POI matches only when query specifically references POI name
         final matchedPresets = _knownPOIs.where((p) {
           final pName = (p.poiName ?? '').toLowerCase();
-          return pName.contains(queryClean);
+          return pName.contains(queryClean) ||
+              (normalizedClean.isNotEmpty && pName.contains(normalizedClean));
         }).toList();
 
         // 2. Query multi-provider geocoding repository (Photon + Backend + Nominatim)
@@ -383,6 +389,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           final isNetErr = _locationRepository.lastSearchHadNetworkError;
           setState(() {
             _searchResults = combined;
+            _approximateResults = combined.isEmpty
+                ? _locationRepository.lastApproximateSuggestions
+                : const [];
             _isSearching = false;
             _searchNetworkError = isNetErr && combined.isEmpty;
             if (combined.isEmpty) {
@@ -396,6 +405,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         if (mounted) {
           setState(() {
             _searchResults = [];
+            _approximateResults = [];
             _isSearching = false;
             _searchNetworkError = true;
             _searchErrorMessage =
@@ -407,11 +417,30 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   void _onSelectSearchResult(Address address) {
+    if (!AddressQueryNormalizer.hasValidCoordinates(
+      address.latitude,
+      address.longitude,
+    )) {
+      _searchFocusNode.unfocus();
+      setState(() {
+        _showResults = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Koordinat lokasi belum tersedia. Geser pin peta untuk menandai titik lokasi.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final primaryText = _getAddressPrimaryText(address);
     _searchController.text = primaryText;
     _searchFocusNode.unfocus();
     setState(() {
       _searchResults = [];
+      _approximateResults = [];
       _showResults = false;
       _searchNetworkError = false;
       _searchErrorMessage = '';
@@ -437,6 +466,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     _searchController.clear();
     setState(() {
       _searchResults = [];
+      _approximateResults = [];
       _showResults = false;
       _searchNetworkError = false;
       _searchErrorMessage = '';
@@ -1060,6 +1090,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   // ── Confirm Location ("Lanjut →") ──────────────────────────────────
 
   void _confirmLocation() {
+    if (!AddressQueryNormalizer.hasValidCoordinates(
+      _currentCenter.latitude,
+      _currentCenter.longitude,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Titik lokasi belum valid. Tandai posisi pada peta terlebih dahulu.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final Address baseAddr;
     if (_currentAddress != null) {
       final preservedSource = _currentAddress!.isManualAddress
@@ -1373,6 +1417,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                           address,
                           includeProvince: true,
                         );
+                        final category = address.category?.trim();
 
                         return InkWell(
                           onTap: () => _onSelectSearchResult(address),
@@ -1412,6 +1457,30 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
+                                      if (category != null &&
+                                          category.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFF4ED),
+                                            borderRadius: BorderRadius.circular(
+                                              5,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            category,
+                                            style: const TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFFC2410C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: 2),
                                       Text(
                                         sub,
@@ -1485,6 +1554,68 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                             ),
                           ],
                         ),
+                        if (_approximateResults.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Lokasi paling mendekati:',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF475569),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ..._approximateResults.take(3).map(
+                            (alt) => InkWell(
+                              onTap: () => _onSelectSearchResult(alt),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 5,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.near_me_outlined,
+                                      size: 15,
+                                      color: Color(0xFFFF5A00),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            _getPoiName(alt),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF111827),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          Text(
+                                            _getDetailAddress(
+                                              alt,
+                                              includeProvince: true,
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B),
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         Row(
                           children: [

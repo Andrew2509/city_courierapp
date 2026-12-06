@@ -254,6 +254,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ajukan Penarikan'), findsOneWidget);
+      expect(find.text('Riwayat Penarikan'), findsNothing);
       expect(find.text('Kelola Rekening'), findsNothing);
       expect(find.text('Pilih Tujuan Penarikan'), findsOneWidget);
       expect(find.text('Rekening Bank'), findsWidgets);
@@ -284,12 +285,8 @@ void main() {
       await tester.tap(find.text('Ajukan Penarikan'));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.textContaining('WD-CUR-SANDBOX-99'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.textContaining('WD-CUR-SANDBOX-99'), findsOneWidget);
+      expect(find.text('Riwayat Penarikan'), findsNothing);
+      expect(find.text('Rp 100.000'), findsWidgets);
     },
   );
 
@@ -325,12 +322,8 @@ void main() {
       await tester.tap(find.text('Ajukan Penarikan'));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.textContaining('WD-CUR-SANDBOX-99'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.textContaining('WD-CUR-SANDBOX-99'), findsOneWidget);
+      expect(find.text('Riwayat Penarikan'), findsNothing);
+      expect(find.text('Rp 110.000'), findsWidgets);
     },
   );
 

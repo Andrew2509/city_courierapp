@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/address_model.dart';
 import '../../providers/address_search_provider.dart';
+import '../../services/maps/address_query_normalizer.dart';
 import 'location_picker_screen.dart';
 
 /// Halaman pencarian alamat detail (Photon + Backend + Nominatim dengan debounce,
@@ -35,11 +36,28 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     Address? initialAddress,
     bool openManualFallback = false,
   }) async {
+    Address? safeAddress = initialAddress;
+    if (safeAddress != null &&
+        !AddressQueryNormalizer.hasValidCoordinates(
+          safeAddress.latitude,
+          safeAddress.longitude,
+        )) {
+      safeAddress = null;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Koordinat lokasi belum tersedia. Tandai titik lokasi langsung pada peta.',
+            ),
+          ),
+        );
+      }
+    }
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LocationPickerScreen(
-          initialAddress: initialAddress,
+          initialAddress: safeAddress,
           openManualFallbackOnStart: openManualFallback,
         ),
       ),
@@ -104,6 +122,86 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     addUnique(address.postalCode);
 
     return parts.isNotEmpty ? parts.join(', ') : address.formattedAddress;
+  }
+
+  Widget _buildResultTile(Address address) {
+    final title = _buildPrimaryTitle(address);
+    final detail = _buildDetailSubtitle(address);
+    final category = address.category?.trim();
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 6,
+      ),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF4ED),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.location_on_outlined,
+          color: Color(0xFFFF5A00),
+          size: 20,
+        ),
+      ),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF111827),
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (category != null && category.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4ED),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  category,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFC2410C),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+            ],
+            Text(
+              detail,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF64748B),
+                height: 1.35,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: Color(0xFF94A3B8),
+      ),
+      onTap: () => _openMapPicker(initialAddress: address),
+    );
   }
 
   @override
@@ -210,65 +308,15 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
                     itemCount: provider.searchResults.length,
                     separatorBuilder: (_, _) =>
                         const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                    itemBuilder: (context, index) {
-                      final address = provider.searchResults[index];
-                      final title = _buildPrimaryTitle(address);
-                      final detail = _buildDetailSubtitle(address);
-
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                        leading: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF4ED),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.location_on_outlined,
-                            color: Color(0xFFFF5A00),
-                            size: 20,
-                          ),
-                        ),
-                        title: Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF111827),
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            detail,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF64748B),
-                              height: 1.35,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        trailing: const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        onTap: () => _openMapPicker(initialAddress: address),
-                      );
-                    },
+                    itemBuilder: (context, index) =>
+                        _buildResultTile(provider.searchResults[index]),
                   );
                 }
 
                 if (provider.errorMessage != null ||
                     _searchController.text.trim().length >= 3) {
                   final isNetErr = provider.isNetworkError;
+                  final approx = provider.approximateResults;
                   return Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(24),
@@ -299,13 +347,44 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
                           Text(
                             isNetErr
                                 ? 'Periksa koneksi internet Anda lalu coba lagi, atau tandai titik lokasi langsung pada peta.'
-                                : 'Contoh: Jalan Semolowaru, Gang Melati Sukolilo, atau Perumahan Wisma Waru Indah.',
+                                : 'Contoh: Jalan Semolowaru, UNTAG Surabaya, RSUD, atau Kantor Kecamatan.',
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: Color(0xFF64748B),
                             ),
                             textAlign: TextAlign.center,
                           ),
+                          if (approx.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            const Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Lokasi paling mendekati:',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF334155),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Material(
+                              color: const Color(0xFFF8FAFC),
+                              clipBehavior: Clip.antiAlias,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: const BorderSide(
+                                  color: Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Column(
+                                children: approx
+                                    .take(3)
+                                    .map(_buildResultTile)
+                                    .toList(),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 18),
                           if (isNetErr)
                             Padding(

@@ -519,4 +519,247 @@ void main() {
       },
     );
   });
+
+  group('Upgrade Pencarian Kategori, Singkatan, Typo & Validasi Koordinat', () {
+    test(
+      'mengenali singkatan kampus/instansi, niat kategori terdekat, toleransi typo, dan validasi koordinat',
+      () {
+        final variants = AddressQueryNormalizer.buildSearchVariants(
+          'UNTAG Surabaya',
+        );
+        expect(
+          variants.any(
+            (v) => v.toLowerCase().contains('universitas 17 agustus 1945'),
+          ),
+          isTrue,
+        );
+
+        final govNormalized = AddressQueryNormalizer.normalize(
+          'Kantor Camat Kalianget',
+        );
+        expect(govNormalized.toLowerCase(), contains('kantor kecamatan'));
+
+        expect(
+          AddressQueryNormalizer.prefersNearby('universitas terdekat'),
+          isTrue,
+        );
+        final intent = AddressQueryNormalizer.detectCategoryIntent(
+          'universitas terdekat',
+        );
+        expect(intent, isNotNull);
+        expect(intent!.osmTags, contains('amenity:university'));
+
+        // Toleransi typo tanpa nama kota: "Universtas 17 Agustus" / "Semolowrau"
+        final candidates = [
+          Address(
+            formattedAddress:
+                'Universitas 17 Agustus 1945 Surabaya, Jl. Semolowaru No. 45, Sukolilo, Surabaya',
+            poiName: 'Universitas 17 Agustus 1945 Surabaya',
+            streetName: 'Jalan Semolowaru',
+            houseNumber: '45',
+            district: 'Sukolilo',
+            city: 'Surabaya',
+            province: 'Jawa Timur',
+            latitude: -7.298285,
+            longitude: 112.767175,
+            locationSource: 'provider',
+            category: 'KAMPUS / PENDIDIKAN',
+          ),
+          Address(
+            formattedAddress: 'Jalan Pahlawan, Bubutan, Surabaya',
+            streetName: 'Jalan Pahlawan',
+            city: 'Surabaya',
+            province: 'Jawa Timur',
+            latitude: -7.246,
+            longitude: 112.737,
+            locationSource: 'provider',
+          ),
+        ];
+
+        final rankedTypo = AddressQueryNormalizer.filterAndRankWithAlternatives(
+          candidates,
+          'Universtas 17 Agustus',
+        );
+        expect(rankedTypo.results, isNotEmpty);
+        expect(
+          rankedTypo.results.first.poiName,
+          'Universitas 17 Agustus 1945 Surabaya',
+        );
+
+        // Guard koordinat invalid (0,0 / NaN)
+        expect(AddressQueryNormalizer.hasValidCoordinates(0.0, 0.0), isFalse);
+        expect(
+          AddressQueryNormalizer.hasValidCoordinates(double.nan, 112.7),
+          isFalse,
+        );
+        expect(
+          AddressQueryNormalizer.hasValidCoordinates(-7.298285, 112.767175),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'pencarian kategori terdekat meneruskan osm_tag dan location_bias_scale=0.6 ke Photon',
+      () async {
+        Uri? capturedUri;
+        final repo = LocationRepository(
+          photon: PhotonGeocodingService(
+            client: MockClient((req) async {
+              capturedUri = req.url;
+              return http.Response(
+                jsonEncode({
+                  'features': [
+                    {
+                      'geometry': {
+                        'coordinates': [112.794445, -7.282356],
+                      },
+                      'properties': {
+                        'osm_id': 8801,
+                        'osm_type': 'W',
+                        'osm_key': 'amenity',
+                        'osm_value': 'university',
+                        'name': 'Institut Teknologi Sepuluh Nopember',
+                        'street': 'Jalan Raya ITS',
+                        'locality': 'Keputih',
+                        'district': 'Sukolilo',
+                        'city': 'Surabaya',
+                        'state': 'Jawa Timur',
+                        'country': 'Indonesia',
+                      },
+                    },
+                  ],
+                }),
+                200,
+              );
+            }),
+          ),
+          backend: _EmptyBackendService(),
+          nominatim: NominatimGeocodingService(
+            client: MockClient((_) async => http.Response('[]', 200)),
+          ),
+        );
+
+        final results = await repo.searchAddress(
+          'universitas terdekat',
+          latitude: -7.285,
+          longitude: 112.78,
+        );
+
+        expect(results, isNotEmpty);
+        expect(results.first.category, 'KAMPUS / PENDIDIKAN');
+        expect(capturedUri?.queryParameters['location_bias_scale'], '0.6');
+        expect(capturedUri?.queryParameters['osm_tag'], 'amenity:university');
+      },
+    );
+
+    testWidgets(
+      'AddressSearchScreen menampilkan badge kategori, alternatif terdekat saat miss, dan menjaga koordinat invalid',
+      (tester) async {
+        final categoryRepo = LocationRepository(
+          photon: PhotonGeocodingService(
+            client: MockClient(
+              (_) async => http.Response(
+                jsonEncode({
+                  'features': [
+                    {
+                      'geometry': {
+                        'coordinates': [113.9371, -7.0522],
+                      },
+                      'properties': {
+                        'osm_id': 8901,
+                        'osm_type': 'N',
+                        'osm_key': 'amenity',
+                        'osm_value': 'hospital',
+                        'name': 'RSUD dr. H. Moh. Anwar',
+                        'street': 'Jalan Dr. Cipto',
+                        'city': 'Sumenep',
+                        'state': 'Jawa Timur',
+                        'country': 'Indonesia',
+                      },
+                    },
+                  ],
+                }),
+                200,
+              ),
+            ),
+          ),
+          backend: _EmptyBackendService(),
+          nominatim: NominatimGeocodingService(
+            client: MockClient((_) async => http.Response('[]', 200)),
+          ),
+        );
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create: (_) =>
+                AddressSearchProvider(locationRepository: categoryRepo),
+            child: const MaterialApp(home: AddressSearchScreen()),
+          ),
+        );
+
+        await tester.enterText(find.byType(TextField), 'RSUD Moh Anwar');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+
+        expect(find.text('KESEHATAN'), findsOneWidget);
+        expect(find.textContaining('RSUD dr. H. Moh. Anwar'), findsOneWidget);
+
+        // Uji alternatif paling mendekati saat hasil persis kosong
+        final approxRepo = LocationRepository(
+          photon: PhotonGeocodingService(
+            client: MockClient(
+              (_) async => http.Response(
+                jsonEncode({
+                  'features': [
+                    {
+                      'geometry': {
+                        'coordinates': [112.752, -7.257],
+                      },
+                      'properties': {
+                        'osm_id': 8902,
+                        'osm_type': 'W',
+                        'type': 'street',
+                        'name': 'Poskesdes Harapan',
+                        'district': 'Sukolilo',
+                        'city': 'Surabaya',
+                        'state': 'Jawa Timur',
+                        'country': 'Indonesia',
+                      },
+                    },
+                  ],
+                }),
+                200,
+              ),
+            ),
+          ),
+          backend: _EmptyBackendService(),
+          nominatim: NominatimGeocodingService(
+            client: MockClient((_) async => http.Response('[]', 200)),
+          ),
+        );
+
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            key: const ValueKey('approx-provider'),
+            create: (_) => AddressSearchProvider(locationRepository: approxRepo),
+            child: const MaterialApp(
+              key: ValueKey('approx-app'),
+              home: AddressSearchScreen(),
+            ),
+          ),
+        );
+
+        await tester.enterText(
+          find.byType(TextField),
+          'Klinikk Harapn Sentosa Makmur',
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Lokasi paling mendekati:'), findsOneWidget);
+        expect(find.textContaining('Poskesdes Harapan'), findsOneWidget);
+      },
+    );
+  });
 }

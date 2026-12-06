@@ -896,12 +896,69 @@ class CourierEarningsChartPoint {
   }
 }
 
+class CourierCalendarDaySummary {
+  final String date;
+  final int netAmount;
+  final int grossAmount;
+  final int ordersCount;
+
+  const CourierCalendarDaySummary({
+    required this.date,
+    required this.netAmount,
+    required this.grossAmount,
+    required this.ordersCount,
+  });
+
+  factory CourierCalendarDaySummary.fromJson(
+    String dateKey,
+    Map<String, dynamic> json,
+  ) {
+    return CourierCalendarDaySummary(
+      date: (json['date'] ?? dateKey).toString(),
+      netAmount: _asInt(json['net_amount']),
+      grossAmount: _asInt(json['gross_amount']),
+      ordersCount: _asInt(json['orders_count']),
+    );
+  }
+}
+
+class CourierMonthlyBreakdown {
+  final String monthKey;
+  final String label;
+  final int netAmount;
+  final int grossAmount;
+  final int ordersCount;
+
+  const CourierMonthlyBreakdown({
+    required this.monthKey,
+    required this.label,
+    required this.netAmount,
+    required this.grossAmount,
+    required this.ordersCount,
+  });
+
+  factory CourierMonthlyBreakdown.fromJson(Map<String, dynamic> json) {
+    return CourierMonthlyBreakdown(
+      monthKey: (json['month_key'] ?? '').toString(),
+      label: (json['label'] ?? '').toString(),
+      netAmount: _asInt(json['net_amount']),
+      grossAmount: _asInt(json['gross_amount']),
+      ordersCount: _asInt(json['orders_count']),
+    );
+  }
+}
+
 class CourierEarningReportItem {
   final int? id;
   final int? orderId;
   final String reference;
   final String orderNumber;
   final String trackingNumber;
+  final String? senderName;
+  final String? receiverName;
+  final String? pickupAddress;
+  final String? deliveryAddress;
+  final String? paymentMethod;
   final int grossAmount;
   final double commissionRate;
   final int commissionAmount;
@@ -916,6 +973,11 @@ class CourierEarningReportItem {
     required this.reference,
     required this.orderNumber,
     required this.trackingNumber,
+    this.senderName,
+    this.receiverName,
+    this.pickupAddress,
+    this.deliveryAddress,
+    this.paymentMethod,
     required this.grossAmount,
     required this.commissionRate,
     required this.commissionAmount,
@@ -932,6 +994,11 @@ class CourierEarningReportItem {
       reference: (json['reference'] ?? '').toString(),
       orderNumber: (json['order_number'] ?? '').toString(),
       trackingNumber: (json['tracking_number'] ?? json['order_number'] ?? '').toString(),
+      senderName: _nonEmptyString(json['sender_name']),
+      receiverName: _nonEmptyString(json['receiver_name']),
+      pickupAddress: _nonEmptyString(json['pickup_address']),
+      deliveryAddress: _nonEmptyString(json['delivery_address']),
+      paymentMethod: _nonEmptyString(json['payment_method']),
       grossAmount: _asInt(json['gross_amount']),
       commissionRate: (json['commission_rate'] is num)
           ? (json['commission_rate'] as num).toDouble()
@@ -1002,6 +1069,7 @@ class CourierEarningsReportV1 {
   final int todayEarnings;
   final int weekEarnings;
   final int monthEarnings;
+  final int yearEarnings;
   final int todayOrdersCount;
   final int completedOrdersCount;
   final int earningOrdersCount;
@@ -1010,12 +1078,18 @@ class CourierEarningsReportV1 {
   final int periodCommission;
   final int periodCompletedOrdersCount;
   final int periodEarningOrdersCount;
+  final int? previousPeriodNetEarnings;
+  final int? previousPeriodOrdersCount;
+  final double? comparisonPercent;
+  final String? comparisonLabel;
   final int availableBalance;
   final int pendingSettlementBalance;
   final int processingWithdrawalBalance;
   final int totalWithdrawn;
   final bool hasChartData;
   final List<CourierEarningsChartPoint> chart;
+  final Map<String, CourierCalendarDaySummary> calendarDays;
+  final List<CourierMonthlyBreakdown> monthlyBreakdown;
   final List<CourierEarningReportItem> earningsHistory;
   final List<CourierWithdrawalReportItem> withdrawalsHistory;
 
@@ -1032,6 +1106,7 @@ class CourierEarningsReportV1 {
     required this.todayEarnings,
     required this.weekEarnings,
     required this.monthEarnings,
+    this.yearEarnings = 0,
     required this.todayOrdersCount,
     required this.completedOrdersCount,
     required this.earningOrdersCount,
@@ -1040,12 +1115,18 @@ class CourierEarningsReportV1 {
     required this.periodCommission,
     required this.periodCompletedOrdersCount,
     required this.periodEarningOrdersCount,
+    this.previousPeriodNetEarnings,
+    this.previousPeriodOrdersCount,
+    this.comparisonPercent,
+    this.comparisonLabel,
     required this.availableBalance,
     required this.pendingSettlementBalance,
     required this.processingWithdrawalBalance,
     required this.totalWithdrawn,
     required this.hasChartData,
     required this.chart,
+    this.calendarDays = const {},
+    this.monthlyBreakdown = const [],
     required this.earningsHistory,
     required this.withdrawalsHistory,
   });
@@ -1060,6 +1141,29 @@ class CourierEarningsReportV1 {
     final wallet = (json['wallet'] is Map)
         ? Map<String, dynamic>.from(json['wallet'] as Map)
         : const <String, dynamic>{};
+
+    final rawCalendar = json['calendar_days'];
+    final calendarMap = <String, CourierCalendarDaySummary>{};
+    if (rawCalendar is Map) {
+      rawCalendar.forEach((key, value) {
+        if (value is Map) {
+          calendarMap[key.toString()] = CourierCalendarDaySummary.fromJson(
+            key.toString(),
+            Map<String, dynamic>.from(value),
+          );
+        }
+      });
+    }
+
+    final monthlyList = (json['monthly_breakdown'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => CourierMonthlyBreakdown.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+
+    final compRaw = summary['comparison_percent'];
+    final double? compPercent = compRaw is num
+        ? compRaw.toDouble()
+        : (compRaw != null ? double.tryParse(compRaw.toString()) : null);
 
     return CourierEarningsReportV1(
       timezone: (json['timezone'] ?? 'Asia/Jakarta').toString(),
@@ -1076,6 +1180,7 @@ class CourierEarningsReportV1 {
       todayEarnings: _asInt(summary['today_earnings']),
       weekEarnings: _asInt(summary['week_earnings']),
       monthEarnings: _asInt(summary['month_earnings']),
+      yearEarnings: _asInt(summary['year_earnings']),
       todayOrdersCount: _asInt(summary['today_orders_count']),
       completedOrdersCount: _asInt(summary['completed_orders_count']),
       earningOrdersCount: _asInt(summary['earning_orders_count']),
@@ -1084,6 +1189,14 @@ class CourierEarningsReportV1 {
       periodCommission: _asInt(summary['period_commission']),
       periodCompletedOrdersCount: _asInt(summary['period_completed_orders_count']),
       periodEarningOrdersCount: _asInt(summary['period_earning_orders_count']),
+      previousPeriodNetEarnings: summary['previous_period_net_earnings'] != null
+          ? _asInt(summary['previous_period_net_earnings'])
+          : null,
+      previousPeriodOrdersCount: summary['previous_period_orders_count'] != null
+          ? _asInt(summary['previous_period_orders_count'])
+          : null,
+      comparisonPercent: compPercent,
+      comparisonLabel: _nonEmptyString(summary['comparison_label']),
       availableBalance: _asInt(wallet['available_balance']),
       pendingSettlementBalance: _asInt(wallet['pending_settlement_balance']),
       processingWithdrawalBalance: _asInt(wallet['processing_withdrawal_balance']),
@@ -1093,6 +1206,8 @@ class CourierEarningsReportV1 {
           .whereType<Map>()
           .map((e) => CourierEarningsChartPoint.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      calendarDays: calendarMap,
+      monthlyBreakdown: monthlyList,
       earningsHistory: (json['earnings_history'] as List? ?? [])
           .whereType<Map>()
           .map((e) => CourierEarningReportItem.fromJson(Map<String, dynamic>.from(e)))
@@ -1103,6 +1218,12 @@ class CourierEarningsReportV1 {
           .toList(),
     );
   }
+}
+
+String? _nonEmptyString(dynamic value) {
+  if (value == null) return null;
+  final s = value.toString().trim();
+  return s.isEmpty ? null : s;
 }
 
 int _asInt(dynamic value, {int fallback = 0}) {

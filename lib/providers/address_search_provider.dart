@@ -13,6 +13,9 @@ class AddressSearchProvider extends ChangeNotifier {
   List<Address> _searchResults = [];
   List<Address> get searchResults => _searchResults;
 
+  List<Address> _approximateResults = [];
+  List<Address> get approximateResults => _approximateResults;
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -48,6 +51,7 @@ class AddressSearchProvider extends ChangeNotifier {
 
     if (trimmed.length < MapConfig.minSearchCharacters) {
       _searchResults = [];
+      _approximateResults = [];
       _errorMessage = null;
       _isNetworkError = false;
       _isLoading = false;
@@ -71,17 +75,22 @@ class AddressSearchProvider extends ChangeNotifier {
         );
 
         _searchResults = results;
+        _approximateResults = _searchResults.isEmpty
+            ? _locationRepository.lastApproximateSuggestions
+            : const [];
         _isNetworkError = _locationRepository.lastSearchHadNetworkError;
 
         if (_isNetworkError && _searchResults.isEmpty) {
           _errorMessage =
               'Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.';
         } else if (_searchResults.isEmpty) {
-          _errorMessage =
-              'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
+          _errorMessage = _approximateResults.isNotEmpty
+              ? 'Lokasi persis belum ditemukan. Lihat alternatif terdekat atau tentukan titik pada peta.'
+              : 'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
         }
       } catch (e) {
         _searchResults = [];
+        _approximateResults = [];
         _isNetworkError = true;
         _errorMessage =
             'Koneksi gagal saat mencari alamat. Periksa internet Anda atau pilih lokasi di peta.';
@@ -96,6 +105,7 @@ class AddressSearchProvider extends ChangeNotifier {
     _debounce?.cancel();
     _currentQuery = '';
     _searchResults = [];
+    _approximateResults = [];
     _errorMessage = null;
     _isNetworkError = false;
     _isLoading = false;

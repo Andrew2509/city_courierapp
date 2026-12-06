@@ -15,6 +15,7 @@ import 'geocoding_service.dart';
 class BackendGeocodingService implements GeocodingService {
   final http.Client client;
   bool lastRequestFailed = false;
+  List<Address> lastAlternatives = const [];
 
   // Backend base URL (same as ApiService)
   static String get _baseUrl => ApiService.baseUrl;
@@ -62,6 +63,7 @@ class BackendGeocodingService implements GeocodingService {
     int limit = 5,
   }) async {
     lastRequestFailed = false;
+    lastAlternatives = const [];
     try {
       final queryParams = <String, String>{
         'q': query,
@@ -87,6 +89,10 @@ class BackendGeocodingService implements GeocodingService {
         final data = json.decode(response.body);
         if (data['success'] == true && data['data'] != null) {
           final List<dynamic> items = data['data'];
+          final List<dynamic> altItems =
+              data['alternatives'] is List ? data['alternatives'] : const [];
+          lastAlternatives =
+              altItems.map((item) => _mapToAddress(item)).toList();
           return items.map((item) => _mapToAddress(item)).toList();
         }
       } else if (response.statusCode >= 500) {
@@ -102,6 +108,7 @@ class BackendGeocodingService implements GeocodingService {
   @override
   Future<Address?> reverseGeocode(double lat, double lng) async {
     lastRequestFailed = false;
+    lastAlternatives = const [];
     try {
       final uri = Uri.parse('$_baseUrl/geocoding/reverse').replace(
         queryParameters: {

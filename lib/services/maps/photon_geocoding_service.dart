@@ -1,7 +1,8 @@
-import '../../data/models/address_model.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../../core/config/map_config.dart';
+import '../../data/models/address_model.dart';
+import 'address_query_normalizer.dart';
 import 'geocoding_service.dart';
 
 /// Photon geocoding provider — high performance search-as-you-type autocomplete
@@ -19,6 +20,22 @@ class PhotonGeocodingService implements GeocodingService {
     double? longitude,
     int limit = 5,
   }) async {
+    return searchAddressWithOptions(
+      query,
+      latitude: latitude,
+      longitude: longitude,
+      limit: limit,
+    );
+  }
+
+  Future<List<Address>> searchAddressWithOptions(
+    String query, {
+    double? latitude,
+    double? longitude,
+    int limit = 5,
+    String biasScale = '0.35',
+    String? osmTag,
+  }) async {
     lastRequestFailed = false;
     final queryParams = <String, String>{
       'q': query,
@@ -31,7 +48,10 @@ class PhotonGeocodingService implements GeocodingService {
     if (latitude != null && longitude != null) {
       queryParams['lat'] = latitude.toString();
       queryParams['lon'] = longitude.toString();
-      queryParams['location_bias_scale'] = '0.35';
+      queryParams['location_bias_scale'] = biasScale;
+    }
+    if (osmTag != null && osmTag.isNotEmpty) {
+      queryParams['osm_tag'] = osmTag;
     }
 
     final url = Uri.parse('${MapConfig.photonBaseUrl}/api').replace(
@@ -143,7 +163,6 @@ class PhotonGeocodingService implements GeocodingService {
 
     // POI & Category Detection (POI-First Architecture)
     final osmValue = (properties['osm_value'] ?? properties['type']) as String?;
-    String? category;
     String? poiName;
 
     if (name != null && name.trim().isNotEmpty) {
@@ -152,48 +171,10 @@ class PhotonGeocodingService implements GeocodingService {
       }
     }
 
-    final catHint = '${osmValue ?? ''} ${name ?? ''}'.toLowerCase();
-    if (catHint.contains('universitas') ||
-        catHint.contains('kampus') ||
-        catHint.contains('institut') ||
-        catHint.contains('sekolah') ||
-        catHint.contains('politeknik') ||
-        catHint.contains('untag') ||
-        catHint.contains('university') ||
-        catHint.contains('college') ||
-        catHint.contains('school')) {
-      category = 'KAMPUS / INSTANSI';
-    } else if (catHint.contains('hospital') ||
-        catHint.contains('rumah sakit') ||
-        catHint.contains('klinik') ||
-        catHint.contains('puskesmas') ||
-        catHint.contains('clinic')) {
-      category = 'KESEHATAN';
-    } else if (catHint.contains('mall') ||
-        catHint.contains('plaza') ||
-        catHint.contains('supermarket') ||
-        catHint.contains('market')) {
-      category = 'PUSAT BELANJA';
-    } else if (catHint.contains('office') ||
-        catHint.contains('commercial') ||
-        catHint.contains('gedung') ||
-        catHint.contains('kantor') ||
-        catHint.contains('menara') ||
-        catHint.contains('bank')) {
-      category = 'KANTOR / BISNIS';
-    } else if (catHint.contains('mosque') ||
-        catHint.contains('church') ||
-        catHint.contains('masjid') ||
-        catHint.contains('gereja')) {
-      category = 'TEMPAT IBADAH';
-    } else if (catHint.contains('hotel') ||
-        catHint.contains('apartemen') ||
-        catHint.contains('residence') ||
-        catHint.contains('wisma')) {
-      category = 'HUNIAN / PROPERTI';
-    } else if (poiName != null) {
-      category = 'TEMPAT / POI';
-    }
+    final category = AddressQueryNormalizer.detectCategory(
+      poiName,
+      '${osmValue ?? ''} ${properties['osm_key'] ?? ''}',
+    );
 
     // Build formatted address carefully without fabricating nonexistent numbers
     final addressParts = <String>[];

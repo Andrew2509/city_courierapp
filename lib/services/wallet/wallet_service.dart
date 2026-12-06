@@ -133,6 +133,16 @@ class WalletHistoryItem {
   final String? accountName;
   final String? provider;
   final int? orderId;
+  final String? orderNumber;
+  final String? trackingNumber;
+  final String? senderName;
+  final String? receiverName;
+  final String? pickupAddress;
+  final String? deliveryAddress;
+  final double? grossAmount;
+  final double? commissionRate;
+  final double? commissionAmount;
+  final String? payoutMethod;
   final int? withdrawalId;
   final int? payoutId;
   final DateTime? createdAt;
@@ -153,6 +163,16 @@ class WalletHistoryItem {
     this.accountName,
     this.provider,
     this.orderId,
+    this.orderNumber,
+    this.trackingNumber,
+    this.senderName,
+    this.receiverName,
+    this.pickupAddress,
+    this.deliveryAddress,
+    this.grossAmount,
+    this.commissionRate,
+    this.commissionAmount,
+    this.payoutMethod,
     this.withdrawalId,
     this.payoutId,
     this.createdAt,
@@ -175,11 +195,71 @@ class WalletHistoryItem {
       accountName: json['account_name']?.toString(),
       provider: json['provider']?.toString(),
       orderId: (json['order_id'] as num?)?.toInt(),
+      orderNumber: _nonEmptyString(json['order_number']),
+      trackingNumber: _nonEmptyString(json['tracking_number']),
+      senderName: _nonEmptyString(json['sender_name']),
+      receiverName: _nonEmptyString(json['receiver_name']),
+      pickupAddress: _nonEmptyString(json['pickup_address']),
+      deliveryAddress: _nonEmptyString(json['delivery_address']),
+      grossAmount: (json['gross_amount'] as num?)?.toDouble(),
+      commissionRate: (json['commission_rate'] as num?)?.toDouble(),
+      commissionAmount: (json['commission_amount'] as num?)?.toDouble(),
+      payoutMethod: _nonEmptyString(json['payout_method']),
       withdrawalId: (json['withdrawal_id'] as num?)?.toInt(),
       payoutId: (json['payout_id'] as num?)?.toInt(),
       createdAt: DateTime.tryParse((json['created_at'] ?? '').toString())?.toLocal(),
       processedAt: DateTime.tryParse((json['processed_at'] ?? '').toString())?.toLocal(),
     );
+  }
+
+  factory WalletHistoryItem.fromEarningReportItem(
+    CourierEarningReportItem item,
+  ) {
+    final normalizedStatus = switch (item.status.toLowerCase()) {
+      'available' || 'paid' || 'success' || 'completed' || 'reserved' =>
+        'success',
+      'failed' || 'rejected' => 'failed',
+      'cancelled' => 'cancelled',
+      _ => 'pending',
+    };
+    final orderLabel = item.orderNumber.isNotEmpty
+        ? (item.orderNumber.startsWith('#')
+              ? item.orderNumber
+              : '#${item.orderNumber}')
+        : (item.orderId != null ? '#${item.orderId}' : item.reference);
+    return WalletHistoryItem(
+      id: item.id != null
+          ? 'ern-${item.id}'
+          : (item.orderId != null ? 'ord-${item.orderId}' : item.reference),
+      kind: 'earning',
+      title: 'Pendapatan Order $orderLabel',
+      description: item.statusLabel,
+      amount: item.netAmount.toDouble(),
+      fee: item.commissionAmount.toDouble(),
+      netAmount: item.netAmount.toDouble(),
+      status: normalizedStatus,
+      statusLabel: statusLabelFor(normalizedStatus),
+      reference: item.reference,
+      orderId: item.orderId,
+      orderNumber: item.orderNumber.isNotEmpty ? item.orderNumber : null,
+      trackingNumber:
+          item.trackingNumber.isNotEmpty ? item.trackingNumber : null,
+      senderName: item.senderName,
+      receiverName: item.receiverName,
+      pickupAddress: item.pickupAddress,
+      deliveryAddress: item.deliveryAddress,
+      grossAmount: item.grossAmount.toDouble(),
+      commissionRate: item.commissionRate,
+      commissionAmount: item.commissionAmount.toDouble(),
+      payoutMethod: item.statusLabel.isNotEmpty ? item.statusLabel : null,
+      createdAt: item.earnedAt?.toLocal(),
+    );
+  }
+
+  static String? _nonEmptyString(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
   }
 
   factory WalletHistoryItem.fromPayoutV1(PayoutTransactionV1 payout) {

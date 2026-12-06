@@ -1,7 +1,8 @@
-import '../../data/models/address_model.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../../core/config/map_config.dart';
+import '../../data/models/address_model.dart';
+import 'address_query_normalizer.dart';
 import 'geocoding_service.dart';
 
 /// Primary geocoding provider using Nominatim (PRD §4).
@@ -135,6 +136,12 @@ class NominatimGeocodingService implements GeocodingService {
 
     final rawName = data['name'] ??
         addressDetails['university'] ??
+        addressDetails['college'] ??
+        addressDetails['school'] ??
+        addressDetails['hospital'] ??
+        addressDetails['clinic'] ??
+        addressDetails['townhall'] ??
+        addressDetails['government'] ??
         addressDetails['amenity'] ??
         addressDetails['building'] ??
         addressDetails['shop'] ??
@@ -154,44 +161,10 @@ class NominatimGeocodingService implements GeocodingService {
       }
     }
 
-    String? category;
-    final catHint = '${data['type'] ?? ''} ${poiName ?? ''}'.toLowerCase();
-    if (catHint.contains('universitas') ||
-        catHint.contains('kampus') ||
-        catHint.contains('institut') ||
-        catHint.contains('sekolah') ||
-        catHint.contains('untag') ||
-        catHint.contains('university') ||
-        catHint.contains('college') ||
-        catHint.contains('school')) {
-      category = 'KAMPUS / INSTANSI';
-    } else if (catHint.contains('hospital') ||
-        catHint.contains('rumah sakit') ||
-        catHint.contains('klinik') ||
-        catHint.contains('puskesmas') ||
-        catHint.contains('clinic')) {
-      category = 'KESEHATAN';
-    } else if (catHint.contains('mall') ||
-        catHint.contains('plaza') ||
-        catHint.contains('supermarket')) {
-      category = 'PUSAT BELANJA';
-    } else if (catHint.contains('office') ||
-        catHint.contains('gedung') ||
-        catHint.contains('kantor') ||
-        catHint.contains('bank')) {
-      category = 'KANTOR / BISNIS';
-    } else if (catHint.contains('mosque') ||
-        catHint.contains('church') ||
-        catHint.contains('masjid') ||
-        catHint.contains('gereja')) {
-      category = 'TEMPAT IBADAH';
-    } else if (catHint.contains('hotel') ||
-        catHint.contains('apartemen') ||
-        catHint.contains('residence')) {
-      category = 'HUNIAN / PROPERTI';
-    } else if (poiName != null) {
-      category = 'TEMPAT / POI';
-    }
+    final category = AddressQueryNormalizer.detectCategory(
+      poiName,
+      '${data['type'] ?? ''} ${data['class'] ?? ''}',
+    );
 
     return Address(
       placeId: data['place_id']?.toString(),
