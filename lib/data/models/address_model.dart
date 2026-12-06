@@ -20,6 +20,7 @@ class Address {
   final String? addressDetail;
   final String? poiName;
   final String? category;
+  final String? osmHint;
 
   bool get isManualAddress => locationSource == 'manual_user';
   bool get hasStreetName => streetName != null && streetName!.trim().isNotEmpty;
@@ -46,6 +47,7 @@ class Address {
     this.addressDetail,
     this.poiName,
     this.category,
+    this.osmHint,
   });
 
   factory Address.fromJson(Map<String, dynamic> json) {
@@ -71,6 +73,7 @@ class Address {
       addressDetail: json['address_detail']?.toString(),
       poiName: json['poi_name']?.toString(),
       category: json['category']?.toString(),
+      osmHint: json['osm_hint']?.toString(),
     );
   }
 
@@ -97,6 +100,7 @@ class Address {
       'address_detail': addressDetail,
       'poi_name': poiName,
       'category': category,
+      if (osmHint != null) 'osm_hint': osmHint,
     };
   }
 
@@ -122,6 +126,7 @@ class Address {
     String? addressDetail,
     String? poiName,
     String? category,
+    String? osmHint,
   }) {
     return Address(
       id: id ?? this.id,
@@ -145,6 +150,7 @@ class Address {
       addressDetail: addressDetail ?? this.addressDetail,
       poiName: poiName ?? this.poiName,
       category: category ?? this.category,
+      osmHint: osmHint ?? this.osmHint,
     );
   }
 }

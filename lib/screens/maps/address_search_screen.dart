@@ -68,10 +68,13 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
   }
 
   String _buildPrimaryTitle(Address address) {
+    final poi = address.poiName?.trim();
     final street = address.streetName?.trim();
     final house = address.houseNumber?.trim();
-    final poi = address.poiName?.trim();
 
+    if (poi != null && poi.isNotEmpty) {
+      return poi;
+    }
     if (street != null && street.isNotEmpty) {
       if (house != null &&
           house.isNotEmpty &&
@@ -79,9 +82,6 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
         return '$street No. $house';
       }
       return street;
-    }
-    if (poi != null && poi.isNotEmpty) {
-      return poi;
     }
     return address.formattedAddress.isNotEmpty
         ? address.formattedAddress
@@ -99,10 +99,18 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
       }
     }
 
-    if (address.poiName != null &&
-        address.streetName != null &&
-        address.streetName!.trim().isNotEmpty) {
-      addUnique(address.poiName);
+    final hasPoiTitle =
+        address.poiName != null && address.poiName!.trim().isNotEmpty;
+    final street = address.streetName?.trim();
+    final house = address.houseNumber?.trim();
+    if (hasPoiTitle && street != null && street.isNotEmpty) {
+      final streetLine =
+          (house != null &&
+              house.isNotEmpty &&
+              !street.toLowerCase().contains('no.'))
+          ? '$street No. $house'
+          : street;
+      addUnique(streetLine);
     }
     addUnique(address.neighbourhood);
     if (address.village != null && address.village!.trim().isNotEmpty) {
@@ -128,6 +136,10 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
     final title = _buildPrimaryTitle(address);
     final detail = _buildDetailSubtitle(address);
     final category = address.category?.trim();
+    final hasCoords = AddressQueryNormalizer.hasValidCoordinates(
+      address.latitude,
+      address.longitude,
+    );
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
@@ -193,6 +205,16 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+            if (hasCoords) ...[
+              const SizedBox(height: 2),
+              Text(
+                '${address.latitude.toStringAsFixed(5)}, ${address.longitude.toStringAsFixed(5)}',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFF94A3B8),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -246,7 +268,7 @@ class _AddressSearchScreenState extends State<AddressSearchScreen> {
                 color: Color(0xFF111827),
               ),
               decoration: InputDecoration(
-                hintText: 'Cari nama jalan, gang, perumahan, atau tempat...',
+                hintText: 'Cari nama kampus, gedung, rumah sakit, jalan, atau wilayah...',
                 hintStyle: const TextStyle(
                   fontSize: 13.5,
                   color: Color(0xFF6B7280),

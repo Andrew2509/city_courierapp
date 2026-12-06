@@ -247,6 +247,7 @@ class PhotonGeocodingService implements GeocodingService {
       locationSource: 'provider',
       poiName: poiName,
       category: category,
+      osmHint: '$osmKey:${(osmValue ?? '').toLowerCase()}',
     );
   }
 }

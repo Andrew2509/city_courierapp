@@ -6,11 +6,13 @@ class CategorySearchIntent {
   final String categoryLabel;
   final List<String> osmTags;
   final List<String> synonymQueries;
+  final bool isGenericQuery;
 
   const CategorySearchIntent({
     required this.categoryLabel,
     required this.osmTags,
     required this.synonymQueries,
+    this.isGenericQuery = false,
   });
 }
 
@@ -19,7 +21,6 @@ class CategorySearchIntent {
 /// dan penilai relevansi hasil pencarian.
 class AddressQueryNormalizer {
   static const Set<String> _stopwords = {
-    'indonesia',
     'jawa',
     'kota',
     'kabupaten',
@@ -47,6 +48,103 @@ class AddressQueryNormalizer {
     'dan',
     'atau',
     'yang',
+  };
+
+  /// Kata kategori generik yang tidak boleh membuat tempat lain dianggap "exact match"
+  /// bila pengguna memasukkan nama tempat spesifik (mis. "Universitas Indonesia", "RS Dr. Soetomo").
+  static const Set<String> _genericCategoryTokens = {
+    'universitas',
+    'institut',
+    'politeknik',
+    'kampus',
+    'sekolah',
+    'akademi',
+    'stikes',
+    'sma',
+    'smk',
+    'smp',
+    'sd',
+    'negeri',
+    'swasta',
+    'tinggi',
+    'perguruan',
+    'rumah',
+    'sakit',
+    'umum',
+    'daerah',
+    'rs',
+    'rsu',
+    'rsud',
+    'klinik',
+    'puskesmas',
+    'apotek',
+    'kantor',
+    'pemerintah',
+    'pemerintahan',
+    'kecamatan',
+    'kelurahan',
+    'desa',
+    'balai',
+    'pos',
+    'polsek',
+    'polres',
+    'pemkot',
+    'pemkab',
+    'terminal',
+    'stasiun',
+    'bandara',
+    'bandar',
+    'udara',
+    'internasional',
+    'pelabuhan',
+    'halte',
+    'mall',
+    'mal',
+    'plaza',
+    'supermarket',
+    'minimarket',
+    'pasar',
+    'toko',
+    'pusat',
+    'perbelanjaan',
+    'hotel',
+    'wisma',
+    'penginapan',
+    'resort',
+    'apartemen',
+    'perumahan',
+    'kompleks',
+    'restoran',
+    'makan',
+    'warung',
+    'kafe',
+    'cafe',
+    'masjid',
+    'gereja',
+    'pura',
+    'vihara',
+    'klenteng',
+    'wisata',
+    'taman',
+    'museum',
+    'monumen',
+    'kebun',
+    'pantai',
+    'objek',
+    'gedung',
+    'menara',
+    'perkantoran',
+    'bank',
+    'atm',
+    'gudang',
+    'warehouse',
+    'industri',
+    'pabrik',
+    'jalan',
+    'gang',
+    'blok',
+    'no',
+    'nomor',
   };
 
   static final List<MapEntry<RegExp, String>> _roadReplacements = [
@@ -109,6 +207,92 @@ class AddressQueryNormalizer {
       'Politeknik Perkapalan Negeri Surabaya',
     ),
     MapEntry(
+      RegExp(r'\bundip\b', caseSensitive: false),
+      'Universitas Diponegoro',
+    ),
+    MapEntry(
+      RegExp(r'\bunpad\b', caseSensitive: false),
+      'Universitas Padjadjaran',
+    ),
+    MapEntry(
+      RegExp(r'\buns\b', caseSensitive: false),
+      'Universitas Sebelas Maret',
+    ),
+    MapEntry(
+      RegExp(r'\busu\b', caseSensitive: false),
+      'Universitas Sumatera Utara',
+    ),
+    MapEntry(
+      RegExp(r'\bunhas\b', caseSensitive: false),
+      'Universitas Hasanuddin',
+    ),
+    MapEntry(
+      RegExp(r'\buny\b', caseSensitive: false),
+      'Universitas Negeri Yogyakarta',
+    ),
+    MapEntry(
+      RegExp(r'\bupi\b', caseSensitive: false),
+      'Universitas Pendidikan Indonesia',
+    ),
+    MapEntry(RegExp(r'\bunud\b', caseSensitive: false), 'Universitas Udayana'),
+    MapEntry(
+      RegExp(r'\bunram\b', caseSensitive: false),
+      'Universitas Mataram',
+    ),
+    MapEntry(
+      RegExp(r'\bunand\b', caseSensitive: false),
+      'Universitas Andalas',
+    ),
+    MapEntry(
+      RegExp(r'\bunsri\b', caseSensitive: false),
+      'Universitas Sriwijaya',
+    ),
+    MapEntry(RegExp(r'\bunri\b', caseSensitive: false), 'Universitas Riau'),
+    MapEntry(
+      RegExp(r'\buntan\b', caseSensitive: false),
+      'Universitas Tanjungpura',
+    ),
+    MapEntry(
+      RegExp(r'\bunmul\b', caseSensitive: false),
+      'Universitas Mulawarman',
+    ),
+    MapEntry(
+      RegExp(r'\b(?:unlam|ulm)\b', caseSensitive: false),
+      'Universitas Lambung Mangkurat',
+    ),
+    MapEntry(
+      RegExp(r'\buinsa\b', caseSensitive: false),
+      'Universitas Islam Negeri Sunan Ampel',
+    ),
+    MapEntry(
+      RegExp(r'\bipb\b', caseSensitive: false),
+      'Institut Pertanian Bogor',
+    ),
+    MapEntry(
+      RegExp(r'\bbinus\b', caseSensitive: false),
+      'Universitas Bina Nusantara',
+    ),
+    MapEntry(
+      RegExp(r'\bukp\b', caseSensitive: false),
+      'Universitas Kristen Petra',
+    ),
+    MapEntry(
+      RegExp(r'\bubaya\b', caseSensitive: false),
+      'Universitas Surabaya',
+    ),
+    MapEntry(
+      RegExp(r'\buht\b', caseSensitive: false),
+      'Universitas Hang Tuah',
+    ),
+    MapEntry(
+      RegExp(r'\bum\s+malang\b', caseSensitive: false),
+      'Universitas Negeri Malang',
+    ),
+    MapEntry(
+      RegExp(r'\bkampus\s+ui\b', caseSensitive: false),
+      'Universitas Indonesia',
+    ),
+    MapEntry(
       RegExp(r'\buniv\.?(?=\s|$)', caseSensitive: false),
       'Universitas',
     ),
@@ -164,6 +348,26 @@ class AddressQueryNormalizer {
     for (final entry in _institutionReplacements) {
       text = text.replaceAll(entry.key, entry.value);
     }
+    // Ekspansi aman "UB" -> "Universitas Brawijaya" bila bukan Blok/Gang/No. UB
+    text = text.replaceAllMapped(RegExp(r'\bub\b', caseSensitive: false), (m) {
+      final before = text.substring(0, m.start).toLowerCase();
+      if (RegExp(r'(?:blok|gang|gg\.?|no\.?)\s+$').hasMatch(before)) {
+        return m.group(0)!;
+      }
+      return 'Universitas Brawijaya';
+    });
+    // Ekspansi aman "UI" -> "Universitas Indonesia" bila berdiri sendiri atau diikuti Depok/Salemba
+    text = text.replaceAllMapped(
+      RegExp(
+        r'(?:^|\s)(ui)(?=\s+(?:depok|salemba|kampus)\b|\s*$)',
+        caseSensitive: false,
+      ),
+      (m) {
+        final full = m.group(0)!;
+        final leadingSpace = full.startsWith(' ') ? ' ' : '';
+        return '${leadingSpace}Universitas Indonesia';
+      },
+    );
 
     return _cleanPunctuation(text);
   }
@@ -175,105 +379,182 @@ class AddressQueryNormalizer {
     ).hasMatch(raw);
   }
 
-  /// Deteksi kategori tempat yang dicari user untuk mengaktifkan bias tag OSM.
+  /// Deteksi kategori tempat yang dicari user untuk mengaktifkan bias tag OSM
+  /// bila query bersifat generik (mis. "universitas terdekat").
   static CategorySearchIntent? detectCategoryIntent(String raw) {
-    final lower = normalize(raw).toLowerCase();
+    final normalized = normalize(raw);
+    final lower = normalized.toLowerCase();
+    final isGeneric = extractDistinctiveTokens(normalized).isEmpty;
 
     if (RegExp(
-      r'\b(universitas|kampus|institut|politeknik)\b',
+      r'\b(universitas|kampus|institut|politeknik|perguruan tinggi|akademi|stikes)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'KAMPUS / PENDIDIKAN',
-        osmTags: ['amenity:university', 'amenity:college'],
-        synonymQueries: ['Universitas', 'Kampus'],
+        osmTags: const ['amenity:university', 'amenity:college'],
+        synonymQueries: const ['Universitas', 'Kampus'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
-      r'\b(sekolah|sma negeri|smk negeri|smp negeri|sd negeri)\b',
+      r'\b(sekolah|sma negeri|smk negeri|smp negeri|sd negeri|sma|smk|smp|sd)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'KAMPUS / PENDIDIKAN',
-        osmTags: ['amenity:school'],
-        synonymQueries: ['Sekolah'],
+        osmTags: const ['amenity:school'],
+        synonymQueries: const ['Sekolah'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
-      r'\b(rumah sakit|rsud|klinik|puskesmas|apotek)\b',
+      r'\b(rumah sakit|rsud|rs|klinik|puskesmas|apotek)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'KESEHATAN',
-        osmTags: ['amenity:hospital', 'amenity:clinic', 'amenity:pharmacy'],
-        synonymQueries: ['Rumah Sakit', 'Puskesmas', 'Klinik'],
+        osmTags: const ['amenity:hospital', 'amenity:clinic', 'amenity:pharmacy'],
+        synonymQueries: const ['Rumah Sakit', 'Puskesmas', 'Klinik'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
-      r'\b(kantor pemerintahan|kantor kecamatan|kantor kelurahan|kantor desa|balai kota|pemkot|pemkab|kantor pos|polsek|polres)\b',
+      r'\b(kantor pemerintahan|kantor kecamatan|kantor kelurahan|kantor desa|balai kota|pemkot|pemkab|kantor pos|polsek|polres|kantor bupati|kantor gubernur)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'PEMERINTAHAN & PUBLIK',
-        osmTags: [
+        osmTags: const [
           'office:government',
           'amenity:townhall',
           'amenity:post_office',
           'amenity:police',
         ],
-        synonymQueries: ['Kantor Kecamatan', 'Kantor Kelurahan'],
+        synonymQueries: const ['Kantor Kecamatan', 'Kantor Kelurahan'],
+        isGenericQuery: isGeneric,
       );
     }
-    if (RegExp(r'\batm\b', caseSensitive: false).hasMatch(lower)) {
-      return const CategorySearchIntent(
-        categoryLabel: 'PERKANTORAN & BISNIS',
-        osmTags: ['amenity:atm', 'amenity:bank'],
-        synonymQueries: ['ATM', 'Bank'],
+    if (RegExp(r'\b(bandara|bandar udara)\b', caseSensitive: false).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'TRANSPORTASI',
+        osmTags: const ['aeroway:aerodrome', 'aeroway:terminal'],
+        synonymQueries: const ['Bandar Udara', 'Bandara'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(r'\bstasiun\b', caseSensitive: false).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'TRANSPORTASI',
+        osmTags: const ['railway:station'],
+        synonymQueries: const ['Stasiun'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(r'\b(terminal|halte)\b', caseSensitive: false).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'TRANSPORTASI',
+        osmTags: const ['amenity:bus_station'],
+        synonymQueries: const ['Terminal'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(r'\bpelabuhan\b', caseSensitive: false).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'TRANSPORTASI',
+        osmTags: const ['amenity:ferry_terminal'],
+        synonymQueries: const ['Pelabuhan'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
-      r'\b(minimarket|supermarket|pasar|toko)\b',
+      r'\b(hotel|penginapan|wisma|resort)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
+        categoryLabel: 'PERHOTELAN & PENGINAPAN',
+        osmTags: const ['tourism:hotel', 'tourism:guest_house'],
+        synonymQueries: const ['Hotel', 'Penginapan'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(
+      r'\b(masjid|gereja|pura|vihara|klenteng)\b',
+      caseSensitive: false,
+    ).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'TEMPAT IBADAH',
+        osmTags: const ['amenity:place_of_worship'],
+        synonymQueries: const ['Masjid', 'Gereja'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(
+      r'\b(wisata|museum|kebun binatang|monumen|taman kota|alun-alun|pantai)\b',
+      caseSensitive: false,
+    ).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'WISATA & REKREASI',
+        osmTags: const ['tourism:attraction', 'tourism:museum', 'tourism:zoo', 'leisure:park'],
+        synonymQueries: const ['Tempat Wisata', 'Museum', 'Taman'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(r'\batm\b', caseSensitive: false).hasMatch(lower)) {
+      return CategorySearchIntent(
+        categoryLabel: 'PERKANTORAN & BISNIS',
+        osmTags: const ['amenity:atm', 'amenity:bank'],
+        synonymQueries: const ['ATM', 'Bank'],
+        isGenericQuery: isGeneric,
+      );
+    }
+    if (RegExp(
+      r'\b(mall|mal|plaza|pusat perbelanjaan|minimarket|supermarket|pasar|toko)\b',
+      caseSensitive: false,
+    ).hasMatch(lower)) {
+      return CategorySearchIntent(
         categoryLabel: 'PERBELANJAAN & RETAIL',
-        osmTags: ['shop:convenience', 'shop:supermarket', 'amenity:marketplace'],
-        synonymQueries: ['Alfamart', 'Indomaret', 'Supermarket', 'Pasar'],
+        osmTags: const [
+          'shop:mall',
+          'shop:supermarket',
+          'shop:convenience',
+          'amenity:marketplace',
+        ],
+        synonymQueries: const ['Mall', 'Alfamart', 'Indomaret', 'Supermarket', 'Pasar'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
       r'\b(restoran|rumah makan|warung|cafe|kafe)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'KULINER',
-        osmTags: ['amenity:restaurant', 'amenity:fast_food', 'amenity:cafe'],
-        synonymQueries: ['Restoran', 'Rumah Makan'],
+        osmTags: const ['amenity:restaurant', 'amenity:fast_food', 'amenity:cafe'],
+        synonymQueries: const ['Restoran', 'Rumah Makan'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
-      r'\b(terminal|stasiun|bandara|bandar udara|pelabuhan|halte)\b',
+      r'\b(perkantoran|gedung|menara)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
-        categoryLabel: 'TRANSPORTASI',
-        osmTags: [
-          'amenity:bus_station',
-          'railway:station',
-          'aeroway:aerodrome',
-          'amenity:ferry_terminal',
-        ],
-        synonymQueries: ['Terminal', 'Stasiun', 'Bandara'],
+      return CategorySearchIntent(
+        categoryLabel: 'PERKANTORAN & BISNIS',
+        osmTags: const ['office:company', 'building:commercial'],
+        synonymQueries: const ['Gedung Perkantoran'],
+        isGenericQuery: isGeneric,
       );
     }
     if (RegExp(
       r'\b(gudang|warehouse|kawasan industri|pabrik|ekspedisi)\b',
       caseSensitive: false,
     ).hasMatch(lower)) {
-      return const CategorySearchIntent(
+      return CategorySearchIntent(
         categoryLabel: 'INDUSTRI & GUDANG',
-        osmTags: ['building:warehouse', 'landuse:industrial'],
-        synonymQueries: ['Gudang', 'Kawasan Industri'],
+        osmTags: const ['building:warehouse', 'landuse:industrial'],
+        synonymQueries: const ['Gudang', 'Kawasan Industri'],
+        isGenericQuery: isGeneric,
       );
     }
     return null;
@@ -285,7 +566,7 @@ class AddressQueryNormalizer {
     if (catHint.isEmpty) return null;
 
     if (RegExp(
-      r'universitas|kampus|institut|sekolah|politeknik|untag|university|college|school|\bsman?\b|\bsmkn?\b|\bsmpn?\b|\bsdn?\b',
+      r'universitas|kampus|institut|sekolah|politeknik|untag|akademi|stikes|university|college|school|\bsman?\b|\bsmkn?\b|\bsmpn?\b|\bsdn?\b',
     ).hasMatch(catHint)) {
       return 'KAMPUS / PENDIDIKAN';
     }
@@ -295,12 +576,12 @@ class AddressQueryNormalizer {
       return 'KESEHATAN';
     }
     if (RegExp(
-      r'government|townhall|courthouse|post_office|police|kantor kecamatan|kantor kelurahan|kantor desa|balai desa|kantor pos|polsek|polres|balaikota|pemkot|pemkab|kecamatan|kelurahan',
+      r'government|townhall|courthouse|post_office|police|kantor kecamatan|kantor kelurahan|kantor desa|balai desa|balai kota|kantor pos|polsek|polres|balaikota|pemkot|pemkab|kecamatan|kelurahan',
     ).hasMatch(catHint)) {
       return 'PEMERINTAHAN & PUBLIK';
     }
     if (RegExp(
-      r'bus_station|station|aerodrome|ferry_terminal|bus_stop|terminal|stasiun|bandara|bandar udara|pelabuhan|halte',
+      r'bus_station|train_station|station|aerodrome|ferry_terminal|bus_stop|terminal|stasiun|bandara|bandar udara|pelabuhan|halte',
     ).hasMatch(catHint)) {
       return 'TRANSPORTASI';
     }
@@ -310,9 +591,19 @@ class AddressQueryNormalizer {
       return 'INDUSTRI & GUDANG';
     }
     if (RegExp(
-      r'mall|plaza|supermarket|convenience|market|pasar|alfamart|indomaret|minimarket|toko|shop',
+      r'mall|plaza|department_store|supermarket|convenience|market|pasar|alfamart|indomaret|minimarket|toko|shop',
     ).hasMatch(catHint)) {
       return 'PERBELANJAAN & RETAIL';
+    }
+    if (RegExp(
+      r'hotel|guest_house|resort|hostel|penginapan|wisma',
+    ).hasMatch(catHint)) {
+      return 'PERHOTELAN & PENGINAPAN';
+    }
+    if (RegExp(
+      r'attraction|museum|zoo|theme_park|wisata|monumen|kebun binatang|alun-alun|park|pantai',
+    ).hasMatch(catHint)) {
+      return 'WISATA & REKREASI';
     }
     if (RegExp(
       r'restaurant|fast_food|cafe|restoran|rumah makan|warung|kafe',
@@ -325,24 +616,43 @@ class AddressQueryNormalizer {
       return 'PERKANTORAN & BISNIS';
     }
     if (RegExp(
-      r'mosque|church|place_of_worship|masjid|gereja|pura|vihara',
+      r'mosque|church|place_of_worship|masjid|gereja|pura|vihara|klenteng',
     ).hasMatch(catHint)) {
       return 'TEMPAT IBADAH';
     }
     if (RegExp(
-      r'hotel|apartemen|apartments|residence|wisma|perumahan|kompleks|residential',
+      r'apartemen|apartments|residence|perumahan|kompleks|residential',
     ).hasMatch(catHint)) {
       return 'HUNIAN / PERUMAHAN';
     }
     return poiName != null && poiName.trim().isNotEmpty ? 'TEMPAT / POI' : null;
   }
 
-  /// Buat maksimal 3 variasi query bertahap dari paling spesifik ke fallback.
+  /// Buat variasi query bertahap dari paling spesifik ke fallback.
   static List<String> buildSearchVariants(String raw) {
     final normalized = normalize(raw);
     if (normalized.isEmpty) return const [];
 
     final variants = <String>[normalized];
+
+    // Variasi RSUD / RS untuk pencarian "Rumah Sakit ..."
+    if (RegExp(r'\brumah\s+sakit\b', caseSensitive: false).hasMatch(normalized)) {
+      final asRsud = normalized
+          .replaceAll(
+            RegExp(r'\brumah\s+sakit(?:\s+umum\s+daerah|\s+umum)?\b', caseSensitive: false),
+            'RSUD',
+          )
+          .trim();
+      if (asRsud.isNotEmpty && !_containsIgnoreCase(variants, asRsud)) {
+        variants.add(asRsud);
+      }
+      final asRs = normalized
+          .replaceAll(RegExp(r'\brumah\s+sakit\b', caseSensitive: false), 'RS')
+          .trim();
+      if (asRs.isNotEmpty && !_containsIgnoreCase(variants, asRs)) {
+        variants.add(asRs);
+      }
+    }
 
     if (RegExp(r'\brsud\b', caseSensitive: false).hasMatch(normalized)) {
       final expandedRsud = normalized
@@ -354,6 +664,22 @@ class AddressQueryNormalizer {
       if (expandedRsud.isNotEmpty &&
           !_containsIgnoreCase(variants, expandedRsud)) {
         variants.add(expandedRsud);
+      }
+    }
+
+    // Variasi Bandar Udara Internasional / Bandar Udara untuk pencarian "Bandara ..."
+    if (RegExp(r'\bbandara\b', caseSensitive: false).hasMatch(normalized)) {
+      final intl = normalized
+          .replaceAll(RegExp(r'\bbandara\b', caseSensitive: false), 'Bandar Udara Internasional')
+          .trim();
+      if (intl.isNotEmpty && !_containsIgnoreCase(variants, intl)) {
+        variants.add(intl);
+      }
+      final airport = normalized
+          .replaceAll(RegExp(r'\bbandara\b', caseSensitive: false), 'Bandar Udara')
+          .trim();
+      if (airport.isNotEmpty && !_containsIgnoreCase(variants, airport)) {
+        variants.add(airport);
       }
     }
 
@@ -420,7 +746,7 @@ class AddressQueryNormalizer {
       variants.add(trimmedRaw);
     }
 
-    return variants.take(3).toList();
+    return variants.take(5).toList();
   }
 
   static bool isStreetOrDetailedQuery(String raw) {
@@ -438,7 +764,12 @@ class AddressQueryNormalizer {
   }
 
   static List<String> extractMeaningfulTokens(String raw) {
-    final normalized = normalize(raw).toLowerCase();
+    var normalized = normalize(raw).toLowerCase();
+    // Hanya buang "Indonesia" bila menjadi akhiran negara ", indonesia" (bukan pada "Universitas Indonesia")
+    normalized = normalized.replaceAll(
+      RegExp(r',\s*indonesia\s*$', caseSensitive: false),
+      '',
+    );
     final rawTokens = normalized
         .split(RegExp(r'[\s,.\-\/]+'))
         .where((t) => t.isNotEmpty);
@@ -454,6 +785,67 @@ class AddressQueryNormalizer {
       }
     }
     return tokens;
+  }
+
+  /// Ekstrak kata pembeda di luar kata kategori generik.
+  static List<String> extractDistinctiveTokens(String raw) {
+    return extractMeaningfulTokens(
+      raw,
+    ).where((t) => !_genericCategoryTokens.contains(t)).toList();
+  }
+
+  /// Periksa apakah daftar hasil sudah memiliki kecocokan kuat pada nama tempat / jalan.
+  static bool hasHighConfidenceMatch(List<Address> results, String rawQuery) {
+    if (results.isEmpty) return false;
+    final distinctive = extractDistinctiveTokens(rawQuery);
+    final normalizedQuery = normalize(rawQuery).toLowerCase();
+    final variants =
+        buildSearchVariants(rawQuery).map((v) => v.toLowerCase()).toList();
+    final categoryIntent = detectCategoryIntent(rawQuery);
+
+    for (final item in results.take(3)) {
+      final poi = (item.poiName ?? '').trim().toLowerCase();
+      final street = (item.streetName ?? '').trim().toLowerCase();
+      final primary = '$poi $street'.trim();
+      if (primary.isEmpty) continue;
+
+      if (normalizedQuery.isNotEmpty &&
+          poi.isNotEmpty &&
+          (poi == normalizedQuery || variants.contains(poi))) {
+        return true;
+      }
+
+      if (poi.isNotEmpty &&
+          normalizedQuery.isNotEmpty &&
+          (poi.startsWith(normalizedQuery) || poi.contains(normalizedQuery))) {
+        // Jika query mengandung kategori (mis. Universitas) dan nama POI lebih panjang
+        // (mis. cabang daerah / fakultas), biarkan tetap diperkaya Nominatim jika hasil < 2.
+        if (categoryIntent == null || results.length >= 2) {
+          return true;
+        }
+      }
+
+      if (distinctive.isEmpty) {
+        if (categoryIntent != null &&
+            (item.category ?? '').toLowerCase() ==
+                categoryIntent.categoryLabel.toLowerCase()) {
+          return true;
+        }
+        continue;
+      }
+
+      var matched = 0;
+      for (final token in distinctive) {
+        if (primary.contains(token)) {
+          matched++;
+        }
+      }
+      if (matched >= distinctive.length &&
+          (categoryIntent == null || results.length >= 2)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Gabungkan duplikat berdasarkan OSM identity atau kedekatan koordinat & nama,
@@ -552,9 +944,13 @@ class AddressQueryNormalizer {
     int limit = 6,
   }) {
     final normalizedQuery = normalize(rawQuery).toLowerCase();
+    final variantQueries =
+        buildSearchVariants(rawQuery).map((v) => v.toLowerCase()).toList();
     final tokens = extractMeaningfulTokens(rawQuery);
+    final distinctiveTokens = extractDistinctiveTokens(rawQuery);
     final wantsStreet = isStreetOrDetailedQuery(rawQuery);
     final categoryIntent = detectCategoryIntent(rawQuery);
+    final prefersNearbyQuery = prefersNearby(rawQuery);
 
     final strong = <_ScoredAddress>[];
     final relaxed = <_ScoredAddress>[];
@@ -563,9 +959,12 @@ class AddressQueryNormalizer {
       final evaluated = _evaluateCandidate(
         candidate,
         normalizedQuery: normalizedQuery,
+        variantQueries: variantQueries,
         tokens: tokens,
+        distinctiveTokens: distinctiveTokens,
         wantsStreet: wantsStreet,
         categoryIntent: categoryIntent,
+        prefersNearbyQuery: prefersNearbyQuery,
         biasLat: biasLat,
         biasLng: biasLng,
       );
@@ -591,9 +990,12 @@ class AddressQueryNormalizer {
   static ({double score, bool isStrong})? _evaluateCandidate(
     Address address, {
     required String normalizedQuery,
+    required List<String> variantQueries,
     required List<String> tokens,
+    required List<String> distinctiveTokens,
     required bool wantsStreet,
     required CategorySearchIntent? categoryIntent,
+    required bool prefersNearbyQuery,
     double? biasLat,
     double? biasLng,
   }) {
@@ -611,7 +1013,9 @@ class AddressQueryNormalizer {
     final province = (address.province ?? '').toLowerCase();
     final postal = (address.postalCode ?? '').toLowerCase();
     final category = (address.category ?? '').toLowerCase();
-    final formatted = address.formattedAddress.toLowerCase();
+    final formatted = address.formattedAddress
+        .replaceAll(RegExp(r',\s*indonesia\s*$', caseSensitive: false), '')
+        .toLowerCase();
 
     final haystack = [
       street,
@@ -637,6 +1041,9 @@ class AddressQueryNormalizer {
     double score = 0;
     int exactMatches = 0;
     int fuzzyMatches = 0;
+    int distinctiveExact = 0;
+    int distinctiveFuzzy = 0;
+    int distinctiveInPoi = 0;
     final categoryMatched =
         categoryIntent != null &&
         category.isNotEmpty &&
@@ -647,14 +1054,17 @@ class AddressQueryNormalizer {
       int primaryMatches = 0;
 
       for (final token in tokens) {
+        final isDistinctive = distinctiveTokens.contains(token);
         double weight = 0;
         if (haystack.contains(token)) {
           weight = 1.0;
           exactMatches++;
+          if (isDistinctive) distinctiveExact++;
         } else {
           weight = _bestFuzzyWordMatch(token, haystackWords);
           if (weight > 0) {
             fuzzyMatches++;
+            if (isDistinctive) distinctiveFuzzy++;
           }
         }
 
@@ -665,23 +1075,34 @@ class AddressQueryNormalizer {
                 _containsOrFuzzy(poi, token) ||
                 _containsOrFuzzy(neighbourhood, token))) {
           primaryMatches++;
+          if (isDistinctive && poi.isNotEmpty && _containsOrFuzzy(poi, token)) {
+            distinctiveInPoi++;
+          }
         }
       }
 
       if (weightedMatched <= 0) {
-        if (categoryMatched) {
+        if (categoryMatched && distinctiveTokens.isEmpty) {
           score += 45.0;
-        } else if (categoryIntent != null && category.isNotEmpty) {
+        } else if (categoryIntent != null &&
+            category.isNotEmpty &&
+            distinctiveTokens.isEmpty) {
           score += 20.0;
         } else {
           return null;
         }
       } else if (categoryMatched) {
-        score += 25.0;
+        score += 24.0;
       }
 
-      score += (weightedMatched / tokens.length) * 60.0;
-      score += primaryMatches * 18.0;
+      score += (weightedMatched / tokens.length) * 65.0;
+      score += primaryMatches * 16.0;
+
+      if (distinctiveTokens.isNotEmpty) {
+        final dMatched = distinctiveExact + (distinctiveFuzzy * 0.75);
+        score += (dMatched / distinctiveTokens.length) * 75.0;
+        score += (distinctiveInPoi / distinctiveTokens.length) * 40.0;
+      }
 
       if (wantsStreet && street.isNotEmpty) {
         score += 20.0;
@@ -693,21 +1114,57 @@ class AddressQueryNormalizer {
 
     final primary = poi.isNotEmpty ? poi : street;
     if (primary.isNotEmpty && normalizedQuery.isNotEmpty) {
-      if (primary == normalizedQuery) {
-        score += 35.0;
+      if (primary == normalizedQuery || variantQueries.contains(primary)) {
+        score += 80.0;
       } else if (primary.startsWith(normalizedQuery) ||
-          normalizedQuery.contains(primary)) {
-        score += 20.0;
+          primary.contains(normalizedQuery) ||
+          variantQueries.any(
+            (v) => v.isNotEmpty && (primary.startsWith(v) || primary.contains(v)),
+          )) {
+        score += 45.0;
+      } else if (normalizedQuery.contains(primary)) {
+        score += 25.0;
       }
     }
 
-    if (street.isNotEmpty) score += 2.2;
-    if (poi.isNotEmpty) score += 2.2;
-    if (village.isNotEmpty) score += 2.2;
-    if (district.isNotEmpty) score += 2.2;
-    if (city.isNotEmpty) score += 2.2;
-    if (province.isNotEmpty) score += 2.2;
-    if (postal.isNotEmpty) score += 2.2;
+    // Prioritaskan entitas POI utama dan turunkan sub-fasilitas minor (ATM / halte / bank)
+    final osmHint = (address.osmHint ?? '').toLowerCase();
+    final isPrimaryEntityOsm =
+        osmHint.contains('amenity:university') ||
+        osmHint.contains('building:university') ||
+        osmHint.contains('amenity:hospital') ||
+        osmHint.contains('aeroway:aerodrome') ||
+        osmHint.contains('aeroway:terminal') ||
+        osmHint.contains('railway:station') ||
+        osmHint.contains('shop:mall') ||
+        osmHint.contains('tourism:hotel') ||
+        osmHint.contains('amenity:place_of_worship') ||
+        osmHint.contains('amenity:townhall');
+    if (isPrimaryEntityOsm &&
+        categoryIntent != null &&
+        !categoryIntent.isGenericQuery) {
+      score += 35.0;
+    }
+
+    final isMinorSubPoi = poi.isNotEmpty &&
+        (RegExp(r'^(?:atm|bank|halte|pos\s+|parkir|lounge|toilet|pintu|gerbang)\b')
+                .hasMatch(poi) ||
+            osmHint.contains('amenity:atm') ||
+            osmHint.contains('highway:bus_stop'));
+    if (categoryIntent != null &&
+        !categoryIntent.isGenericQuery &&
+        isMinorSubPoi &&
+        !RegExp(r'\b(atm|bank|halte|bus|parkir)\b').hasMatch(normalizedQuery)) {
+      score -= 80.0;
+    }
+
+    if (street.isNotEmpty) score += 2.0;
+    if (poi.isNotEmpty) score += 2.0;
+    if (village.isNotEmpty) score += 2.0;
+    if (district.isNotEmpty) score += 2.0;
+    if (city.isNotEmpty) score += 2.0;
+    if (province.isNotEmpty) score += 2.0;
+    if (postal.isNotEmpty) score += 2.0;
 
     final country = (address.country ?? '').toLowerCase();
     if (country.isEmpty || country.contains('indonesia')) {
@@ -723,14 +1180,27 @@ class AddressQueryNormalizer {
         address.latitude,
         address.longitude,
       );
-      score += 15.0 / (1.0 + (distKm / 15.0));
+      var proxScale = prefersNearbyQuery ? 25.0 : 12.0;
+      if (distinctiveTokens.isNotEmpty && !prefersNearbyQuery) {
+        final dRatio =
+            (distinctiveExact + distinctiveFuzzy) / distinctiveTokens.length;
+        proxScale *= math.min(1.0, dRatio);
+      }
+      score += proxScale / (1.0 + (distKm / 15.0));
     }
 
-    final isStrong =
-        categoryMatched ||
-        exactMatches > 0 ||
-        (fuzzyMatches > 0 && tokens.length <= 2) ||
-        (fuzzyMatches / math.max(1, tokens.length) >= 0.5);
+    final bool isStrong;
+    if (distinctiveTokens.isNotEmpty) {
+      final dHits = distinctiveExact + distinctiveFuzzy;
+      isStrong =
+          distinctiveExact > 0 || (dHits / distinctiveTokens.length >= 0.5);
+    } else {
+      isStrong =
+          categoryMatched ||
+          exactMatches > 0 ||
+          (fuzzyMatches > 0 && tokens.length <= 2) ||
+          (fuzzyMatches / math.max(1, tokens.length) >= 0.5);
+    }
 
     return (score: score, isStrong: isStrong);
   }
@@ -739,12 +1209,12 @@ class AddressQueryNormalizer {
     final len = token.length;
     if (len < 3) return 0.0;
 
-    final maxDist = len >= 7 ? 2 : (len >= 4 ? 1 : 0);
+    final maxDist = len >= 8 ? 2 : (len >= 4 ? 1 : 0);
     double best = 0.0;
 
     for (final word in words) {
       if (word.isEmpty) continue;
-      if (word.startsWith(token) || token.startsWith(word)) {
+      if (word.startsWith(token) || (word.length >= 3 && token.startsWith(word))) {
         best = math.max(best, 0.85);
         continue;
       }

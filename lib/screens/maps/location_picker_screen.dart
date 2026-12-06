@@ -62,6 +62,7 @@ class LocationPickerScreen extends StatefulWidget {
   final String title;
   final LocationRepository? locationRepository;
   final bool openManualFallbackOnStart;
+  final bool mapOnly;
 
   const LocationPickerScreen({
     super.key,
@@ -70,6 +71,7 @@ class LocationPickerScreen extends StatefulWidget {
     this.title = 'Set lokasi penjemputan',
     this.locationRepository,
     this.openManualFallbackOnStart = false,
+    this.mapOnly = false,
   });
 
   @override
@@ -110,78 +112,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   bool _searchNetworkError = false;
   String _searchErrorMessage = '';
   Timer? _debounce;
-
-  // Curated popular POIs for instant responsive matching
-  static final List<Address> _knownPOIs = [
-    Address(
-      formattedAddress:
-          'Gerbang Masuk Utama, Jl. Semolowaru No.45, Menur Pumpungan, Kec. Sukolilo, Surabaya, Jawa Timur 60118',
-      poiName: 'Universitas 17 Agustus 1945 Surabaya',
-      streetName: 'Jl. Semolowaru No.45',
-      village: 'Menur Pumpungan',
-      district: 'Sukolilo',
-      city: 'Surabaya',
-      province: 'Jawa Timur',
-      postalCode: '60118',
-      country: 'Indonesia',
-      latitude: -7.298285,
-      longitude: 112.767175,
-      locationSource: 'preset_poi',
-      category: 'KAMPUS / INSTANSI',
-      addressDetail: 'Di depan Pos Satpam Gerbang Utama',
-    ),
-    Address(
-      formattedAddress:
-          'Kampus ITS Sukolilo, Jl. Raya ITS, Keputih, Kec. Sukolilo, Surabaya, Jawa Timur 60111',
-      poiName: 'Institut Teknologi Sepuluh Nopember (ITS)',
-      streetName: 'Jl. Raya ITS',
-      village: 'Keputih',
-      district: 'Sukolilo',
-      city: 'Surabaya',
-      province: 'Jawa Timur',
-      postalCode: '60111',
-      country: 'Indonesia',
-      latitude: -7.282356,
-      longitude: 112.794445,
-      locationSource: 'preset_poi',
-      category: 'KAMPUS / INSTANSI',
-      addressDetail: 'Gerbang Utama Bundaran ITS',
-    ),
-    Address(
-      formattedAddress:
-          'Kampus B UNAIR, Jl. Airlangga No.4-6, Airlangga, Kec. Gubeng, Surabaya, Jawa Timur 60286',
-      poiName: 'Universitas Airlangga (UNAIR)',
-      streetName: 'Jl. Airlangga No.4-6',
-      village: 'Airlangga',
-      district: 'Gubeng',
-      city: 'Surabaya',
-      province: 'Jawa Timur',
-      postalCode: '60286',
-      country: 'Indonesia',
-      latitude: -7.268754,
-      longitude: 112.759324,
-      locationSource: 'preset_poi',
-      category: 'KAMPUS / INSTANSI',
-      addressDetail: 'Lobby Gedung Rektorat Kampus B',
-    ),
-    Address(
-      formattedAddress:
-          'Kampus Ketintang, Jl. Ketintang, Ketintang, Kec. Gayungan, Surabaya, Jawa Timur 60231',
-      poiName: 'Universitas Negeri Surabaya (UNESA)',
-      streetName: 'Jl. Ketintang',
-      village: 'Ketintang',
-      district: 'Gayungan',
-      city: 'Surabaya',
-      province: 'Jawa Timur',
-      postalCode: '60231',
-      country: 'Indonesia',
-      latitude: -7.311756,
-      longitude: 112.727891,
-      locationSource: 'preset_poi',
-      category: 'KAMPUS / INSTANSI',
-      addressDetail: 'Gerbang Ketintang Depan Pos Satpam',
-    ),
-  ];
+  int _searchSequence = 0;
 
   @override
   void initState() {
@@ -200,6 +131,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         _benchmarkNote = widget.initialAddress!.addressDetail!.trim();
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         if (widget.initialAddress!.streetName == null &&
             widget.initialAddress!.poiName == null) {
           _updateAddressFromMap(showErrorOnFailure: false);
@@ -208,13 +140,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         }
       });
     } else {
-      // Default to UNTAG Surabaya area as showcased in screenshot
-      final untagPreset = _knownPOIs.first;
-      _currentCenter = LatLng(untagPreset.latitude, untagPreset.longitude);
-      _currentAddress = untagPreset;
-      _searchController.text = 'universitas 17 agustus 1945 surabaya';
+      _currentCenter = const LatLng(
+        MapConfig.defaultLatitude,
+        MapConfig.defaultLongitude,
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _matchRajaOngkir(_currentAddress, _currentCenter);
+        if (mounted) {
+          _updateAddressFromMap(showErrorOnFailure: false);
+        }
       });
     }
 
@@ -241,6 +174,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   // ── POI & Address Helpers (POI-First Architecture) ───────────────
 
   String _getPoiName(Address address) {
+    if (address.poiName != null && address.poiName!.trim().isNotEmpty) {
+      return address.poiName!.trim();
+    }
     if (address.streetName != null && address.streetName!.trim().isNotEmpty) {
       if (address.houseNumber != null &&
           address.houseNumber!.trim().isNotEmpty &&
@@ -248,9 +184,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         return '${address.streetName} No. ${address.houseNumber}';
       }
       return address.streetName!;
-    }
-    if (address.poiName != null && address.poiName!.trim().isNotEmpty) {
-      return address.poiName!.trim();
     }
     final raw = address.formattedAddress.trim();
     if (raw.isNotEmpty) {
@@ -333,12 +266,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
+    final seq = ++_searchSequence;
 
     if (query.trim().isEmpty) {
       setState(() {
         _searchResults = [];
         _approximateResults = [];
         _showResults = false;
+        _isSearching = false;
         _searchNetworkError = false;
         _searchErrorMessage = '';
       });
@@ -346,6 +281,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     }
 
     _debounce = Timer(MapConfig.searchDebounceDuration, () async {
+      if (!mounted || seq != _searchSequence) return;
       setState(() {
         _isSearching = true;
         _searchNetworkError = false;
@@ -354,64 +290,39 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       });
 
       try {
-        final queryClean = query.trim().toLowerCase();
-        final normalizedClean =
-            AddressQueryNormalizer.normalize(query).toLowerCase();
-
-        // 1. Check instant known POI matches only when query specifically references POI name
-        final matchedPresets = _knownPOIs.where((p) {
-          final pName = (p.poiName ?? '').toLowerCase();
-          return pName.contains(queryClean) ||
-              (normalizedClean.isNotEmpty && pName.contains(normalizedClean));
-        }).toList();
-
-        // 2. Query multi-provider geocoding repository (Photon + Backend + Nominatim)
-        List<Address> results = await _locationRepository.searchAddress(
+        final results = await _locationRepository.searchAddress(
           query.trim(),
           latitude: _currentCenter.latitude,
           longitude: _currentCenter.longitude,
           limit: 8,
-          minResults: 4,
+          minResults: 3,
         );
 
-        final combined = <Address>[...results];
-        for (final preset in matchedPresets) {
-          if (!combined.any(
-            (c) =>
-                c.formattedAddress.toLowerCase() ==
-                preset.formattedAddress.toLowerCase(),
-          )) {
-            combined.insert(0, preset);
+        if (!mounted || seq != _searchSequence) return;
+        final isNetErr = _locationRepository.lastSearchHadNetworkError;
+        setState(() {
+          _searchResults = results;
+          _approximateResults = results.isEmpty
+              ? _locationRepository.lastApproximateSuggestions
+              : const [];
+          _isSearching = false;
+          _searchNetworkError = isNetErr && results.isEmpty;
+          if (results.isEmpty) {
+            _searchErrorMessage = isNetErr
+                ? 'Koneksi internet terputus. Periksa jaringan Anda atau tandai titik lokasi secara manual di peta.'
+                : 'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
           }
-        }
-
-        if (mounted) {
-          final isNetErr = _locationRepository.lastSearchHadNetworkError;
-          setState(() {
-            _searchResults = combined;
-            _approximateResults = combined.isEmpty
-                ? _locationRepository.lastApproximateSuggestions
-                : const [];
-            _isSearching = false;
-            _searchNetworkError = isNetErr && combined.isEmpty;
-            if (combined.isEmpty) {
-              _searchErrorMessage = isNetErr
-                  ? 'Koneksi internet terputus. Periksa jaringan Anda atau tandai titik lokasi secara manual di peta.'
-                  : 'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
-            }
-          });
-        }
+        });
       } catch (e) {
-        if (mounted) {
-          setState(() {
-            _searchResults = [];
-            _approximateResults = [];
-            _isSearching = false;
-            _searchNetworkError = true;
-            _searchErrorMessage =
-                'Koneksi gagal saat mencari alamat. Kamu bisa menentukan titik lokasi langsung pada peta.';
-          });
-        }
+        if (!mounted || seq != _searchSequence) return;
+        setState(() {
+          _searchResults = [];
+          _approximateResults = [];
+          _isSearching = false;
+          _searchNetworkError = true;
+          _searchErrorMessage =
+              'Koneksi gagal saat mencari alamat. Kamu bisa menentukan titik lokasi langsung pada peta.';
+        });
       }
     });
   }
@@ -449,13 +360,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
       if (address.addressDetail != null && address.addressDetail!.isNotEmpty) {
         _benchmarkNote = address.addressDetail!;
-      } else if (address.poiName != null) {
-        final lower = address.poiName!.toLowerCase();
-        if (lower.contains('untag') || lower.contains('17 agustus')) {
-          _benchmarkNote = 'Di depan Pos Satpam Gerbang Utama';
-        } else {
-          _benchmarkNote = 'Di depan Gerbang / Lobby Utama';
-        }
       }
     });
     _mapController.move(_currentCenter, MapConfig.searchResultZoom);
@@ -463,11 +367,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   void _clearSearch() {
+    _debounce?.cancel();
+    _searchSequence++;
     _searchController.clear();
     setState(() {
       _searchResults = [];
       _approximateResults = [];
       _showResults = false;
+      _isSearching = false;
       _searchNetworkError = false;
       _searchErrorMessage = '';
     });
@@ -523,22 +430,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     });
 
     try {
-      // Check if near known POI (e.g. UNTAG Surabaya)
-      Address? matchedPreset;
-      for (final p in _knownPOIs) {
-        final dLat = (p.latitude - _currentCenter.latitude).abs();
-        final dLng = (p.longitude - _currentCenter.longitude).abs();
-        if (dLat < 0.002 && dLng < 0.002) {
-          matchedPreset = p;
-          break;
-        }
-      }
-
-      final address = matchedPreset ??
-          await _locationRepository.reverseGeocode(
-            _currentCenter.latitude,
-            _currentCenter.longitude,
-          );
+      final address = await _locationRepository.reverseGeocode(
+        _currentCenter.latitude,
+        _currentCenter.longitude,
+      );
 
       if (address != null && mounted) {
         setState(() {
@@ -1488,9 +1383,23 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                           fontSize: 11.5,
                                           color: Color(0xFF64748B),
                                         ),
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
+                                      if (AddressQueryNormalizer
+                                          .hasValidCoordinates(
+                                        address.latitude,
+                                        address.longitude,
+                                      )) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${address.latitude.toStringAsFixed(5)}, ${address.longitude.toStringAsFixed(5)}',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            color: Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -1647,31 +1556,33 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: _openManualAddressSheet,
-                                icon: const Icon(
-                                  Icons.edit_location_alt_outlined,
-                                  size: 16,
-                                ),
-                                label: const Text(
-                                  'Isi Manual',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFFF5A00),
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
+                            if (!widget.mapOnly) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: _openManualAddressSheet,
+                                  icon: const Icon(
+                                    Icons.edit_location_alt_outlined,
+                                    size: 16,
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                                  label: const Text(
+                                    'Isi Manual',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFFF5A00),
+                                    foregroundColor: Colors.white,
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ],
@@ -1872,9 +1783,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                if (_hasUnidentifiedRoad ||
-                                    (_currentAddress?.isManualAddress ??
-                                        false)) ...[
+                                if (!widget.mapOnly &&
+                                    (_hasUnidentifiedRoad ||
+                                        (_currentAddress?.isManualAddress ??
+                                            false))) ...[
                                   const SizedBox(height: 6),
                                   GestureDetector(
                                     onTap: _openManualAddressSheet,
@@ -1913,69 +1825,71 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  if (!widget.mapOnly) ...[
+                    const SizedBox(height: 12),
 
-                  // Patokan (opsional) Card
-                  InkWell(
-                    onTap: _openEditBenchmarkSheet,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.edit_note_rounded,
-                            size: 22,
-                            color: Color(0xFF4B5563),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Patokan (opsional)',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFF111827),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _benchmarkNote.isNotEmpty
-                                      ? _benchmarkNote
-                                      : 'Contoh: Di depan Pos Satpam Gerbang Utama',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: _benchmarkNote.isNotEmpty
-                                        ? const Color(0xFF374151)
-                                        : const Color(0xFF6B7280),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                    // Patokan (opsional) Card
+                    InkWell(
+                      onTap: _openEditBenchmarkSheet,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.edit_note_rounded,
+                              size: 22,
+                              color: Color(0xFF4B5563),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: Color(0xFF6B7280),
-                            size: 20,
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Patokan (opsional)',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF111827),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _benchmarkNote.isNotEmpty
+                                        ? _benchmarkNote
+                                        : 'Contoh: Di depan Pos Satpam Gerbang Utama',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: _benchmarkNote.isNotEmpty
+                                          ? const Color(0xFF374151)
+                                          : const Color(0xFF6B7280),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: Color(0xFF6B7280),
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 16),
 
                   // Primary CTA Button ("Lanjut" — Solid Orange)

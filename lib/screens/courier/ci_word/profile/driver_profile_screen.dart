@@ -356,6 +356,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                             surfaceColor: surfaceColor,
                             borderColor: borderColor,
                             textMain: textMain,
+                            textMuted: textMuted,
                           ),
                           const SizedBox(height: 20),
                           _buildSectionHeader('Pengaturan Aplikasi', textMain),
@@ -1201,147 +1202,113 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     required Color surfaceColor,
     required Color borderColor,
     required Color textMain,
+    required Color textMuted,
   }) {
     final user = _profileData?['user'] as Map<String, dynamic>?;
-    final navItems = [
-      {
-        'icon': CourierIconKind.motorcycle,
-        'label': 'Info Kendaraan',
-        'key': const Key('driver_profile_vehicle_grid'),
-      },
-      {
-        'icon': CourierIconKind.securityShield,
-        'label': 'Keamanan Akun',
-      },
-      {
-        'icon': CourierIconKind.rateApp,
-        'label': 'Rating & Ulasan',
-        'key': const Key('driver_profile_rating_row'),
-      },
-      {
-        'icon': CourierIconKind.receiptHistory,
-        'label': 'Riwayat Order',
-      },
-      {
-        'icon': CourierIconKind.settingsGear,
-        'label': 'Pengaturan',
-      },
-      {
-        'icon': CourierIconKind.helpCenter,
-        'label': 'Pusat Bantuan',
-      },
-    ];
+    final stats = _profileData?['stats'];
+    final rawCount = stats?['rating_count'] ?? stats?['total_ratings'] ?? 0;
+    final ratingCount = rawCount is num
+        ? rawCount.toInt()
+        : (int.tryParse(rawCount.toString()) ?? 0);
+    final rawRating = stats?['rating'] ?? stats?['rating_avg'];
+    final ratingValue = ratingCount > 0 && rawRating != null
+        ? '$rawRating ★ ($ratingCount)'
+        : 'Belum ada ulasan';
 
     return Container(
       decoration: _groupedCardDecoration(surfaceColor, borderColor),
       clipBehavior: Clip.antiAlias,
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisExtent: 90,
-          crossAxisSpacing: 0,
-          mainAxisSpacing: 0,
-        ),
-        itemCount: navItems.length,
-        itemBuilder: (context, index) {
-          final item = navItems[index];
-          final label = item['label'] as String;
-          return Container(
-            key: item['key'] as Key?,
-            decoration: BoxDecoration(
-              border: Border(
-                right: BorderSide(
-                  color: index % 3 != 2
-                      ? borderColor.withValues(alpha: 0.7)
-                      : Colors.transparent,
+      child: Column(
+        children: [
+          _buildListItem(
+            iconKind: CourierIconKind.securityShield,
+            label: 'Keamanan Akun',
+            value: '',
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AccountSecurityScreen(
+                    initialUserData: user,
+                  ),
                 ),
-                bottom: BorderSide(
-                  color: index < 3
-                      ? borderColor.withValues(alpha: 0.7)
-                      : Colors.transparent,
+              );
+            },
+          ),
+          _buildListItem(
+            itemKey: const Key('driver_profile_rating_row'),
+            iconKind: CourierIconKind.rateApp,
+            label: 'Rating & Ulasan',
+            value: ratingValue,
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DriverReviewsScreen(),
                 ),
-              ),
-            ),
-            child: InkWell(
-              onTap: () {
-                if (label == 'Info Kendaraan') {
-                  _openAccountInfo();
-                } else if (label == 'Keamanan Akun') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AccountSecurityScreen(
-                        initialUserData: user,
-                      ),
-                    ),
-                  );
-                } else if (label == 'Rating & Ulasan') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DriverReviewsScreen(),
-                    ),
-                  ).then((_) => _loadProfile());
-                } else if (label == 'Riwayat Order') {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DriverShipmentScreen(),
-                    ),
-                  );
-                } else if (label == 'Pengaturan') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DriverSettingsScreen(),
-                    ),
-                  );
-                } else if (label == 'Pusat Bantuan') {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const DriverHelpScreen(),
-                    ),
-                  );
-                }
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 10,
+              ).then((_) => _loadProfile());
+            },
+          ),
+          _buildListItem(
+            iconKind: CourierIconKind.receiptHistory,
+            label: 'Riwayat Order',
+            value: '',
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: true,
+            onTap: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DriverShipmentScreen(),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CityCourierCustomIcon(
-                      item['icon'] as CourierIconKind,
-                      size: 34,
-                    ),
-                    const SizedBox(height: 8),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: AppTypography.caption.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isDarkMode
-                              ? Colors.white.withValues(alpha: 0.9)
-                              : textMain,
-                        ),
-                      ),
-                    ),
-                  ],
+              );
+            },
+          ),
+          _buildListItem(
+            iconKind: CourierIconKind.settingsGear,
+            label: 'Pengaturan',
+            value: '',
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: true,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DriverSettingsScreen(),
                 ),
-              ),
-            ),
-          );
-        },
+              );
+            },
+          ),
+          _buildListItem(
+            iconKind: CourierIconKind.helpCenter,
+            label: 'Pusat Bantuan',
+            value: '',
+            borderColor: borderColor,
+            textMain: textMain,
+            textMuted: textMuted,
+            showBorder: false,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DriverHelpScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -1376,23 +1343,6 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             textMain: textMain,
             textMuted: textMuted,
             showBorder: true,
-          ),
-          _buildListItem(
-            iconKind: CourierIconKind.notification,
-            label: 'Notifikasi',
-            value: '',
-            borderColor: borderColor,
-            textMain: textMain,
-            textMuted: textMuted,
-            showBorder: true,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const DriverSettingsScreen(),
-                ),
-              );
-            },
           ),
           _buildListItem(
             iconKind: CourierIconKind.clearCache,
@@ -1533,6 +1483,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
   }
 
   Widget _buildListItem({
+    Key? itemKey,
     required CourierIconKind iconKind,
     required String label,
     required String value,
@@ -1544,6 +1495,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     VoidCallback? onTap,
   }) {
     return Material(
+      key: itemKey,
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,

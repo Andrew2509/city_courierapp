@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre/maplibre.dart' as ml;
+import '../../services/maps/location_repository.dart';
 import '../../services/shipping/map_service.dart';
 
 class DropPointPickerScreen extends StatefulWidget {
@@ -17,6 +16,7 @@ class DropPointPickerScreen extends StatefulWidget {
 }
 
 class _DropPointPickerScreenState extends State<DropPointPickerScreen> {
+  final LocationRepository _locationRepository = LocationRepository();
   ml.MapController? _mapController;
   LatLng _selectedLocation = const LatLng(-6.2000, 106.8166); // Default Jakarta
   String _address = 'Mencari alamat...';
@@ -31,6 +31,12 @@ class _DropPointPickerScreenState extends State<DropPointPickerScreen> {
     } else {
       _determinePosition();
     }
+  }
+
+  @override
+  void dispose() {
+    _locationRepository.dispose();
+    super.dispose();
   }
 
   void _handleMapEvent(ml.MapEvent event) {
@@ -91,23 +97,18 @@ class _DropPointPickerScreenState extends State<DropPointPickerScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${location.latitude}&lon=${location.longitude}&zoom=18',
-      );
-
-      final response = await http.get(
-        url,
-        headers: {'User-Agent': 'CityCourierApp'},
+      final address = await _locationRepository.reverseGeocode(
+        location.latitude,
+        location.longitude,
       );
 
       if (!mounted) return;
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        setState(() {
-          _address = data['display_name'] ?? 'Alamat tidak ditemukan';
-          _isLoading = false;
-        });
-      }
+      setState(() {
+        _address = (address != null && address.formattedAddress.isNotEmpty)
+            ? address.formattedAddress
+            : 'Alamat tidak ditemukan';
+        _isLoading = false;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {

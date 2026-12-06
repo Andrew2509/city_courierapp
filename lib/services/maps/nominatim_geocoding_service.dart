@@ -142,6 +142,14 @@ class NominatimGeocodingService implements GeocodingService {
         addressDetails['clinic'] ??
         addressDetails['townhall'] ??
         addressDetails['government'] ??
+        addressDetails['aeroway'] ??
+        addressDetails['tourism'] ??
+        addressDetails['leisure'] ??
+        addressDetails['railway'] ??
+        addressDetails['mall'] ??
+        addressDetails['retail'] ??
+        addressDetails['commercial'] ??
+        addressDetails['place_of_worship'] ??
         addressDetails['amenity'] ??
         addressDetails['building'] ??
         addressDetails['shop'] ??
@@ -161,9 +169,11 @@ class NominatimGeocodingService implements GeocodingService {
       }
     }
 
+    final osmClass = (data['class'] ?? '').toString().toLowerCase();
+    final osmTypeTag = (data['type'] ?? '').toString().toLowerCase();
     final category = AddressQueryNormalizer.detectCategory(
       poiName,
-      '${data['type'] ?? ''} ${data['class'] ?? ''}',
+      '$osmTypeTag $osmClass',
     );
 
     return Address(
@@ -185,6 +195,7 @@ class NominatimGeocodingService implements GeocodingService {
       locationSource: 'provider',
       poiName: poiName,
       category: category,
+      osmHint: '$osmClass:$osmTypeTag',
     );
   }
 }

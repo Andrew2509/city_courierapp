@@ -1,9 +1,19 @@
 import 'package:flutter/material.dart';
-import '../shipping/select_region_screen.dart';
+import '../../../data/models/address_model.dart';
+import '../../../services/shipping/rajaongkir_matcher_service.dart';
+import '../../maps/location_picker_screen.dart';
 import 'estimation_result_screen.dart';
 
 class CekOngkirScreen extends StatefulWidget {
-  const CekOngkirScreen({super.key});
+  final Future<LocationPickerResult?> Function(
+    bool isSender,
+    Address? initialAddress,
+  )? onPickLocation;
+
+  const CekOngkirScreen({
+    super.key,
+    this.onPickLocation,
+  });
 
   @override
   State<CekOngkirScreen> createState() => _CekOngkirScreenState();
@@ -15,14 +25,20 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   final TextEditingController _lengthController = TextEditingController();
   final TextEditingController _widthController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
-  
+
   String? _senderLoc;
+  String? _senderSubLoc;
   String? _receiverLoc;
+  String? _receiverSubLoc;
   String? _senderId;
   String? _receiverId;
+  Address? _senderAddress;
+  Address? _receiverAddress;
   List<String> _senderFallbackIds = [];
   List<String> _receiverFallbackIds = [];
-  
+  bool _resolvingSender = false;
+  bool _resolvingReceiver = false;
+
   double _volumeWeight = 0.0;
 
   double _parseDecimal(String raw) {
@@ -33,9 +49,13 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   List<String> _extractCandidateIds(Map<String, dynamic> result) {
     final candidates = <String>[];
     for (final key in const [
+      'rajaongkir_subdistrict_id',
+      'rajaongkir_region_id',
       'kecamatan_id',
       'subdistrict_id',
+      'district_id',
       'kelurahan_id',
+      'rajaongkir_city_id',
       'kabupaten_id',
       'city_id',
     ]) {
@@ -45,6 +65,123 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
       }
     }
     return candidates;
+  }
+
+  String _formatRegionLabel(
+    LocationPickerResult picked,
+    Map<String, dynamic>? match,
+  ) {
+    final district = (match?['district_name'] ??
+            match?['kecamatan_name'] ??
+            picked.district ??
+            '')
+        .toString()
+        .trim();
+    final city = (match?['city_name'] ??
+            match?['kabupaten_name'] ??
+            picked.city ??
+            '')
+        .toString()
+        .trim();
+
+    if (district.isNotEmpty && city.isNotEmpty && district != city) {
+      return '$district, $city';
+    }
+    if (district.isNotEmpty) return district;
+    if (city.isNotEmpty) return city;
+    final formatted = picked.formattedAddress.trim();
+    return formatted.isNotEmpty ? formatted : 'Lokasi Peta';
+  }
+
+  Future<void> _pickLocationFromMap({required bool isSender}) async {
+    final initial = isSender ? _senderAddress : _receiverAddress;
+    final LocationPickerResult? picked;
+    if (widget.onPickLocation != null) {
+      picked = await widget.onPickLocation!(isSender, initial);
+    } else {
+      picked = await Navigator.push<LocationPickerResult>(
+        context,
+        MaterialPageRoute(
+          builder: (context) => LocationPickerScreen(
+            initialAddress: initial,
+            title: isSender ? 'Pilih Lokasi Pengirim' : 'Pilih Lokasi Penerima',
+            mapOnly: true,
+          ),
+        ),
+      );
+    }
+
+    if (!mounted || picked == null) return;
+
+    Map<String, dynamic>? match = picked.rajaOngkirMatch;
+    List<String> candidates =
+        match != null ? _extractCandidateIds(match) : <String>[];
+
+    if (candidates.isEmpty) {
+      setState(() {
+        if (isSender) {
+          _resolvingSender = true;
+        } else {
+          _resolvingReceiver = true;
+        }
+      });
+      try {
+        final resolved = await RajaOngkirMatcherService.match(
+          latitude: picked.latitude,
+          longitude: picked.longitude,
+          fullAddress: picked.formattedAddress,
+          village: picked.village,
+          district: picked.district,
+          city: picked.city,
+          province: picked.province,
+          postalCode: picked.postalCode,
+        );
+        if (resolved['matched'] == true) {
+          match = resolved;
+          candidates = _extractCandidateIds(resolved);
+        }
+      } catch (_) {
+        // Handled cleanly below when candidates remain empty
+      }
+    }
+
+    if (!mounted) return;
+
+    final regionLabel = _formatRegionLabel(picked, match);
+    final mapDetail = (picked.poiName?.trim().isNotEmpty == true)
+        ? '${picked.poiName!.trim()} • ${picked.formattedAddress}'
+        : picked.formattedAddress;
+
+    setState(() {
+      if (isSender) {
+        _resolvingSender = false;
+        _senderAddress = picked;
+        _senderLoc = regionLabel;
+        _senderSubLoc = mapDetail;
+        _senderId = candidates.isNotEmpty ? candidates.first : '';
+        _senderFallbackIds =
+            candidates.length > 1 ? candidates.sublist(1) : [];
+      } else {
+        _resolvingReceiver = false;
+        _receiverAddress = picked;
+        _receiverLoc = regionLabel;
+        _receiverSubLoc = mapDetail;
+        _receiverId = candidates.isNotEmpty ? candidates.first : '';
+        _receiverFallbackIds =
+            candidates.length > 1 ? candidates.sublist(1) : [];
+      }
+    });
+
+    if (candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Wilayah RajaOngkir belum terdeteksi pada titik ini. Silakan geser pin pada peta.',
+          ),
+          backgroundColor: Color(0xFFD97706),
+        ),
+      );
+    }
   }
 
   @override
@@ -170,46 +307,22 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
         children: [
           _buildLocationInput(
             label: 'Lokasi Pengirim',
-            placeholder: _senderLoc ?? 'Pilih lokasi asal',
+            placeholder: _senderLoc ?? 'Pilih lokasi asal di peta',
+            subDetail: _senderSubLoc,
+            isMatched: (_senderId ?? '').isNotEmpty,
+            isLoading: _resolvingSender,
             icon: Icons.location_on_outlined,
-            onTap: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SelectRegionScreen()),
-              );
-              if (!mounted) return;
-              if (result != null && result is Map<String, dynamic>) {
-                final String newLoc = result['kecamatan_name'] ?? result['kabupaten_name'] ?? result['city_name'] ?? 'Lokasi';
-                final candidates = _extractCandidateIds(result);
-                setState(() {
-                  _senderLoc = newLoc;
-                  _senderId = candidates.isNotEmpty ? candidates.first : '';
-                  _senderFallbackIds = candidates.length > 1 ? candidates.sublist(1) : [];
-                });
-              }
-            },
+            onTap: () => _pickLocationFromMap(isSender: true),
           ),
           const SizedBox(height: 16),
           _buildLocationInput(
             label: 'Lokasi Penerima',
-            placeholder: _receiverLoc ?? 'Pilih lokasi tujuan',
+            placeholder: _receiverLoc ?? 'Pilih lokasi tujuan di peta',
+            subDetail: _receiverSubLoc,
+            isMatched: (_receiverId ?? '').isNotEmpty,
+            isLoading: _resolvingReceiver,
             icon: Icons.my_location_outlined,
-            onTap: () async {
-              final result = await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const SelectRegionScreen()),
-              );
-              if (!mounted) return;
-              if (result != null && result is Map<String, dynamic>) {
-                final String newLoc = result['kecamatan_name'] ?? result['kabupaten_name'] ?? result['city_name'] ?? 'Lokasi';
-                final candidates = _extractCandidateIds(result);
-                setState(() {
-                  _receiverLoc = newLoc;
-                  _receiverId = candidates.isNotEmpty ? candidates.first : '';
-                  _receiverFallbackIds = candidates.length > 1 ? candidates.sublist(1) : [];
-                });
-              }
-            },
+            onTap: () => _pickLocationFromMap(isSender: false),
           ),
           const SizedBox(height: 16),
           _buildLabel('Berat Barang (Kg)'),
@@ -335,42 +448,93 @@ class _CekOngkirScreenState extends State<CekOngkirScreen> {
   Widget _buildLocationInput({
     required String label,
     required String placeholder,
+    String? subDetail,
+    bool isMatched = false,
+    bool isLoading = false,
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final isPlaceholder =
+        placeholder == 'Pilih lokasi asal di peta' ||
+        placeholder == 'Pilih lokasi tujuan di peta';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildLabel(label),
         const SizedBox(height: 6),
         InkWell(
-          onTap: onTap,
+          onTap: isLoading ? null : onTap,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: isDarkMode ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+              color: isDarkMode
+                  ? const Color(0xFF1E293B).withValues(alpha: 0.5)
+                  : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isDarkMode ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                color: isMatched
+                    ? const Color(0xFF16A34A).withValues(alpha: 0.45)
+                    : (isDarkMode
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9)),
               ),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: Colors.grey.shade400),
+                Icon(
+                  icon,
+                  size: 20,
+                  color: isMatched
+                      ? const Color(0xFFEC5B13)
+                      : Colors.grey.shade400,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    placeholder,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: (placeholder == 'Pilih lokasi asal' || placeholder == 'Pilih lokasi tujuan') 
-                          ? Colors.grey.shade400 
-                          : (isDarkMode ? Colors.white : Colors.black87),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        placeholder,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: isPlaceholder
+                              ? FontWeight.normal
+                              : FontWeight.w600,
+                          color: isPlaceholder
+                              ? Colors.grey.shade400
+                              : (isDarkMode ? Colors.white : Colors.black87),
+                        ),
+                      ),
+                      if (subDetail != null && subDetail.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subDetail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDarkMode
+                                ? Colors.grey.shade400
+                                : Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, size: 16, color: Colors.grey),
+                if (isLoading)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFEC5B13),
+                    ),
+                  )
+                else
+                  const Icon(Icons.map_outlined, size: 18, color: Color(0xFFEC5B13)),
               ],
             ),
           ),

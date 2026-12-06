@@ -29,6 +29,7 @@ class AddressSearchProvider extends ChangeNotifier {
   String _currentQuery = '';
   double? _lastLatitude;
   double? _lastLongitude;
+  int _searchSequence = 0;
 
   void searchAddress(
     String query, {
@@ -48,6 +49,7 @@ class AddressSearchProvider extends ChangeNotifier {
     _lastLongitude = longitude;
 
     if (_debounce?.isActive ?? false) _debounce!.cancel();
+    final seq = ++_searchSequence;
 
     if (trimmed.length < MapConfig.minSearchCharacters) {
       _searchResults = [];
@@ -60,6 +62,7 @@ class AddressSearchProvider extends ChangeNotifier {
     }
 
     _debounce = Timer(MapConfig.searchDebounceDuration, () async {
+      if (seq != _searchSequence) return;
       _isLoading = true;
       _errorMessage = null;
       _isNetworkError = false;
@@ -73,6 +76,7 @@ class AddressSearchProvider extends ChangeNotifier {
           limit: 8,
           minResults: 3,
         );
+        if (seq != _searchSequence) return;
 
         _searchResults = results;
         _approximateResults = _searchResults.isEmpty
@@ -89,20 +93,24 @@ class AddressSearchProvider extends ChangeNotifier {
               : 'Alamat belum ditemukan? Kamu bisa menentukan titik lokasi langsung pada peta.';
         }
       } catch (e) {
+        if (seq != _searchSequence) return;
         _searchResults = [];
         _approximateResults = [];
         _isNetworkError = true;
         _errorMessage =
             'Koneksi gagal saat mencari alamat. Periksa internet Anda atau pilih lokasi di peta.';
       } finally {
-        _isLoading = false;
-        notifyListeners();
+        if (seq == _searchSequence) {
+          _isLoading = false;
+          notifyListeners();
+        }
       }
     });
   }
 
   void clearSearch() {
     _debounce?.cancel();
+    _searchSequence++;
     _currentQuery = '';
     _searchResults = [];
     _approximateResults = [];

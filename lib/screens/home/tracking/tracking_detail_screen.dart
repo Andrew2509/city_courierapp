@@ -59,6 +59,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
 
   shipping_route.RouteModel? _route;
   Timer? _pollingTimer;
+  final LocationRepository _locationRepository = LocationRepository();
   String _lastUpdatedTime = '';
 
   String get _resi =>
@@ -79,6 +80,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
   @override
   void dispose() {
     _pollingTimer?.cancel();
+    _locationRepository.dispose();
     super.dispose();
   }
 
@@ -299,7 +301,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
 
     if (!needsOrigin && !needsDest) return;
 
-    final repo = LocationRepository();
+    final repo = _locationRepository;
     final targets = <(TrackingLocation, String)>[];
     if (needsOrigin) targets.add((origin, origin.address));
     if (needsDest) targets.add((destination, destination.address));
@@ -317,6 +319,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
 
     final latLngs = <(double, double)?>[];
     for (final t in targets) {
+      if (!mounted) return;
       final res = await _geocodeBestEffort(repo, t.$2);
       latLngs.add(res);
     }
@@ -408,7 +411,7 @@ class _TrackingDetailScreenState extends State<TrackingDetailScreen> {
     if (query.trim().isEmpty) return [];
     try {
       return await repo
-          .searchAddress(query)
+          .searchAddress(query, minResults: 1)
           .timeout(const Duration(seconds: 4));
     } catch (_) {
       return [];

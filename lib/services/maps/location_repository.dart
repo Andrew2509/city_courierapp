@@ -23,6 +23,9 @@ class LocationRepository {
   final Map<String, _CacheEntry<_SearchCacheResult>> _searchCache = {};
   final Map<String, _CacheEntry<Address?>> _reverseCache = {};
   DateTime? _lastDirectNominatimCallAt;
+  Timer? _rateLimitTimer;
+  Completer<void>? _rateLimitCompleter;
+  bool _disposed = false;
 
   bool lastSearchHadNetworkError = false;
   bool lastReverseHadNetworkError = false;
@@ -57,10 +60,15 @@ class LocationRepository {
 
     final variants = AddressQueryNormalizer.buildSearchVariants(query);
     final prefersNearby = AddressQueryNormalizer.prefersNearby(query);
-    final biasScale = prefersNearby ? '0.6' : '0.35';
     final categoryIntent = AddressQueryNormalizer.detectCategoryIntent(query);
+    final isGenericCategory = categoryIntent?.isGenericQuery ?? false;
+    final biasScale = (prefersNearby || isGenericCategory) ? '0.6' : '0.15';
+    // Hanya kirim osm_tag ke Photon saat pengguna mencari kategori generik ("universitas terdekat").
+    // Untuk nama tempat spesifik ("Universitas Indonesia", "Bandara Juanda"), jangan batasi single osm_tag.
     final primaryOsmTag =
-        (categoryIntent != null && categoryIntent.osmTags.isNotEmpty)
+        (isGenericCategory &&
+            categoryIntent != null &&
+            categoryIntent.osmTags.isNotEmpty)
             ? categoryIntent.osmTags.first
             : null;
     final cacheKey =
@@ -79,7 +87,7 @@ class LocationRepository {
     bool anyProviderFailed = false;
 
     // 1️⃣ Primary: Photon (autocomplete-friendly, tanpa lang=id)
-    for (final variant in variants.take(2)) {
+    for (final variant in variants.take(3)) {
       try {
         final photonResults = _photon is PhotonGeocodingService
             ? await _photon.searchAddressWithOptions(
@@ -104,7 +112,19 @@ class LocationRepository {
         anyProviderSucceeded = true;
         if (photonResults.isNotEmpty) {
           candidates.addAll(photonResults);
-          break;
+          final interimRanked = AddressQueryNormalizer.filterAndRank(
+            AddressQueryNormalizer.deduplicateAndEnrich(candidates),
+            query,
+            biasLat: latitude,
+            biasLng: longitude,
+            limit: limit,
+          );
+          if (AddressQueryNormalizer.hasHighConfidenceMatch(
+            interimRanked,
+            query,
+          )) {
+            break;
+          }
         }
       } catch (e) {
         anyProviderFailed = true;
@@ -113,8 +133,9 @@ class LocationRepository {
       }
     }
 
-    // Category synonym fallback on Photon if primary tag/query returned empty
+    // Category synonym fallback on Photon HANYA untuk query kategori generik
     if (candidates.isEmpty &&
+        isGenericCategory &&
         categoryIntent != null &&
         _photon is PhotonGeocodingService &&
         categoryIntent.synonymQueries.isNotEmpty) {
@@ -125,6 +146,7 @@ class LocationRepository {
           longitude: longitude,
           limit: fetchLimit,
           biasScale: biasScale,
+          osmTag: primaryOsmTag,
         );
         if (!_didProviderFail(_photon)) {
           anyProviderSucceeded = true;
@@ -141,10 +163,53 @@ class LocationRepository {
       limit: limit,
     );
 
+    var hasHighConfidence = AddressQueryNormalizer.hasHighConfidenceMatch(
+      ranked.results,
+      query,
+    );
+
+    // Jika bias lokal belum menghasilkan kecocokan POI spesifik (mis. mencari UI Depok dari Surabaya),
+    // coba Photon tanpa location bias sebelum memanggil Backend/Nominatim.
+    if (!hasHighConfidence &&
+        latitude != null &&
+        longitude != null &&
+        !prefersNearby &&
+        !isGenericCategory &&
+        !(anyProviderFailed && !anyProviderSucceeded) &&
+        _photon is PhotonGeocodingService) {
+      try {
+        final unbiasedPhoton = await _photon.searchAddressWithOptions(
+          variants.first,
+          latitude: null,
+          longitude: null,
+          limit: fetchLimit,
+        );
+        if (!_didProviderFail(_photon)) {
+          anyProviderSucceeded = true;
+          if (unbiasedPhoton.isNotEmpty) {
+            candidates.addAll(unbiasedPhoton);
+            ranked = AddressQueryNormalizer.filterAndRankWithAlternatives(
+              AddressQueryNormalizer.deduplicateAndEnrich(candidates),
+              query,
+              biasLat: latitude,
+              biasLng: longitude,
+              limit: limit,
+            );
+            hasHighConfidence = AddressQueryNormalizer.hasHighConfidenceMatch(
+              ranked.results,
+              query,
+            );
+          }
+        }
+      } catch (_) {}
+    }
+
     final wantsStreet = AddressQueryNormalizer.isStreetOrDetailedQuery(query);
     final hasStreetMatch = ranked.results.any((a) => a.hasStreetName);
     final needsMore =
-        ranked.results.length < minResults || (wantsStreet && !hasStreetMatch);
+        ranked.results.length < minResults ||
+        !hasHighConfidence ||
+        (wantsStreet && !hasStreetMatch);
 
     if (!needsMore && ranked.results.isNotEmpty) {
       lastApproximateSuggestions = ranked.alternatives;
@@ -193,22 +258,34 @@ class LocationRepository {
       limit: limit,
     );
 
+    hasHighConfidence = AddressQueryNormalizer.hasHighConfidenceMatch(
+      ranked.results,
+      query,
+    );
     final hasStreetAfterBackend = ranked.results.any((a) => a.hasStreetName);
     final stillNeedsNominatim =
         ranked.results.length < minResults ||
+        !hasHighConfidence ||
         (wantsStreet && !hasStreetAfterBackend);
 
-    // 3️⃣ Fallback: Direct Nominatim (throttled per OSM usage policy)
-    if (stillNeedsNominatim) {
+    // 3️⃣ Fallback / Enrichment: Direct Nominatim (throttled per OSM usage policy)
+    if (stillNeedsNominatim && !_disposed) {
+      final onlySingleOfflineTry = anyProviderFailed && !anyProviderSucceeded;
       final nominatimVariants = <String>[
-        ...(ranked.results.isEmpty ? variants : [variants.first]),
+        ...(!hasHighConfidence && !onlySingleOfflineTry
+            ? variants.take(2)
+            : [variants.first]),
         if (ranked.results.isEmpty &&
+            !onlySingleOfflineTry &&
+            isGenericCategory &&
             categoryIntent != null &&
             categoryIntent.synonymQueries.isNotEmpty)
           categoryIntent.synonymQueries.first,
       ];
       for (final variant in nominatimVariants) {
+        if (_disposed) break;
         await _respectNominatimRateLimit();
+        if (_disposed) break;
         try {
           final nominatimResults = await _nominatim.searchAddress(
             variant,
@@ -223,7 +300,16 @@ class LocationRepository {
           anyProviderSucceeded = true;
           if (nominatimResults.isNotEmpty) {
             candidates.addAll(nominatimResults);
-            break;
+            final nomCheck = AddressQueryNormalizer.filterAndRank(
+              AddressQueryNormalizer.deduplicateAndEnrich(candidates),
+              query,
+              biasLat: latitude,
+              biasLng: longitude,
+              limit: limit,
+            );
+            if (AddressQueryNormalizer.hasHighConfidenceMatch(nomCheck, query)) {
+              break;
+            }
           }
         } catch (e) {
           anyProviderFailed = true;
@@ -346,15 +432,24 @@ class LocationRepository {
   }
 
   Future<void> _respectNominatimRateLimit() async {
-    if (_nominatim is! NominatimGeocodingService) return;
+    if (_nominatim is! NominatimGeocodingService || _disposed) return;
     final last = _lastDirectNominatimCallAt;
     if (last != null) {
       final elapsed = DateTime.now().difference(last);
       if (elapsed < MapConfig.nominatimMinInterval) {
-        await Future.delayed(MapConfig.nominatimMinInterval - elapsed);
+        final remaining = MapConfig.nominatimMinInterval - elapsed;
+        final completer = Completer<void>();
+        _rateLimitCompleter = completer;
+        _rateLimitTimer?.cancel();
+        _rateLimitTimer = Timer(remaining, () {
+          if (!completer.isCompleted) completer.complete();
+        });
+        await completer.future;
       }
     }
-    _lastDirectNominatimCallAt = DateTime.now();
+    if (!_disposed) {
+      _lastDirectNominatimCallAt = DateTime.now();
+    }
   }
 
   void cleanCache() {
@@ -363,6 +458,13 @@ class LocationRepository {
   }
 
   void dispose() {
+    _disposed = true;
+    _rateLimitTimer?.cancel();
+    _rateLimitTimer = null;
+    if (_rateLimitCompleter != null && !_rateLimitCompleter!.isCompleted) {
+      _rateLimitCompleter!.complete();
+    }
+    _rateLimitCompleter = null;
     _searchCache.clear();
     _reverseCache.clear();
   }
