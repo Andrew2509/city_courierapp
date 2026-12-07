@@ -1,14 +1,8 @@
-import 'dart:convert';
-
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
-import 'package:city_courierapp/screens/wallet/payout_destinations_screen.dart';
 import 'package:city_courierapp/screens/wallet/widgets/wallet_ui_components.dart';
 import 'package:city_courierapp/services/provider_availability_service.dart';
-import 'package:city_courierapp/services/wallet/customer_wallet_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 void main() {
   test('ProviderStatusSnapshot enforces Xendit-only and disables DOKU', () {
@@ -122,67 +116,5 @@ void main() {
     });
     expect(find.text('Gagal diverifikasi'), findsOneWidget);
     expect(find.text('Nomor tidak ditemukan oleh validator.'), findsOneWidget);
-  });
-
-  testWidgets('PayoutDestinationsScreen keeps supported GoPay/DANA/OVO/ShopeePay/LinkAja and hides excluded channels', (tester) async {
-    final client = MockClient((req) async {
-      if (req.url.path.endsWith('/v1/customer/wallet/destinations')) {
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'data': {
-              'items': [],
-              'supported_channels': {
-                'bank': {'ID_BCA': 'Bank BCA'},
-                'ewallet': {
-                  'ID_GOPAY': 'GoPay',
-                  'ID_DANA': 'DANA',
-                  'ID_OVO': 'OVO',
-                  'ID_SHOPEEPAY': 'ShopeePay',
-                  'ID_LINKAJA': 'LinkAja',
-                },
-              },
-            },
-          }),
-          200,
-        );
-      }
-      return http.Response('{}', 404);
-    });
-
-    final service = CustomerWalletService(
-      client: client,
-      baseUrl: 'https://example.test/api',
-      tokenReader: () async => 'token',
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(home: PayoutDestinationsScreen(service: service)),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('+ E-Wallet'));
-    await tester.pumpAndSettle();
-
-    // Buka dropdown e-wallet agar semua kanal Xendit terverifikasi tampil
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('GoPay'), findsAtLeastNWidgets(1));
-    expect(find.text('DANA'), findsAtLeastNWidgets(1));
-    expect(find.text('OVO'), findsAtLeastNWidgets(1));
-    expect(find.text('ShopeePay'), findsAtLeastNWidgets(1));
-    expect(find.text('LinkAja'), findsAtLeastNWidgets(1));
-
-    // Tutup dropdown sebelum pindah tab Rekening Bank
-    await tester.tap(find.text('GoPay').last);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Rekening Bank'));
-    await tester.pumpAndSettle();
-
-    // Bank BCA appears as supported; excluded Bank Mandiri is filtered out
-    expect(find.text('Bank BCA'), findsAtLeastNWidgets(1));
-    expect(find.text('Bank Mandiri'), findsNothing);
   });
 }

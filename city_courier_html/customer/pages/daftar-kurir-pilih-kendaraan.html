@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jenis Kendaraan — Daftar Kurir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-btn--app-orange:disabled { background-color: #F1F5F9; color: #64748B; }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/daftar-kurir-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var saved = String(CCState.load().daftarKurir.vehicleType || 'motor').toLowerCase();
+      var selected = saved.indexOf('mobil') >= 0 ? 'mobil' : 'motor';
+      var OPTS = [
+        { id: 'motor', title: 'Motor', sub: 'Kendaraan roda dua, cocok untuk pengiriman cepat barang kecil.', icon: 'two_wheeler' },
+        { id: 'mobil', title: 'Mobil', sub: 'Kendaraan roda empat, ideal untuk pengiriman barang besar atau banyak.', icon: 'directions_car' }
+      ];
+
+      function render() {
+        root.innerHTML =
+          CCDaftarKurirUI.renderHeader({ title: 'Jenis Kendaraan', backHref: 'daftar-kurir-pilih-area.html', currentStep: 2, totalSteps: 4 }) +
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:16px 16px 20px;">' +
+            '<p style="margin:0 0 24px;font-size:13.5px;color:#475569;line-height:1.5;">Pilih jenis kendaraan yang akan Anda gunakan untuk melakukan pengiriman.</p>' +
+            '<div style="display:flex;flex-direction:column;gap:16px;">' +
+              OPTS.map(function (o) {
+                var on = selected === o.id;
+                return '<div data-veh="' + o.id + '" style="background:#FFFFFF;border-radius:12px;padding:16px;border:' + (on ? '2px solid #FA880F' : '1px solid #E8E8E8') + ';display:flex;align-items:center;gap:16px;cursor:pointer;">' +
+                  '<div style="width:48px;height:48px;border-radius:50%;background:#F8FAFC;color:#FA880F;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round" style="font-size:28px;">' + o.icon + '</span></div>' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div style="font-size:16px;font-weight:700;color:#191B23;line-height:1.3;">' + o.title + '</div>' +
+                    '<div style="font-size:13.5px;color:#475569;margin-top:4px;line-height:1.45;">' + o.sub + '</div>' +
+                  '</div>' +
+                  '<span style="width:20px;height:20px;border-radius:50%;border:' + (on ? '6px solid #FA880F' : '2px solid #94A3B8') + ';background:#FFFFFF;flex-shrink:0;"></span>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          CCDaftarKurirUI.renderBottomCta('Pilih & Lanjutkan', { id: 'btnNext', disabled: !selected });
+
+        root.querySelectorAll('[data-veh]').forEach(function (el) {
+          el.addEventListener('click', function () { selected = el.getAttribute('data-veh'); render(); });
+        });
+        document.getElementById('btnNext').addEventListener('click', function () {
+          CCState.update(function (s) { s.daftarKurir.vehicleType = selected; });
+          CCNav.go('daftar-kurir-data-diri.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'PilihKendaraanScreen',
+        links: [{ label: 'Data Diri', href: 'daftar-kurir-data-diri.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

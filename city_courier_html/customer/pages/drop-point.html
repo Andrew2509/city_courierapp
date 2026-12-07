@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Drop Point — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/maps-helper.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var selectionMode = CCState.getQueryParam('selectionMode') === '1';
+      var returnTo = CCState.getQueryParam('returnTo') || 'dropoff.html';
+
+      var POINTS = [
+        { id: 1, name: 'Drop Point Gubeng Raya', address: 'Jl. Raya Gubeng No. 68, Gubeng, Surabaya', schedule: '24 Jam', is24h: true, distance_km: 1.2, distance: '1.2 km', rating: 4.9, lat: -7.2756, lng: 112.7521 },
+        { id: 2, name: 'Drop Point Wonokromo', address: 'Jl. Raya Darmo No. 112, Wonokromo, Surabaya', schedule: '08:00 - 21:00', is24h: false, distance_km: 2.6, distance: '2.6 km', rating: 4.8, lat: -7.2912, lng: 112.7376 },
+        { id: 3, name: 'Drop Point Tunjungan', address: 'Jl. Basuki Rahmat No. 40, Genteng, Surabaya', schedule: '24 Jam', is24h: true, distance_km: 3.1, distance: '3.1 km', rating: 4.7, lat: -7.2622, lng: 112.7418 },
+        { id: 4, name: 'Drop Point Rungkut Industri', address: 'Jl. Rungkut Madya No. 89, Rungkut, Surabaya', schedule: '07:00 - 22:00', is24h: false, distance_km: 5.4, distance: '5.4 km', rating: 4.6, lat: -7.3264, lng: 112.7681 }
+      ];
+
+      var selectedView = selectionMode ? 'list' : 'map';
+      var selectedFilter = 'Semua';
+      var searchQuery = '';
+      var dataState = 'normal';
+
+      function getFiltered() {
+        var list = POINTS.slice();
+        if (searchQuery.trim()) {
+          var q = searchQuery.trim().toLowerCase();
+          list = list.filter(function (p) {
+            return p.name.toLowerCase().indexOf(q) >= 0 || p.address.toLowerCase().indexOf(q) >= 0;
+          });
+        }
+        if (selectedFilter === '24 Jam') list = list.filter(function (p) { return p.is24h; });
+        if (selectedFilter === 'Terdekat') list.sort(function (a, b) { return a.distance_km - b.distance_km; });
+        if (selectedFilter === 'Rating') list.sort(function (a, b) { return b.rating - a.rating; });
+        return list;
+      }
+
+      function onPointClick(p) {
+        if (selectionMode) {
+          CCNav.go(returnTo + '?dpId=' + p.id + '&dpName=' + encodeURIComponent(p.name) + '&dpAddr=' + encodeURIComponent(p.address) + '&dpDist=' + encodeURIComponent(p.distance));
+        } else {
+          CCNav.go('drop-point-detail.html?id=' + p.id + '&name=' + encodeURIComponent(p.name) + '&address=' + encodeURIComponent(p.address) + '&schedule=' + encodeURIComponent(p.schedule) + '&distance=' + encodeURIComponent(p.distance) + '&rating=' + p.rating + '&lat=' + p.lat + '&lng=' + p.lng);
+        }
+      }
+
+      var selectedPointId = Number(CCState.getQueryParam('dpId') || 0);
+
+      function renderPointCardContent(p, isCarousel) {
+        var isSelected = selectionMode && selectedPointId === p.id;
+        return '<div data-point-id="' + p.id + '" style="' + (isCarousel ? 'width:296px;flex-shrink:0;box-shadow:0 8px 20px rgba(0,0,0,0.10);min-height:172px;' : 'border:1px solid #F1F5F9;box-shadow:0 4px 12px rgba(0,0,0,0.04);') + 'background:#FFFFFF;border-radius:18px;padding:16px;display:flex;flex-direction:column;cursor:pointer;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:' + (isCarousel ? '16px' : '17px') + ';font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + p.name + '</div>' +
+              '<div style="font-size:' + (isCarousel ? '12px' : '13px') + ';color:#9E9E9E;margin-top:4px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + p.address + '</div>' +
+            '</div>' +
+            '<span style="padding:4px 10px;border-radius:20px;background:' + (isSelected ? '#16A34A' : '#EC5B13') + ';color:#FFFFFF;font-size:11px;font-weight:700;flex-shrink:0;">' + (isSelected ? 'Dipilih' : (p.distance || 'Aktif')) + '</span>' +
+          '</div>' +
+          '<div style="margin-top:' + (isCarousel ? 'auto' : '16px') + ';padding-top:' + (isCarousel ? '8px' : '0') + ';">' +
+            '<div style="height:1px;background:#F5F5F5;margin-bottom:12px;"></div>' +
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<span class="material-icons-round" style="font-size:18px;color:#EC5B13;">schedule</span>' +
+              '<span style="font-size:12px;color:#757575;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + p.schedule + '</span>' +
+              '<span class="material-icons-round" style="font-size:18px;color:#EC5B13;margin-left:4px;">star</span>' +
+              '<span style="font-size:12px;font-weight:700;color:#111827;">' + p.rating + '</span>' +
+              '<div style="flex:1;"></div>' +
+              (selectionMode
+                ? '<button type="button" data-dir-id="' + p.id + '" style="width:32px;height:32px;border:none;background:transparent;color:#EC5B13;display:flex;align-items:center;justify-content:center;cursor:pointer;" title="Lihat Rute Peta"><span class="material-icons-round" style="font-size:20px;">directions</span></button>' +
+                  '<button type="button" data-choose-id="' + p.id + '" style="padding:8px 14px;border:none;border-radius:12px;background:#FF5A00;color:#FFFFFF;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;">Pilih Drop Point</button>'
+                : '<button type="button" data-dir-id="' + p.id + '" style="padding:8px 14px;border:none;border-radius:12px;background:#EC5B13;color:#FFFFFF;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer;flex-shrink:0;"><span class="material-icons-round" style="font-size:16px;">directions</span>Petunjuk Arah</button>') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function render() {
+        var list = dataState === 'normal' ? getFiltered() : [];
+
+        root.innerHTML =
+          '<div style="position:relative;flex:1;overflow:hidden;display:flex;flex-direction:column;background:' + (selectedView === 'map' ? '#E5E7EB' : '#F9FAFB') + ';">' +
+            (selectedView === 'map' ? '<div id="dpMapCanvas" style="position:absolute;inset:0;z-index:1;"></div>' : '') +
+
+            /* Header + Search + Segmented View Switcher + Filters */
+            '<div style="position:relative;z-index:5;background:rgba(255,255,255,0.6);backdrop-filter:blur(6px);border-bottom:1px solid rgba(236,91,19,0.1);padding-bottom:8px;">' +
+              '<div style="display:flex;align-items:center;padding:34px 12px 8px;">' +
+                '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round">arrow_back</span></button>' +
+                '<div style="flex:1;text-align:center;font-size:18px;font-weight:700;color:#111827;">' + (selectionMode ? 'Pilih Lokasi Drop Point' : 'Drop Point') + '</div>' +
+                '<div style="width:40px;"></div>' +
+              '</div>' +
+
+              '<div style="padding:8px 16px 0;">' +
+                '<div style="height:50px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;box-shadow:0 4px 10px rgba(0,0,0,0.06);display:flex;align-items:center;padding:0 12px;gap:10px;">' +
+                  '<span class="material-icons-round" style="color:#EC5B13;font-size:22px;">search</span>' +
+                  '<input id="dpSearchInput" type="text" placeholder="Cari nama atau alamat Drop Point" value="' + searchQuery + '" style="flex:1;min-width:0;border:none;outline:none;font-size:13.5px;background:transparent;" />' +
+                  (searchQuery ? '<button type="button" id="btnClearSearch" style="background:none;border:none;color:#6B7280;display:flex;align-items:center;cursor:pointer;"><span class="material-icons-round" style="font-size:18px;">close</span></button>' : '') +
+                  '<div style="width:1px;height:30px;background:#EEEEEE;"></div>' +
+                  '<button type="button" id="btnRefreshDp" style="background:none;border:none;color:#EC5B13;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:4px;"><span class="material-icons-round" style="font-size:20px;">refresh</span></button>' +
+                '</div>' +
+
+                /* Full-width Segmented View Switcher (Map View | List View) */
+                '<div style="margin-top:10px;height:44px;background:#F1F5F9;border-radius:12px;padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:4px;">' +
+                  '<button type="button" data-view-mode="map" style="border:none;border-radius:9px;background:' + (selectedView === 'map' ? '#FFFFFF' : 'transparent') + ';color:' + (selectedView === 'map' ? '#111827' : '#64748B') + ';font-size:12.5px;font-weight:' + (selectedView === 'map' ? '700' : '600') + ';box-shadow:' + (selectedView === 'map' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none') + ';display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;"><span class="material-icons-outlined" style="font-size:16px;">map</span>Map View</button>' +
+                  '<button type="button" data-view-mode="list" style="border:none;border-radius:9px;background:' + (selectedView === 'list' ? '#FFFFFF' : 'transparent') + ';color:' + (selectedView === 'list' ? '#111827' : '#64748B') + ';font-size:12.5px;font-weight:' + (selectedView === 'list' ? '700' : '600') + ';box-shadow:' + (selectedView === 'list' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none') + ';display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;"><span class="material-icons-round" style="font-size:16px;">format_list_bulleted</span>List View</button>' +
+                '</div>' +
+
+                '<div class="cc-hscroll" style="display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;">' +
+                  ['Semua', '24 Jam', 'Terdekat', 'Rating'].map(function (f) {
+                    var on = selectedFilter === f;
+                    return '<button type="button" data-filter="' + f + '" class="cc-chip' + (on ? ' active' : '') + '" style="' + (on ? 'box-shadow:0 4px 8px rgba(236,91,19,0.28);' : '') + '">' +
+                      (f === 'Rating' ? '<span class="material-icons-round" style="font-size:14px;color:' + (on ? '#FFF' : '#EC5B13') + ';">star</span>' : '') +
+                      f +
+                    '</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            /* Body based on view & dataState */
+            (selectedView === 'map'
+              ? '<div style="position:relative;z-index:5;margin-top:auto;padding-bottom:18px;">' +
+                  '<div style="display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px 10px;">' +
+                    '<div style="padding:6px 12px;border-radius:20px;background:rgba(255,255,255,0.7);font-size:14px;font-weight:700;color:#111827;">Drop Point Terdekat</div>' +
+                    '<button type="button" id="btnMyLoc" style="width:40px;height:40px;border-radius:50%;border:none;background:#FFFFFF;color:#EC5B13;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;">' +
+                      '<span class="material-icons-round" style="font-size:20px;">my_location</span>' +
+                    '</button>' +
+                  '</div>' +
+                  (dataState === 'loading'
+                    ? '<div style="margin:0 16px;background:#FFFFFF;border-radius:16px;padding:18px;text-align:center;font-size:12.5px;color:#6B7280;">Memuat Drop Point...</div>'
+                    : (dataState === 'error' || list.length === 0
+                      ? '<div style="margin:0 16px;background:#FFFFFF;border-radius:16px;padding:18px;text-align:center;">' +
+                          '<div style="font-size:13px;font-weight:700;color:#111827;">' + (dataState === 'error' ? 'Gagal memuat lokasi Drop Point.' : 'Drop Point tidak ditemukan') + '</div>' +
+                          '<button type="button" id="btnRetryPoints" class="cc-btn cc-btn--primary" style="width:auto;height:36px;padding:0 16px;font-size:12px;margin:10px auto 0;">Coba Lagi</button>' +
+                        '</div>'
+                      : '<div class="cc-hscroll" style="display:flex;gap:12px;overflow-x:auto;padding:0 16px;">' +
+                          list.map(function (p) { return renderPointCardContent(p, true); }).join('') +
+                        '</div>')) +
+                '</div>'
+              : '<div class="cc-scroll" style="padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px;">' +
+                  '<div style="font-size:18px;font-weight:700;color:#111827;">' + (selectionMode ? 'Pilih Lokasi Drop Point Terdekat' : 'Nearby Drop Points') + '</div>' +
+                  (dataState === 'loading'
+                    ? '<div class="cc-state-center"><div style="width:32px;height:32px;border:3px solid #E5E7EB;border-top-color:#EC5B13;border-radius:50%;" class="cc-spin"></div><div>Memuat daftar Drop Point...</div></div>'
+                    : (dataState === 'error' || list.length === 0
+                      ? '<div class="cc-state-center"><span class="material-icons-round" style="font-size:44px;color:#9CA3AF;">storefront</span><div style="font-size:14px;font-weight:700;">' + (dataState === 'error' ? 'Gagal memuat lokasi Drop Point.' : 'Tidak ada Drop Point sesuai filter.') + '</div><button type="button" id="btnRetryPoints" class="cc-btn cc-btn--primary" style="width:auto;padding:0 20px;height:40px;">Muat Ulang</button></div>'
+                      : list.map(function (p) { return renderPointCardContent(p, false); }).join(''))) +
+                '</div>') +
+          '</div>';
+
+        if (selectedView === 'map') {
+          CCMaps.createMap('dpMapCanvas', {
+            center: [-7.28, 112.75],
+            zoom: 12,
+            interactive: true,
+            markers: list.map(function (p) {
+              return { lat: p.lat, lng: p.lng, type: 'dropoff', label: p.name };
+            })
+          });
+        }
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back(selectionMode ? returnTo : 'home.html'); });
+        root.querySelectorAll('[data-view-mode]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectedView = el.getAttribute('data-view-mode');
+            render();
+          });
+        });
+        document.getElementById('btnRefreshDp').addEventListener('click', function () { CCToast.show('[Demo UI] Daftar Drop Point diperbarui', 'dark'); });
+        document.getElementById('dpSearchInput').addEventListener('input', function (e) {
+          searchQuery = e.target.value;
+          render();
+        });
+        var clr = document.getElementById('btnClearSearch');
+        if (clr) clr.addEventListener('click', function () { searchQuery = ''; render(); });
+
+        root.querySelectorAll('[data-filter]').forEach(function (el) {
+          el.addEventListener('click', function () { selectedFilter = el.getAttribute('data-filter'); render(); });
+        });
+        root.querySelectorAll('[data-dir-id]').forEach(function (el) {
+          el.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var found = POINTS.find(function (p) { return p.id === Number(el.getAttribute('data-dir-id')); });
+            if (found) CCToast.show('[Demo UI] Membuka petunjuk arah ke ' + found.name, 'dark');
+          });
+        });
+        root.querySelectorAll('[data-choose-id]').forEach(function (el) {
+          el.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var found = POINTS.find(function (p) { return p.id === Number(el.getAttribute('data-choose-id')); });
+            if (found) onPointClick(found);
+          });
+        });
+        root.querySelectorAll('[data-point-id]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var id = Number(el.getAttribute('data-point-id'));
+            var found = POINTS.find(function (p) { return p.id === id; });
+            if (found) onPointClick(found);
+          });
+        });
+        var btnLoc = document.getElementById('btnMyLoc');
+        if (btnLoc) btnLoc.addEventListener('click', function () { CCToast.show('[Demo UI] Menengahkan ke lokasi Anda di Surabaya.', 'dark'); });
+        var btnRetry = document.getElementById('btnRetryPoints');
+        if (btnRetry) btnRetry.addEventListener('click', function () { dataState = 'normal'; searchQuery = ''; render(); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'DropPointScreen',
+        currentState: selectedView + '_' + dataState,
+        states: [
+          { id: 'map_normal', label: 'Map View + Carousel' },
+          { id: 'list_normal', label: 'List View' },
+          { id: 'list_loading', label: 'Loading Points' },
+          { id: 'list_error', label: 'Error / Kosong' }
+        ],
+        onStateChange: function (next) {
+          var parts = next.split('_');
+          selectedView = parts[0];
+          dataState = parts[1];
+          render();
+        },
+        links: [
+          { label: 'HomeScreen', href: 'home.html' },
+          { label: 'Dropoff Paket', href: 'dropoff.html' },
+          { label: 'Detail Drop Point #1', href: 'drop-point-detail.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

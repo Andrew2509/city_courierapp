@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Daftar Status Pengiriman — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .ssl-card {
+      margin-bottom: 14px;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+      padding: 16px;
+    }
+    .ssl-resi-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(236, 91, 19, 0.12);
+      color: #EC5B13;
+      font-size: 11.5px;
+      font-weight: 700;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ssl-detail-btn {
+      color: #EC5B13;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .ssl-detail-btn:hover {
+      background: rgba(236, 91, 19, 0.06);
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var title = CCState.getQueryParam('title') || 'Dikonfirmasi';
+      var viewState = CCState.getQueryParam('state') || 'list';
+
+      var ITEMS = [
+        {
+          resi: st.activeOrder.resi,
+          statusLabel: title,
+          date: '07 Des 2026',
+          recipientName: 'Fajar',
+          recipientPhone: '081234567890',
+          deliveryAddress: 'Jl. Semolowaru No. 45, Menur Pumpungan, Sukolilo, Surabaya',
+          weight: 1.5,
+          cost: 15800,
+          isDropoff: false,
+          vehicleType: 'motor',
+          courierName: st.activeOrder.courier_name
+        },
+        {
+          resi: 'CC26120427D2',
+          statusLabel: title,
+          date: '06 Des 2026',
+          recipientName: 'Ahmad Fauzi',
+          recipientPhone: '085612349876',
+          deliveryAddress: 'Jl. Rungkut Madya No. 18, Rungkut, Surabaya',
+          weight: 2.0,
+          cost: 12000,
+          isDropoff: true,
+          dropPointName: 'Drop Point City Courier Waru',
+          dropPointAddress: 'Jl. Brigjend Katamso No. 12, Waru, Sidoarjo',
+          vehicleType: 'Reguler'
+        }
+      ];
+
+      function detailRow(label, value, highlight) {
+        return (
+          '<div style="display:flex;align-items:flex-start;margin-bottom:12px;">' +
+            '<div style="width:120px;font-size:13px;color:#64748B;flex-shrink:0;">' + label + '</div>' +
+            '<div style="flex:1;font-size:13px;font-weight:600;color:' + (highlight ? '#EC5B13' : '#0F172A') + ';line-height:1.4;white-space:pre-line;">' + value + '</div>' +
+          '</div>'
+        );
+      }
+
+      function openFallbackSheet(item) {
+        var vehicleLabel = item.isDropoff
+          ? item.vehicleType
+          : (String(item.vehicleType).toLowerCase() === 'mobil' ? 'Mobil' : 'Motor');
+
+        var sh = CCSheet.open({
+          content:
+            '<div style="padding:4px 4px 8px;">' +
+              '<div style="font-size:17px;font-weight:700;color:#0F172A;margin-bottom:16px;">Detail Pengiriman</div>' +
+              detailRow('No. Resi', item.resi, true) +
+              detailRow('Status', item.statusLabel, true) +
+              detailRow('Penerima', item.recipientName) +
+              detailRow('No. HP Penerima', item.recipientPhone) +
+              detailRow('Alamat Tujuan', item.deliveryAddress) +
+              detailRow('Berat', item.weight + ' kg') +
+              detailRow('Total Biaya', CCFormat.formatRupiah(item.cost)) +
+              (item.isDropoff ? detailRow('Metode', 'Dropoff (Antar ke Drop Point)', true) : '') +
+              (item.dropPointName ? detailRow('Drop Point', item.dropPointName + (item.dropPointAddress ? '\n' + item.dropPointAddress : '')) : '') +
+              (item.vehicleType ? detailRow(item.isDropoff ? 'Layanan' : 'Jenis Kendaraan', vehicleLabel) : '') +
+              (item.courierName ? detailRow('Kurir', item.courierName) : '') +
+              '<button type="button" id="btnGoDetail" class="cc-btn cc-btn--primary" style="margin-top:8px;">Buka Live Tracking</button>' +
+            '</div>'
+        });
+        sh.body.querySelector('#btnGoDetail').addEventListener('click', function () {
+          sh.close();
+          CCNav.go('tracking-detail.html?resi=' + encodeURIComponent(item.resi));
+        });
+      }
+
+      function render() {
+        var list = viewState === 'list' ? ITEMS : [];
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" style="color:#0F172A;" aria-label="Kembali">' +
+              '<span class="material-icons-round">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title" style="color:#0F172A;">' + title + '</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px;">' +
+            (viewState === 'loading'
+              ? '<div class="cc-state-center"><div class="cc-spinner"></div><div style="font-size:13px;color:#64748B;">Memuat data pesanan...</div></div>'
+              : (viewState === 'error'
+                ? '<div class="cc-state-center"><span class="material-icons-round" style="font-size:48px;color:#DC2626;">error_outline</span><div style="font-size:13.5px;color:#64748B;">Gagal memuat pengiriman</div><button type="button" id="btnRetry" class="cc-btn cc-btn--primary" style="width:auto;min-width:160px;padding:0 24px;height:48px;">Coba Lagi</button></div>'
+                : (list.length === 0
+                  ? '<div class="cc-state-center"><span class="material-icons-outlined" style="font-size:72px;color:#CBD5E1;">inventory_2</span><div style="font-size:15.5px;font-weight:700;color:#0F172A;">Belum ada pengiriman</div><div style="font-size:13.5px;color:#64748B;">Tidak ada pengiriman ' + title.toLowerCase() + ' saat ini.</div></div>'
+                  : list.map(function (it) {
+                      return (
+                        '<div class="ssl-card">' +
+                          '<div style="display:flex;align-items:center;gap:8px;">' +
+                            '<div style="flex:1;min-width:0;"><span class="ssl-resi-pill">' + it.resi + '</span></div>' +
+                            '<span style="font-size:12px;color:#64748B;flex-shrink:0;">' + it.date + '</span>' +
+                          '</div>' +
+                          '<div style="height:12px;"></div>' +
+                          '<div style="display:flex;align-items:center;gap:8px;">' +
+                            '<span class="material-icons-outlined" style="font-size:16px;color:#EC5B13;flex-shrink:0;">location_on</span>' +
+                            '<div style="flex:1;min-width:0;font-size:13.5px;font-weight:500;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + it.deliveryAddress + '</div>' +
+                          '</div>' +
+                          '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;">' +
+                            '<span class="material-icons-round" style="font-size:16px;color:#64748B;flex-shrink:0;">person_outline</span>' +
+                            '<div style="flex:1;min-width:0;font-size:13px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + it.recipientName + '</div>' +
+                          '</div>' +
+                          (it.isDropoff && it.dropPointName ? (
+                            '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;">' +
+                              '<span class="material-icons-outlined" style="font-size:16px;color:#EC5B13;flex-shrink:0;">store_mall_directory</span>' +
+                              '<div style="flex:1;min-width:0;font-size:12.5px;font-weight:600;color:#EC5B13;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Drop Point: ' + it.dropPointName + '</div>' +
+                            '</div>'
+                          ) : '') +
+                          '<div style="height:1px;background:#F1F5F9;margin:12px 0;"></div>' +
+                          '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+                            '<div>' +
+                              '<div style="font-size:11.5px;color:#64748B;">Total Biaya</div>' +
+                              '<div style="font-size:15px;font-weight:700;color:#0F172A;margin-top:2px;">' + CCFormat.formatRupiah(it.cost) + '</div>' +
+                            '</div>' +
+                            '<button type="button" data-ship-detail="' + it.resi + '" class="ssl-detail-btn">' +
+                              '<span>Detail</span>' +
+                              '<span class="material-icons-round" style="font-size:18px;">chevron_right</span>' +
+                            '</button>' +
+                          '</div>' +
+                        '</div>'
+                      );
+                    }).join('')))) +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('profile.html'); });
+        var rt = document.getElementById('btnRetry');
+        if (rt) rt.addEventListener('click', function () { viewState = 'list'; render(); });
+        root.querySelectorAll('[data-ship-detail]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var resi = el.getAttribute('data-ship-detail');
+            var found = ITEMS.find(function (x) { return x.resi === resi; });
+            if (found) openFallbackSheet(found);
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'ShipmentStatusListScreen',
+        currentState: viewState,
+        states: [
+          { id: 'list', label: 'Daftar Pesanan' },
+          { id: 'loading', label: 'Loading' },
+          { id: 'empty', label: 'Kosong' },
+          { id: 'error', label: 'Error Jaringan' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [
+          { label: 'Profile', href: 'profile.html' },
+          { label: 'Belum Bayar', href: 'unpaid-list.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

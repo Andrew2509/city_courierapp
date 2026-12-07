@@ -739,6 +739,7 @@ class _DriverAccountInfoScreenState extends State<DriverAccountInfoScreen> {
               child: DropdownButton<String>(
                 value: _selectedVehicleType,
                 isExpanded: true,
+                dropdownColor: Colors.white,
                 hint: Text(
                   'Pilih jenis kendaraan',
                   style: TextStyle(color: Colors.grey[400], fontSize: 13),

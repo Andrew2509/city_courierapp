@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Panduan Scan Barcode — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .sg-hero {
+      width: 120px;
+      height: 120px;
+      border-radius: 32px;
+      background: rgba(236, 91, 19, 0.10);
+      border: 2px solid #EC5B13;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 48px;
+    }
+    .sg-tip-circle {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(236, 91, 19, 0.05);
+      color: #EC5B13;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var TIPS = [
+        { iconSet: 'material-icons-outlined', icon: 'lightbulb', title: 'Pencahayaan Cukup', desc: 'Pastikan barcode mendapat cahaya yang terang dan hindari bayangan agar sensor kamera dapat membaca kode dengan jelas.' },
+        { iconSet: 'material-icons-round', icon: 'crop_free', title: 'Posisikan di Dalam Bingkai', desc: 'Letakkan seluruh bagian barcode tepat di tengah kotak pemindai. Beri sedikit jarak agar fokus kamera tetap optimal.' },
+        { iconSet: 'material-icons-outlined', icon: 'pan_tool', title: 'Jaga Kamera Tetap Stabil', desc: 'Pegang ponsel dengan stabil dan hindari gerakan mendadak saat memindai untuk mencegah gambar menjadi buram.' }
+      ];
+
+      root.innerHTML =
+        '<header class="cc-appbar" style="border-bottom:1px solid #F3F4F6;">' +
+          '<button type="button" id="btnBack" class="cc-appbar-btn" style="color:#1F2937;" aria-label="Kembali">' +
+            '<span class="material-icons-round" style="font-size:20px;">arrow_back_ios_new</span>' +
+          '</button>' +
+          '<div class="cc-appbar-title cc-appbar-title--left" style="font-size:18px;font-weight:700;color:#1F2937;">Panduan Scan Barcode</div>' +
+        '</header>' +
+
+        '<div class="cc-scroll" style="background:#FFFFFF;padding:32px 24px 24px;">' +
+          '<div class="sg-hero">' +
+            '<span class="material-icons-round" style="font-size:64px;color:#EC5B13;">qr_code_scanner</span>' +
+          '</div>' +
+
+          '<div style="display:flex;flex-direction:column;gap:32px;">' +
+            TIPS.map(function (t) {
+              return (
+                '<div style="display:flex;gap:16px;align-items:flex-start;">' +
+                  '<div class="sg-tip-circle">' +
+                    '<span class="' + t.iconSet + '" style="font-size:24px;">' + t.icon + '</span>' +
+                  '</div>' +
+                  '<div style="flex:1;">' +
+                    '<div style="font-size:16px;font-weight:700;color:#111827;">' + t.title + '</div>' +
+                    '<div style="font-size:14px;color:#4B5563;margin-top:6px;line-height:1.5;">' + t.desc + '</div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        '<div style="padding:24px;background:#FFFFFF;flex-shrink:0;">' +
+          '<button type="button" id="btnUnderstand" class="cc-btn cc-btn--primary" style="height:56px;border-radius:16px;font-size:16px;box-shadow:0 8px 16px rgba(236,91,19,0.40);">Saya Mengerti</button>' +
+        '</div>';
+
+      document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('tracking.html'); });
+      document.getElementById('btnUnderstand').addEventListener('click', function () { CCNav.back('tracking.html'); });
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'ScannerGuideScreen',
+        links: [{ label: 'Kembali ke Lacak Paket', href: 'tracking.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

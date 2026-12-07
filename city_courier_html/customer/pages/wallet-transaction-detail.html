@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Detail Transaksi — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/wallet-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var txId = CCState.getQueryParam('id') || 'TX-001';
+      var viewState = CCState.getQueryParam('state') || 'completed';
+      var tx = (st.walletTransactions || []).find(function (x) { return x.id === txId; }) || (st.walletTransactions && st.walletTransactions[0]) || {
+        id: 'TX-001',
+        type: 'topup',
+        title: 'Top-Up via QRIS',
+        subtitle: 'QRIS Instan',
+        amount: 250000,
+        isCredit: true,
+        status: 'Berhasil',
+        date: '09 Apr 2026, 11:20'
+      };
+
+      function typeLabel(rawType) {
+        switch (String(rawType || '').toLowerCase()) {
+          case 'topup': return 'Top-Up Saldo';
+          case 'payment':
+          case 'order_payment': return 'Pembayaran Pesanan';
+          case 'refund': return 'Pengembalian Dana';
+          case 'withdrawal':
+          case 'payout': return 'Penarikan Dana';
+          case 'payout_reversal': return 'Pengembalian Penarikan';
+          default: return rawType ? String(rawType).toUpperCase() : 'Transaksi Wallet';
+        }
+      }
+
+      function statusMeta(mode) {
+        if (mode === 'pending') {
+          return {
+            color: '#D97706',
+            bg: '#FEF3C7',
+            icon: 'schedule',
+            heading: 'Menunggu Diproses',
+            pill: 'Menunggu'
+          };
+        }
+        if (mode === 'failed') {
+          return {
+            color: '#DC2626',
+            bg: '#FEE2E2',
+            icon: 'close',
+            heading: 'Transaksi Gagal',
+            pill: 'Gagal'
+          };
+        }
+        return {
+          color: '#16A34A',
+          bg: '#DCFCE7',
+          icon: 'check',
+          heading: 'Transaksi Berhasil',
+          pill: 'Berhasil'
+        };
+      }
+
+      function render() {
+        var meta = statusMeta(viewState);
+        var tLabel = typeLabel(tx.type);
+        var ts = tx.date ? (tx.date.indexOf('WIB') === -1 ? tx.date + ' WIB' : tx.date) : '09 Apr 2026, 11:20 WIB';
+        var desc = tx.title || tLabel;
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Detail Transaksi</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:0 0 20px;">' +
+            CCWalletUI.renderReceiptPaper({
+              headline: meta.heading,
+              timestamp: ts,
+              subtitle: tLabel,
+              amountLabel: desc,
+              amount: tx.amount,
+              isCredit: !!tx.isCredit,
+              statusLabel: meta.pill,
+              statusColor: meta.color,
+              statusBg: meta.bg,
+              statusIcon: meta.icon,
+              rows: [
+                { label: 'Jenis', value: tLabel, bold: true },
+                { label: 'Nominal', value: CCFormat.formatRupiah(tx.amount), bold: true },
+                { label: 'No. Referensi', value: tx.id || 'TX-001', bold: true },
+                { label: 'Saldo Setelah Transaksi', value: CCFormat.formatRupiah(st.wallet ? st.wallet.availableBalance : 485000), bold: true },
+                { label: 'Tanggal', value: ts, bold: true }
+              ],
+              notice: desc + ' telah tercatat pada riwayat City Wallet Anda.'
+            }) +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom" style="padding:12px 16px 14px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+            '<button type="button" id="btnShare" class="cc-btn cc-btn--outline-orange" style="min-height:48px;height:48px;border-radius:12px;font-size:14.5px;">' +
+              '<span class="material-icons-round" style="font-size:19px;">share</span>' +
+              '<span>Bagikan</span>' +
+            '</button>' +
+            '<button type="button" id="btnDone" class="cc-btn cc-btn--primary" style="min-height:48px;height:48px;border-radius:12px;font-size:14.5px;">' +
+              '<span class="material-icons-round" style="font-size:19px;">check_circle</span>' +
+              '<span>Selesai</span>' +
+            '</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-transactions.html'); });
+        document.getElementById('btnShare').addEventListener('click', function () {
+          var sign = tx.isCredit ? '+' : '-';
+          var shareText = [
+            'Bukti Transaksi City Wallet',
+            'Status: ' + meta.pill,
+            'Keterangan: ' + desc,
+            'Nominal: ' + sign + CCFormat.formatRupiah(tx.amount),
+            'No. Referensi: ' + (tx.id || 'TX-001'),
+            'Tanggal: ' + ts
+          ].join('\n');
+          CCNav.copyText(shareText, 'Rincian transaksi');
+        });
+        document.getElementById('btnDone').addEventListener('click', function () { CCNav.back('wallet-transactions.html'); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'WalletTransactionDetailScreen',
+        currentState: viewState,
+        states: [
+          { id: 'completed', label: 'Berhasil' },
+          { id: 'pending', label: 'Menunggu' },
+          { id: 'failed', label: 'Gagal' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Riwayat Transaksi', href: 'wallet-transactions.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

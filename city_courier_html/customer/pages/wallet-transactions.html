@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Riwayat Transaksi Wallet — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-tx-filter-chip {
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #64748B;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cc-tx-filter-chip.active {
+      background: rgba(236, 91, 19, 0.10);
+      border: 1.5px solid #EC5B13;
+      color: #EC5B13;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/wallet-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var FILTERS = [
+        { id: 'all', label: 'Semua' },
+        { id: 'topup', label: 'Top-Up' },
+        { id: 'order_payment', label: 'Pembayaran' },
+        { id: 'refund', label: 'Refund' },
+        { id: 'withdrawal', label: 'Withdrawal' }
+      ];
+      var selected = 'all';
+      var viewState = CCState.getQueryParam('state') || 'list';
+
+      function matchesFilter(tx) {
+        if (selected === 'all') return true;
+        if (selected === 'order_payment') return tx.type === 'order_payment' || tx.type === 'payment';
+        return tx.type === selected;
+      }
+
+      function render() {
+        var st = CCState.load();
+        var list = viewState === 'list' ? (st.walletTransactions || []).filter(matchesFilter) : [];
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Riwayat Transaksi</div>' +
+            '<button type="button" id="btnRefresh" class="cc-appbar-btn" aria-label="Muat ulang">' +
+              '<span class="material-icons-round" style="font-size:20px;color:#0F172A;">refresh</span>' +
+            '</button>' +
+          '</header>' +
+
+          '<div class="cc-hscroll" style="height:52px;background:#FFFFFF;padding:7px 16px;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;gap:8px;overflow-x:auto;flex-shrink:0;">' +
+            FILTERS.map(function (f) {
+              var on = selected === f.id;
+              return '<button type="button" data-f="' + f.id + '" class="cc-tx-filter-chip' + (on ? ' active' : '') + '">' + f.label + '</button>';
+            }).join('') +
+          '</div>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 24px;">' +
+            (viewState === 'error'
+              ? '<div class="cc-state-center">' +
+                  '<span class="material-icons-round" style="font-size:48px;color:#DC2626;">error_outline</span>' +
+                  '<div style="font-size:13px;color:#64748B;">Gagal memuat transaksi</div>' +
+                  '<button type="button" id="btnRetry" class="cc-btn cc-btn--primary" style="width:auto;min-width:150px;min-height:46px;height:46px;">Coba Lagi</button>' +
+                '</div>'
+              : (list.length === 0
+                ? '<div class="cc-state-center" style="padding:24px;">' +
+                    '<span class="material-icons-outlined" style="font-size:46px;color:#94A3B8;">receipt_long</span>' +
+                    '<div style="font-size:14.5px;font-weight:700;color:#64748B;margin-top:6px;">Belum ada transaksi wallet</div>' +
+                    '<div style="font-size:12px;color:#94A3B8;margin-top:4px;">Semua aktivitas saldo akan muncul di sini.</div>' +
+                  '</div>'
+                : list.map(function (tx) { return CCWalletUI.renderTxTile(tx, { cardStyle: true }); }).join('') +
+                  '<div style="padding:18px 0;text-align:center;font-size:11.5px;color:#94A3B8;">Semua transaksi sudah ditampilkan</div>')) +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-dashboard.html'); });
+        document.getElementById('btnRefresh').addEventListener('click', function () {
+          CCToast.show('[Demo UI] Daftar transaksi dimuat ulang.', 'dark');
+          render();
+        });
+        root.querySelectorAll('[data-f]').forEach(function (el) {
+          el.addEventListener('click', function () { selected = el.getAttribute('data-f'); render(); });
+        });
+        root.querySelectorAll('[data-tx-id]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            CCNav.go('wallet-transaction-detail.html?id=' + encodeURIComponent(el.getAttribute('data-tx-id')));
+          });
+        });
+        var rt = document.getElementById('btnRetry');
+        if (rt) rt.addEventListener('click', function () { viewState = 'list'; render(); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'WalletTransactionsScreen',
+        currentState: viewState,
+        states: [
+          { id: 'list', label: 'Daftar Transaksi' },
+          { id: 'empty', label: 'Kosong' },
+          { id: 'error', label: 'Error Jaringan' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kembali ke Wallet', href: 'wallet-dashboard.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

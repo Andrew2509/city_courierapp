@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Informasi Akun Kurir — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st0 = CCState.load();
+      var cs0 = st0.courier || {};
+      var data = {
+        name: cs0.name || 'Princenton Andrew B Masrikat',
+        nik: cs0.nik || '3515182509020001',
+        phone: cs0.phone || '085234567881',
+        email: cs0.email || 'andrew.masrikat@gmail.com',
+        city: cs0.city || 'Sidoarjo',
+        address: cs0.address || 'Real Estate Wisma Waru Indah, Wedoro, Waru, Sidoarjo',
+        vehicleType: cs0.vehicle_type || 'motor',
+        brand: cs0.vehicle_brand || 'Honda Vario 160',
+        model: cs0.vehicle_model || 'CBS ISS',
+        plate: cs0.vehicle_plate || 'W 4920 SDC',
+        color: cs0.vehicle_color || 'Hitam Matte',
+        year: cs0.vehicle_year || '2024',
+        isVerified: cs0.is_verified !== false,
+        isActive: cs0.is_active !== false
+      };
+      var VEHICLE_LABELS = { motor: 'Sepeda Motor', mobil: 'Mobil / Pickup', van: 'Van / Box', pickup: 'Pickup Bak Terbuka' };
+      var viewState = CCState.getQueryParam('state') || 'view';
+
+      function sectionHeader(txt) {
+        return '<div style="font-size:11px;font-weight:800;color:#64748B;letter-spacing:1px;margin-bottom:12px;">' + txt + '</div>';
+      }
+
+      function fieldCard(label, key, icon, editMode, opts) {
+        var o = opts || {};
+        if (editMode) {
+          return '<div style="margin-bottom:10px;">' +
+            '<div style="font-size:11px;font-weight:600;color:#64748B;margin-bottom:6px;">' + label + '</div>' +
+            '<div style="display:flex;align-items:' + (o.rows ? 'flex-start' : 'center') + ';gap:10px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;padding:' + (o.rows ? '12px 14px' : '0 14px') + ';">' +
+              (!o.rows ? '<span class="material-icons-outlined" style="font-size:18px;color:#EC5B13;flex-shrink:0;">' + icon + '</span>' : '') +
+              (o.rows
+                ? '<textarea data-k="' + key + '" rows="3" style="flex:1;border:none;outline:none;font-family:inherit;font-size:14px;font-weight:500;color:#0F172A;">' + (data[key] || '') + '</textarea>'
+                : '<input data-k="' + key + '" type="' + (o.type || 'text') + '" value="' + (data[key] || '') + '" style="flex:1;min-width:0;height:46px;border:none;outline:none;font-size:14px;font-weight:500;color:#0F172A;" />') +
+            '</div>' +
+          '</div>';
+        }
+        return '<div style="margin-bottom:10px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;padding:12px 14px;display:flex;align-items:center;gap:12px;">' +
+          '<span class="material-icons-outlined" style="font-size:18px;color:#64748B;flex-shrink:0;">' + icon + '</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:10px;font-weight:600;color:#64748B;letter-spacing:0.5px;">' + label + '</div>' +
+            '<div style="font-size:14px;font-weight:600;color:#0F172A;margin-top:2px;word-break:break-word;">' + (data[key] || '-') + '</div>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function render() {
+        var editMode = viewState === 'edit';
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title" style="font-weight:800;">Informasi Akun</div>' +
+            (editMode
+              ? '<button type="button" id="btnSave" style="border:none;background:#EC5B13;color:#FFFFFF;border-radius:10px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">Simpan</button>'
+              : '<button type="button" id="btnEdit" class="cc-appbar-btn" aria-label="Edit"><span class="material-icons-round" style="font-size:20px;color:#EC5B13;">edit</span></button>') +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:20px 20px 40px;">' +
+            '<div style="display:flex;flex-direction:column;align-items:center;">' +
+              '<div style="position:relative;">' +
+                '<div style="width:100px;height:100px;border-radius:50%;background:rgba(236,91,19,0.10);border:3px solid #FFFFFF;box-shadow:0 5px 15px rgba(236,91,19,0.15);display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
+                  '<span class="material-icons-round" style="font-size:42px;color:#EC5B13;">person</span>' +
+                '</div>' +
+                (editMode
+                  ? '<button type="button" id="btnPhoto" aria-label="Ubah Foto" style="position:absolute;bottom:0;right:0;padding:6px;border-radius:50%;background:#EC5B13;border:2px solid #FFFFFF;color:#FFFFFF;display:flex;cursor:pointer;">' +
+                      '<span class="material-icons-round" style="font-size:14px;">camera_alt</span>' +
+                    '</button>'
+                  : '') +
+              '</div>' +
+              '<div style="font-size:18px;font-weight:800;color:#0F172A;margin-top:12px;text-align:center;">' + data.name + '</div>' +
+              '<div style="margin-top:6px;padding:4px 10px;border-radius:20px;background:rgba(22,163,74,0.10);display:inline-flex;align-items:center;gap:4px;">' +
+                '<span class="material-icons-round" style="font-size:14px;color:#16A34A;">verified</span>' +
+                '<span style="font-size:11px;font-weight:700;color:#16A34A;">' + (data.isVerified ? 'Kurir Terverifikasi' : 'Menunggu Verifikasi') + '</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="height:24px;"></div>' +
+            sectionHeader('INFORMASI PRIBADI') +
+            fieldCard('Nama Lengkap', 'name', 'person', editMode) +
+            fieldCard('NIK', 'nik', 'badge', editMode) +
+            fieldCard('Nomor Telepon', 'phone', 'phone', editMode, { type: 'tel' }) +
+            fieldCard('Email', 'email', 'email', editMode, { type: 'email' }) +
+            fieldCard('Kota', 'city', 'location_city', editMode) +
+            fieldCard('Alamat Lengkap', 'address', 'location_on', editMode, { rows: 3 }) +
+
+            '<div style="height:14px;"></div>' +
+            sectionHeader('INFORMASI KENDARAAN') +
+            (editMode
+              ? '<div style="margin-bottom:10px;"><div style="font-size:11px;font-weight:600;color:#64748B;margin-bottom:6px;">JENIS KENDARAAN</div><select id="selVType" style="width:100%;height:46px;border-radius:12px;border:1px solid #E5E7EB;padding:0 14px;font-size:14px;font-weight:600;background:#FFFFFF;">' +
+                  '<option value="motor"' + (data.vehicleType === 'motor' ? ' selected' : '') + '>Sepeda Motor</option>' +
+                  '<option value="mobil"' + (data.vehicleType === 'mobil' ? ' selected' : '') + '>Mobil / Pickup</option>' +
+                '</select></div>'
+              : '<div style="margin-bottom:10px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;padding:12px 14px;display:flex;align-items:center;gap:12px;">' +
+                  '<span class="material-icons-outlined" style="font-size:18px;color:#64748B;">two_wheeler</span>' +
+                  '<div><div style="font-size:10px;font-weight:600;color:#64748B;">JENIS KENDARAAN</div><div style="font-size:14px;font-weight:600;color:#0F172A;margin-top:2px;">' + (VEHICLE_LABELS[data.vehicleType] || 'Sepeda Motor') + '</div></div>' +
+                '</div>') +
+
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+              fieldCard('MEREK', 'brand', 'business', editMode) +
+              fieldCard('MODEL', 'model', 'directions_car', editMode) +
+            '</div>' +
+
+            (editMode
+              ? '<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:11px;font-weight:600;color:#64748B;">NOMOR POLISI</span><span style="font-size:11px;font-weight:700;color:#EC5B13;">Sesuai STNK</span></div><div style="display:flex;align-items:center;gap:10px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;padding:0 12px;"><span class="material-icons-outlined" style="font-size:18px;color:#EC5B13;">pin</span><input data-k="plate" type="text" value="' + data.plate + '" style="flex:1;height:46px;border:none;outline:none;font-size:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;" /></div></div>'
+              : '<div style="margin-bottom:10px;background:#FFFFFF;border-radius:12px;border:1px solid #E5E7EB;padding:12px 14px;display:flex;align-items:center;gap:12px;">' +
+                  '<span class="material-icons-outlined" style="font-size:18px;color:#64748B;">pin</span>' +
+                  '<div style="flex:1;"><div style="font-size:10px;font-weight:600;color:#64748B;">NOMOR POLISI</div><div style="font-size:16px;font-weight:700;color:#0F172A;letter-spacing:1.5px;margin-top:2px;">' + data.plate + '</div></div>' +
+                  '<span style="font-size:10px;font-weight:600;color:#EC5B13;">Sesuai STNK</span>' +
+                '</div>') +
+
+            '<div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;">' +
+              fieldCard('WARNA', 'color', 'palette', editMode) +
+              fieldCard('TAHUN', 'year', 'calendar_today', editMode, { type: 'number' }) +
+            '</div>' +
+
+            '<div style="height:14px;"></div>' +
+            sectionHeader('STATUS AKUN') +
+            '<div style="background:#FFFFFF;border-radius:14px;padding:16px;border:1px solid #E5E7EB;box-shadow:0 2px 8px rgba(0,0,0,0.02);">' +
+              '<div style="display:flex;align-items:center;">' +
+                '<span class="material-icons-outlined" style="font-size:20px;color:#16A34A;">verified</span>' +
+                '<span style="flex:1;margin-left:12px;font-size:13px;font-weight:600;color:#0F172A;">Verifikasi</span>' +
+                '<span style="padding:4px 10px;border-radius:20px;background:rgba(22,163,74,0.10);color:#16A34A;font-size:11px;font-weight:700;">' + (data.isVerified ? 'Terverifikasi' : 'Menunggu') + '</span>' +
+              '</div>' +
+              '<div style="height:1px;background:#F1F5F9;margin:12px 0;"></div>' +
+              '<div style="display:flex;align-items:center;">' +
+                '<span class="material-icons-round" style="font-size:20px;color:#16A34A;">toggle_on</span>' +
+                '<span style="flex:1;margin-left:12px;font-size:13px;font-weight:600;color:#0F172A;">Status Aktif</span>' +
+                '<span style="padding:4px 10px;border-radius:20px;background:rgba(22,163,74,0.10);color:#16A34A;font-size:11px;font-weight:700;">' + (data.isActive ? 'Aktif' : 'Tidak Aktif') + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('driver-profile.html'); });
+        var be = document.getElementById('btnEdit');
+        if (be) be.addEventListener('click', function () { viewState = 'edit'; render(); });
+        var bs = document.getElementById('btnSave');
+        if (bs) bs.addEventListener('click', function () {
+          CCState.update(function (s) {
+            if (!s.courier) s.courier = {};
+            s.courier.name = data.name;
+            s.courier.nik = data.nik;
+            s.courier.phone = data.phone;
+            s.courier.email = data.email;
+            s.courier.city = data.city;
+            s.courier.address = data.address;
+            s.courier.vehicle_type = data.vehicleType;
+            s.courier.vehicle_brand = data.brand;
+            s.courier.vehicle_model = data.model;
+            s.courier.vehicle_plate = data.plate;
+            s.courier.vehicle_color = data.color;
+            s.courier.vehicle_year = data.year;
+          });
+          viewState = 'view';
+          CCToast.show('[Demo UI] Informasi akun kurir disimpan.', 'success');
+          render();
+        });
+        var bp = document.getElementById('btnPhoto');
+        if (bp) bp.addEventListener('click', function () {
+          CCSheet.open({
+            content: '<div style="padding:8px 0;display:flex;flex-direction:column;gap:10px;"><div style="font-weight:800;">Ubah Foto Profil [Demo UI]</div><button type="button" class="cc-btn cc-btn--outline">Kamera</button><button type="button" class="cc-btn cc-btn--outline">Galeri</button></div>'
+          });
+        });
+        root.querySelectorAll('[data-k]').forEach(function (inp) {
+          inp.addEventListener('input', function (e) { data[inp.getAttribute('data-k')] = e.target.value; });
+        });
+        var sv = document.getElementById('selVType');
+        if (sv) sv.addEventListener('change', function (e) { data.vehicleType = e.target.value; });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverAccountInfoScreen',
+        currentState: viewState,
+        states: [
+          { id: 'view', label: 'Mode Lihat' },
+          { id: 'edit', label: 'Mode Edit (12 Field)' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kembali ke Profile', href: 'driver-profile.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

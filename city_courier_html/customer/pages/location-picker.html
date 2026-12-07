@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pilih Titik Lokasi — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot">
+      <div id="pickerMap" style="position:absolute;inset:0;z-index:1;"></div>
+
+      <!-- Center Fixed Pin -->
+      <div style="position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding-bottom:124px;pointer-events:none;">
+        <div style="display:flex;flex-direction:column;align-items:center;">
+          <div style="position:relative;width:44px;height:48px;display:flex;justify-content:center;align-items:flex-start;">
+            <span class="material-icons-round" style="font-size:46px;color:#FF5A00;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.28));">location_on</span>
+            <span style="position:absolute;top:12px;width:11px;height:11px;border-radius:50%;background:#FFFFFF;"></span>
+          </div>
+          <div style="width:14px;height:14px;border-radius:50%;background:rgba(37,99,235,0.22);display:flex;align-items:center;justify-content:center;margin-top:-6px;">
+            <span style="width:9px;height:9px;border-radius:50%;background:#2563EB;border:1.8px solid #FFF;"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Search Bar -->
+      <div style="position:absolute;top:12px;left:16px;right:16px;z-index:25;height:48px;background:#FFF;border-radius:28px;border:1px solid #E5E7EB;box-shadow:0 4px 12px rgba(0,0,0,0.08);display:flex;align-items:center;padding:0 6px;">
+        <button type="button" onclick="CCNav.back('add-sender.html')" class="cc-appbar-btn" title="Kembali"><span class="material-icons-round" style="font-size:22px;color:#111827;">arrow_back</span></button>
+        <input id="pickerSearch" type="text" placeholder="Cari alamat, jalan, atau tempat" style="flex:1;min-width:0;border:none;outline:none;font-size:14px;color:#111827;background:transparent;" />
+        <button type="button" id="pickerSearchAction" class="cc-appbar-btn"><span id="pickerSearchIcon" class="material-icons-round" style="font-size:20px;color:#374151;">mic_none</span></button>
+      </div>
+      <div id="pickerSearchResults" style="display:none;position:absolute;top:66px;left:16px;right:16px;z-index:28;background:#FFFFFF;border-radius:16px;border:1px solid #E5E7EB;box-shadow:0 12px 24px rgba(0,0,0,0.12);overflow:hidden;"></div>
+
+      <!-- Layers & Compass Controls -->
+      <div style="position:absolute;top:74px;right:16px;z-index:25;display:flex;flex-direction:column;gap:10px;">
+        <button type="button" id="btnToggleLayer" style="width:44px;height:44px;border-radius:50%;background:#FFF;border:none;box-shadow:0 4px 12px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer;"><span class="material-icons-outlined" style="font-size:22px;color:#1F2937;">layers</span></button>
+        <button type="button" id="btnCompass" style="width:44px;height:44px;border-radius:50%;background:#FFF;border:none;box-shadow:0 4px 12px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;cursor:pointer;"><span class="material-icons-outlined" style="font-size:22px;color:#DC2626;">explore</span></button>
+      </div>
+
+      <!-- My Location Button -->
+      <button type="button" id="btnMyLoc" style="position:absolute;right:16px;bottom:290px;z-index:25;width:44px;height:44px;border-radius:50%;background:#FFF;border:none;box-shadow:0 4px 12px rgba(0,0,0,0.15);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+        <span class="material-icons-round" style="font-size:22px;color:#FF5A00;">my_location</span>
+      </button>
+
+      <!-- Persistent Bottom Sheet -->
+      <section style="position:absolute;left:0;right:0;bottom:0;z-index:30;background:#FFF;border-radius:24px 24px 0 0;box-shadow:0 -6px 22px rgba(0,0,0,0.12);padding:10px 20px 20px;">
+        <div style="width:40px;height:4px;border-radius:4px;background:#D1D5DB;margin:0 auto 14px;"></div>
+        <div style="font-size:17.5px;font-weight:800;color:#0F172A;margin-bottom:14px;">Set lokasi penjemputan</div>
+        <div id="pickedLocationCard" style="padding:14px;border-radius:14px;background:#F8FAFC;border:1px solid #E5E7EB;display:flex;gap:14px;align-items:center;margin-bottom:12px;cursor:pointer;">
+          <div style="width:42px;height:42px;border-radius:12px;background:#FF5A00;color:#FFFFFF;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round" style="font-size:24px;">location_on</span></div>
+          <div style="flex:1;min-width:0;">
+            <div id="pickedTitle" style="font-size:15px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Jl. Semolowaru No. 45</div>
+            <div id="pickedDesc" style="font-size:12.5px;line-height:1.4;color:#4B5563;margin-top:3px;">Menur Pumpungan, Kec. Sukolilo, Kota Surabaya, Jawa Timur 60118</div>
+            <button type="button" id="btnOpenManual" style="background:none;border:none;color:#0095FC;font-size:11.5px;font-weight:700;padding:6px 0 0;cursor:pointer;text-align:left;">Isi nama jalan / gang secara manual &rarr;</button>
+          </div>
+          <span class="material-icons-round" style="color:#6B7280;font-size:20px;flex-shrink:0;">chevron_right</span>
+        </div>
+        <div id="btnEditBenchmark" style="padding:12px 14px;border-radius:14px;background:#F8FAFC;border:1px solid #E5E7EB;display:flex;align-items:center;gap:12px;margin-bottom:16px;cursor:pointer;">
+          <span class="material-icons-round" style="font-size:22px;color:#4B5563;">edit_note</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;color:#111827;">Patokan (opsional)</div>
+            <div id="benchmarkLabel" style="font-size:12px;color:#6B7280;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Contoh: Di depan Pos Satpam Gerbang Utama</div>
+          </div>
+          <span class="material-icons-round" style="color:#6B7280;font-size:20px;">chevron_right</span>
+        </div>
+        <button type="button" id="btnConfirmLoc" class="cc-btn" style="height:50px;background:#FF5A00;color:#FFF;font-size:15.5px;font-weight:700;border-radius:14px;">Lanjut</button>
+      </section>
+    </main>
+  </div>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/maps-helper.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var altStyle = false;
+      var mapCtrl = CCMaps.createMap('pickerMap', { center: CCMaps.SUKOLILO_DEST, zoom: 16, hideRoute: true, onMoveEnd: function (pos) {
+        document.getElementById('pickedTitle').textContent = 'Area Terpilih (' + pos.lat.toFixed(4) + ', ' + pos.lng.toFixed(4) + ')';
+      }});
+
+      function openBenchmarkSheet() {
+        var wrap = document.createElement('div');
+        wrap.innerHTML =
+          '<div style="font-size:16px;font-weight:700;color:#0F172A;margin-bottom:6px;">Catatan Patokan untuk Kurir</div>' +
+          '<div style="font-size:12.5px;color:#64748B;margin-bottom:14px;">Bantu kurir menemukan titik jemput Anda lebih cepat dan akurat.</div>' +
+          '<textarea id="bmInput" rows="2" placeholder="Contoh: Di depan Pos Satpam Gerbang Utama, Lobby Barat..." style="width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:13.5px;outline:none;resize:none;margin-bottom:12px;" onfocus="this.style.borderColor=\'#EA580C\';this.style.borderWidth=\'1.5px\'" onblur="this.style.borderColor=\'#E2E8F0\';this.style.borderWidth=\'1px\'"></textarea>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">' +
+            ['Di depan Pos Satpam Gerbang Utama', 'Lobby Utama Kampus', 'Pintu Masuk Barat', 'Dekat Gedung Rektorat', 'Di depan Perpustakaan'].map(function (c) {
+              return '<button type="button" data-bm-chip style="padding:5px 10px;border-radius:20px;border:1px solid #E2E8F0;background:#F1F5F9;font-size:11.5px;color:#334155;cursor:pointer;">' + c + '</button>';
+            }).join('') +
+          '</div>' +
+          '<button type="button" id="btnSaveBm" class="cc-btn" style="height:48px;background:#FF5A00;color:#FFF;border-radius:14px;font-size:14px;font-weight:700;">Simpan Patokan</button>';
+        var s = CCSheet.open({ content: wrap });
+        wrap.querySelectorAll('[data-bm-chip]').forEach(function (ch) {
+          ch.addEventListener('click', function () { wrap.querySelector('#bmInput').value = ch.textContent; });
+        });
+        wrap.querySelector('#btnSaveBm').addEventListener('click', function () {
+          var v = wrap.querySelector('#bmInput').value.trim();
+          var lbl = document.getElementById('benchmarkLabel');
+          lbl.textContent = v || 'Contoh: Di depan Pos Satpam Gerbang Utama';
+          lbl.style.color = v ? '#374151' : '#6B7280';
+          s.close();
+        });
+      }
+
+      function openManualSheet() {
+        var wrap = document.createElement('div');
+        wrap.innerHTML =
+          '<div style="font-size:16.5px;font-weight:800;color:#111827;margin-bottom:4px;">Lengkapi Alamat Manual</div>' +
+          '<div style="font-size:12px;color:#64748B;margin-bottom:10px;">Detail ini ditandai sebagai input manual pengguna sambil menyimpan koordinat pin yang Anda pilih.</div>' +
+          '<div style="padding:10px;border-radius:10px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:11.5px;font-weight:600;color:#334155;margin-bottom:14px;">Wilayah terdeteksi: Menur Pumpungan, Kec. Sukolilo, Kota Surabaya, Jawa Timur 60118</div>' +
+          '<div style="margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Nama Jalan / Gang / Perumahan *</label><input id="manStreet" placeholder="Contoh: Gang Melati III / Jl. Mawar" style="width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:13.5px;outline:none;" /></div>' +
+          '<div style="margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Nomor Rumah (Opsional)</label><input id="manNo" placeholder="Contoh: No. 18B" style="width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:13.5px;outline:none;" /></div>' +
+          '<div style="margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Detail Alamat (Blok, RT/RW, Unit)</label><input id="manDetail" placeholder="Contoh: Blok C2, RT 04 / RW 07" style="width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:13.5px;outline:none;" /></div>' +
+          '<div style="margin-bottom:16px;"><label style="display:block;font-size:11.5px;font-weight:600;color:#475569;margin-bottom:4px;">Patokan Lokasi (Opsional)</label><input id="manNote" placeholder="Contoh: Pagar hijau sebelah pos satpam" style="width:100%;padding:12px;border-radius:12px;border:1px solid #E2E8F0;background:#F8FAFC;font-size:13.5px;outline:none;" /></div>' +
+          '<button type="button" id="btnSaveMan" class="cc-btn" style="height:48px;background:#FF5A00;color:#FFF;border-radius:14px;font-size:14px;font-weight:700;">Simpan Alamat Manual</button>';
+        var s = CCSheet.open({ content: wrap });
+        wrap.querySelector('#btnSaveMan').addEventListener('click', function () {
+          var stTxt = wrap.querySelector('#manStreet').value.trim();
+          if (!stTxt) { CCToast.show('Masukkan nama jalan atau gang.', 'error'); return; }
+          var hNo = wrap.querySelector('#manNo').value.trim();
+          var det = wrap.querySelector('#manDetail').value.trim();
+          var pat = wrap.querySelector('#manNote').value.trim();
+          document.getElementById('pickedTitle').textContent = stTxt + (hNo ? ' No. ' + hNo : '');
+          if (det) document.getElementById('pickedDesc').textContent = det + ', Kec. Sukolilo, Surabaya';
+          if (pat) {
+            var lbl = document.getElementById('benchmarkLabel');
+            lbl.textContent = pat;
+            lbl.style.color = '#374151';
+          }
+          document.getElementById('btnOpenManual').textContent = 'Alamat manual pengguna • Ubah detail';
+          s.close();
+        });
+      }
+
+      var searchInp = document.getElementById('pickerSearch');
+      var searchIcon = document.getElementById('pickerSearchIcon');
+      var searchResults = document.getElementById('pickerSearchResults');
+      var QUICK_PLACES = [
+        { title: 'UNTAG Surabaya (Kampus Semolowaru)', desc: 'Jl. Semolowaru No. 45, Sukolilo, Surabaya', lat: -7.2985, lng: 112.7669 },
+        { title: 'Drop Point Gubeng Raya', desc: 'Jl. Raya Gubeng No. 68, Gubeng, Surabaya', lat: -7.2756, lng: 112.7521 },
+        { title: 'Stasiun Surabaya Gubeng', desc: 'Pacar Keling, Tambaksari, Surabaya', lat: -7.2655, lng: 112.7519 }
+      ];
+      searchInp.addEventListener('input', function () {
+        var q = searchInp.value.trim();
+        searchIcon.textContent = q ? 'close' : 'mic_none';
+        searchIcon.style.color = q ? '#6B7280' : '#374151';
+        if (q.length < 2) { searchResults.style.display = 'none'; return; }
+        var hits = QUICK_PLACES.filter(function (p) { return (p.title + ' ' + p.desc).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+        searchResults.innerHTML = hits.length
+          ? hits.map(function (p, i) {
+              return '<div data-pick-hit="' + i + '" style="padding:11px 14px;border-bottom:1px solid #F1F5F9;display:flex;align-items:center;gap:10px;cursor:pointer;">' +
+                '<span class="material-icons-round" style="font-size:18px;color:#FF5A00;">location_on</span>' +
+                '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;color:#111827;">' + p.title + '</div><div style="font-size:11.5px;color:#64748B;">' + p.desc + '</div></div>' +
+              '</div>';
+            }).join('')
+          : '<div style="padding:12px 14px;font-size:12px;color:#64748B;">Lokasi tidak ditemukan — geser pin peta atau isi manual</div>';
+        searchResults.style.display = 'block';
+        searchResults.querySelectorAll('[data-pick-hit]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var p = hits[Number(el.getAttribute('data-pick-hit'))];
+            mapCtrl.setView([p.lat, p.lng], 16);
+            document.getElementById('pickedTitle').textContent = p.title;
+            document.getElementById('pickedDesc').textContent = p.desc;
+            searchResults.style.display = 'none';
+          });
+        });
+      });
+      document.getElementById('pickerSearchAction').addEventListener('click', function () {
+        if (searchInp.value) {
+          searchInp.value = '';
+          searchIcon.textContent = 'mic_none';
+          searchIcon.style.color = '#374151';
+          searchResults.style.display = 'none';
+        }
+      });
+      document.getElementById('pickedLocationCard').addEventListener('click', function (ev) {
+        if (ev.target.closest('#btnOpenManual')) return;
+        searchInp.focus();
+      });
+
+      document.getElementById('btnEditBenchmark').addEventListener('click', openBenchmarkSheet);
+      document.getElementById('btnOpenManual').addEventListener('click', openManualSheet);
+      document.getElementById('btnToggleLayer').addEventListener('click', function () {
+        altStyle = !altStyle;
+        mapCtrl.setStyle(altStyle ? 'voyager' : 'osm');
+        CCToast.show(altStyle ? 'Peta Carto Voyager diaktifkan' : 'Peta OpenStreetMap standar', 'dark');
+      });
+      document.getElementById('btnCompass').addEventListener('click', function () { mapCtrl.recenter(); });
+      document.getElementById('btnMyLoc').addEventListener('click', function () {
+        mapCtrl.setView(CCMaps.SUKOLILO_DEST, 16);
+        CCToast.show('[Demo UI] Dipusatkan ke lokasi GPS Anda', 'dark');
+      });
+      document.getElementById('btnConfirmLoc').addEventListener('click', function () {
+        CCToast.show('[Demo UI] Titik lokasi dipilih!', 'success');
+        setTimeout(function () { CCNav.back('add-sender.html'); }, 350);
+      });
+
+      if (CCState.getQueryParam('state') === 'manual') openManualSheet();
+      if (CCState.getQueryParam('state') === 'benchmark') openBenchmarkSheet();
+
+      CCShell.init({
+        role: 'Shared / Maps',
+        screenName: 'LocationPickerScreen',
+        currentState: CCState.getQueryParam('state') || 'map',
+        states: [
+          { id: 'map', label: 'Peta Pin' },
+          { id: 'benchmark', label: 'Sheet Patokan' },
+          { id: 'manual', label: 'Sheet Manual' }
+        ],
+        onStateChange: function (s) {
+          if (s === 'benchmark') openBenchmarkSheet();
+          else if (s === 'manual') openManualSheet();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

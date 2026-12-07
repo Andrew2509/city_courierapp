@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Status &amp; Detail Penarikan — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || 150000;
+      var bank = CCState.getQueryParam('bank') || 'BCA';
+      var viewState = CCState.getQueryParam('state') || 'completed';
+
+      function statusMeta() {
+        if (viewState === 'failed') {
+          return {
+            bg: 'rgba(220,38,38,0.12)',
+            fg: '#DC2626',
+            pillBg: '#FEE2E2',
+            pillText: 'Gagal',
+            icon: 'cancel',
+            title: 'Penarikan Gagal',
+            desc: 'Rekening tujuan tidak valid atau ditolak bank. Saldo tersedia telah dikembalikan ke City Wallet.'
+          };
+        }
+        if (viewState === 'pending') {
+          return {
+            bg: 'rgba(217,119,6,0.12)',
+            fg: '#D97706',
+            pillBg: '#FEF3C7',
+            pillText: 'Diproses',
+            icon: 'sync',
+            title: 'Penarikan Sedang Diproses',
+            desc: 'Permintaan telah diteruskan otomatis ke Xendit. Anda tetap dapat menutup aplikasi dan mengecek kembali kapan saja.'
+          };
+        }
+        return {
+          bg: 'rgba(22,163,74,0.12)',
+          fg: '#16A34A',
+          pillBg: '#DCFCE7',
+          pillText: 'Selesai',
+          icon: 'check_circle',
+          title: 'Penarikan Berhasil',
+          desc: 'Dana telah ditransfer ke rekening tujuan Anda.'
+        };
+      }
+
+      function detailRow(label, value) {
+        return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:4px 0;font-size:12.5px;">' +
+          '<span style="color:#64748B;">' + label + '</span>' +
+          '<span style="color:#0F172A;font-weight:600;text-align:right;">' + value + '</span>' +
+        '</div>';
+      }
+
+      function render() {
+        var m = statusMeta();
+        var fee = 2500;
+        var net = Math.max(0, amount - fee);
+        var inFlight = viewState === 'pending';
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Status &amp; Detail Penarikan</div>' +
+            '<button type="button" id="btnRefresh" class="cc-appbar-btn" aria-label="Perbarui Status">' +
+              '<span class="material-icons-round" style="font-size:21px;color:#0F172A;">refresh</span>' +
+            '</button>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 32px;display:flex;flex-direction:column;gap:14px;">' +
+            '<div style="background:#FFFFFF;border-radius:18px;padding:18px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);text-align:center;">' +
+              '<div style="width:56px;height:56px;border-radius:50%;background:' + m.bg + ';color:' + m.fg + ';display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">' +
+                '<span class="material-icons-round' + (inFlight ? ' cc-spin' : '') + '" style="font-size:32px;">' + m.icon + '</span>' +
+              '</div>' +
+              '<div style="margin-bottom:10px;">' +
+                '<span style="display:inline-block;padding:4px 10px;border-radius:20px;background:' + m.pillBg + ';color:' + m.fg + ';font-size:11px;font-weight:700;">' + m.pillText + '</span>' +
+              '</div>' +
+              '<div style="font-size:16.5px;font-weight:800;color:#0F172A;">' + m.title + '</div>' +
+              '<div style="font-size:12.5px;color:#64748B;margin-top:6px;line-height:1.45;">' + m.desc + '</div>' +
+              '<div style="font-size:26px;font-weight:800;color:' + m.fg + ';margin-top:14px;">' + CCFormat.formatRupiah(net) + '</div>' +
+            '</div>' +
+
+            '<div style="background:#FFFFFF;border-radius:16px;padding:16px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);">' +
+              '<div style="font-size:14.5px;font-weight:700;color:#0F172A;margin-bottom:10px;">Rincian Penarikan</div>' +
+              detailRow('ID Penarikan', 'WD-20260409-331') +
+              detailRow('Referensi Xendit', 'XND-DISB-88920144') +
+              detailRow('Kanal Tujuan', bank) +
+              detailRow('Nomor Tujuan', '•••• •••• 2890') +
+              detailRow('Atas Nama', 'ANDREW KUSUMA') +
+              '<div style="height:1px;background:#E2E8F0;margin:10px 0;"></div>' +
+              detailRow('Nominal Penarikan', CCFormat.formatRupiah(amount)) +
+              detailRow('Biaya Transaksi', CCFormat.formatRupiah(fee)) +
+              detailRow('Dana Diterima', CCFormat.formatRupiah(net)) +
+              '<div style="height:1px;background:#E2E8F0;margin:10px 0;"></div>' +
+              detailRow('Waktu Pengajuan', '09 Apr 2026, 14:40 WIB') +
+              (viewState === 'completed' ? detailRow('Waktu Selesai', '09 Apr 2026, 14:42 WIB') : '') +
+              (viewState === 'failed' ? detailRow('Waktu Gagal', '09 Apr 2026, 14:43 WIB') : '') +
+            '</div>' +
+
+            '<div style="margin-top:4px;display:flex;flex-direction:column;gap:8px;">' +
+              (inFlight
+                ? '<button type="button" id="btnSyncNow" class="cc-btn cc-btn--primary" style="min-height:46px;height:46px;border-radius:12px;">' +
+                    '<span class="material-icons-round" style="font-size:18px;">sync</span>' +
+                    '<span>Perbarui Status Sekarang</span>' +
+                  '</button>'
+                : '') +
+              '<button type="button" id="btnBackWallet" class="cc-btn cc-btn--outline" style="min-height:46px;height:46px;border-radius:12px;">Kembali</button>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-withdrawal.html'); });
+        document.getElementById('btnRefresh').addEventListener('click', function () { CCToast.show('[Demo UI] Status penarikan diperbarui.', 'dark'); });
+        var sn = document.getElementById('btnSyncNow');
+        if (sn) sn.addEventListener('click', function () { CCToast.show('[Demo UI] Status penarikan sedang disinkronkan.', 'dark'); });
+        document.getElementById('btnBackWallet').addEventListener('click', function () { CCNav.replace('wallet-dashboard.html'); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'CustomerWithdrawalStatusScreen',
+        currentState: viewState,
+        states: [
+          { id: 'completed', label: 'Completed (Sukses)' },
+          { id: 'pending', label: 'Processing / Auto-Sync' },
+          { id: 'failed', label: 'Failed (Gagal)' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kembali ke Wallet', href: 'wallet-dashboard.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

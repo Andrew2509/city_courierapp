@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tambah Alamat Baru — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .as-input-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #F6F7F9;
+      border: 1px solid #E5E7EB;
+      border-radius: 12px;
+      padding: 0 14px;
+      min-height: 48px;
+    }
+    .as-input-box input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      color: #111827;
+    }
+    .as-input-box input::placeholder {
+      color: #6B7280;
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var role = CCState.getQueryParam('role') || 'sender';
+      var returnTo = CCState.getQueryParam('returnTo') || 'select-sender.html';
+      var isReceiver = role === 'receiver';
+
+      var st = CCState.load();
+      var form = st.addSenderDraft || {
+        name: '', phone: '', address: '',
+        province: 'Jawa Timur', city: 'Kota Surabaya', district: 'Gubeng', subdistrict: 'Airlangga', postalCode: '60286',
+        regionMatched: true,
+        isAutoMatchedRegion: true
+      };
+
+      var pickedAddr = CCState.getQueryParam('address');
+      if (pickedAddr) form.address = pickedAddr;
+      if (CCState.getQueryParam('regionDone') === '1' && st.regionDraft) {
+        form.province = st.regionDraft.province || form.province;
+        form.city = st.regionDraft.city || form.city;
+        form.district = st.regionDraft.district || form.district;
+        form.subdistrict = st.regionDraft.subdistrict || form.subdistrict;
+        form.postalCode = st.regionDraft.postalCode || form.postalCode;
+        form.regionMatched = true;
+        form.isAutoMatchedRegion = false;
+      }
+
+      var viewState = CCState.getQueryParam('state') || 'normal';
+      if (viewState === 'unmatched') form.regionMatched = false;
+
+      function saveForm() { CCState.update(function (s) { s.addSenderDraft = form; }); }
+
+      function render() {
+        var regionText = form.regionMatched && form.province
+          ? [form.subdistrict, form.district, form.city, form.province, form.postalCode].filter(Boolean).join(', ')
+          : '';
+        var saving = viewState === 'saving';
+
+        root.innerHTML =
+          /* White Header without bottom border */
+          '<header style="background:#FFFFFF;padding:24px 20px 12px 10px;display:flex;align-items:flex-start;gap:8px;flex-shrink:0;">' +
+            '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round" style="font-size:24px;color:#111827;">arrow_back</span></button>' +
+            '<div style="flex:1;padding-top:4px;">' +
+              '<div style="font-size:20px;font-weight:800;color:#111827;letter-spacing:-0.3px;">' + (isReceiver ? 'Tambah Penerima Baru' : 'Tambah Pengirim Baru') + '</div>' +
+              '<div style="font-size:12.5px;color:#4B5563;margin-top:3px;">' + (isReceiver ? 'Lengkapi data penerima &amp; alamat tujuan' : 'Lengkapi data pengirim &amp; alamat pengiriman') + '</div>' +
+            '</div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:12px 20px 32px;">' +
+            /* 1. Nama Lengkap */
+            '<div>' +
+              '<label style="display:block;font-size:13.5px;font-weight:700;color:#111827;margin-bottom:8px;">Nama Lengkap</label>' +
+              '<div class="as-input-box"><span class="material-icons-round" style="font-size:20px;color:#4B5563;">person_outline</span><input id="inpName" type="text" placeholder="Masukkan nama lengkap" value="' + form.name + '" /></div>' +
+            '</div>' +
+
+            '<div style="height:18px;"></div>' +
+
+            /* 2. Nomor Telepon */
+            '<div>' +
+              '<label style="display:block;font-size:13.5px;font-weight:700;color:#111827;margin-bottom:8px;">Nomor Telepon</label>' +
+              '<div class="as-input-box"><span class="material-icons-round" style="font-size:20px;color:#4B5563;">phone</span><input id="inpPhone" type="tel" placeholder="Contoh: 081234567890" value="' + form.phone + '" /></div>' +
+            '</div>' +
+
+            /* Divider before address */
+            '<div style="height:1px;background:#F1F5F9;margin:20px 0;"></div>' +
+
+            /* 3. Alamat Lengkap + Pilih dari Peta */
+            '<div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
+                '<label style="font-size:13.5px;font-weight:700;color:#111827;">Alamat Lengkap</label>' +
+                '<button type="button" id="btnMapPick" style="background:none;border:none;color:#EA580C;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><span class="material-icons-round" style="font-size:15px;">location_on</span>Pilih dari Peta</button>' +
+              '</div>' +
+              '<div style="background:#F6F7F9;border:1px solid #E5E7EB;border-radius:12px;padding:14px;display:flex;align-items:center;gap:12px;">' +
+                '<span class="material-icons-round" style="font-size:21px;color:#4B5563;flex-shrink:0;">home</span>' +
+                '<textarea id="inpAddr" rows="2" placeholder="Masukkan alamat lengkap\n(Nama jalan, No. Rumah, RT/RW)" style="flex:1;min-width:0;border:none;outline:none;background:transparent;font-family:inherit;font-size:13.5px;line-height:1.4;color:#111827;resize:none;">' + form.address + '</textarea>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="height:18px;"></div>' +
+
+            /* 4. Wilayah (ABOVE warning box) */
+            '<div>' +
+              '<label style="display:block;font-size:13.5px;font-weight:700;color:#111827;margin-bottom:8px;">Wilayah</label>' +
+              '<button type="button" id="btnPickRegion" style="width:100%;border-radius:12px;border:1px solid #E5E7EB;background:#F6F7F9;padding:14px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;">' +
+                '<span class="material-icons-round" style="color:#4B5563;font-size:20px;flex-shrink:0;">map</span>' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div style="font-size:13.5px;font-weight:' + (regionText ? '600' : '400') + ';color:' + (regionText ? '#111827' : '#6B7280') + ';line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (regionText || 'Pilih Kelurahan atau Kecamatan') + '</div>' +
+                  ((regionText && form.isAutoMatchedRegion) ? '<div style="font-size:11px;font-weight:500;color:#16A34A;margin-top:2px;">Wilayah terdeteksi otomatis dari peta</div>' : '') +
+                '</div>' +
+                '<span class="material-icons-round" style="color:#4B5563;font-size:22px;flex-shrink:0;">chevron_right</span>' +
+              '</button>' +
+              (!form.regionMatched ? (
+                '<div style="margin-top:10px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:flex-start;">' +
+                  '<span class="material-icons-round" style="color:#D97706;font-size:20px;flex-shrink:0;">warning_amber</span>' +
+                  '<div style="flex:1;">' +
+                    '<div style="font-size:12px;font-weight:500;color:#92400E;line-height:1.4;">Wilayah belum dapat dicocokkan secara otomatis. Silakan pilih wilayah secara manual.</div>' +
+                    '<button type="button" id="btnPickRegionWarning" style="margin-top:6px;font-size:12px;font-weight:700;color:#B45309;background:none;border:none;padding:0;cursor:pointer;">Pilih Wilayah Manual Sekarang →</button>' +
+                  '</div>' +
+                '</div>'
+              ) : '') +
+            '</div>' +
+
+            '<div style="height:18px;"></div>' +
+
+            /* 5. Kode Pos (Opsional) */
+            '<div>' +
+              '<label style="display:block;font-size:13.5px;font-weight:700;color:#111827;margin-bottom:8px;">Kode Pos (Opsional)</label>' +
+              '<div class="as-input-box"><span class="material-icons-round" style="font-size:20px;color:#4B5563;">mail_outline</span><input id="inpPostal" type="tel" maxlength="5" placeholder="Contoh: 60119" value="' + (form.regionMatched ? form.postalCode : '') + '" /></div>' +
+            '</div>' +
+
+            '<div style="height:28px;"></div>' +
+
+            /* 6. Tombol Simpan */
+            '<button type="button" id="btnSaveAddr" style="width:100%;height:52px;border-radius:12px;background:' + (saving ? 'rgba(234,88,12,0.65)' : '#EA580C') + ';color:#FFFFFF;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;cursor:' + (saving ? 'default' : 'pointer') + ';"' + (saving ? ' disabled' : '') + '>' +
+              (saving ? '<span class="cc-spinner cc-spinner--sm cc-spinner--white"></span><span>Menyimpan...</span>' : 'Gunakan &amp; Simpan Lokasi') +
+            '</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('select-sender.html?role=' + role); });
+        document.getElementById('inpName').addEventListener('input', function (e) { form.name = e.target.value; saveForm(); });
+        document.getElementById('inpPhone').addEventListener('input', function (e) { form.phone = e.target.value; saveForm(); });
+        document.getElementById('inpAddr').addEventListener('input', function (e) { form.address = e.target.value; saveForm(); });
+        document.getElementById('inpPostal').addEventListener('input', function (e) { form.postalCode = e.target.value; saveForm(); });
+
+        document.getElementById('btnMapPick').addEventListener('click', function () {
+          saveForm();
+          CCNav.go('location-picker.html?returnTo=add-sender.html&role=' + role);
+        });
+        function goManualRegion() {
+          saveForm();
+          CCNav.go('select-region.html?returnTo=add-sender.html');
+        }
+        document.getElementById('btnPickRegion').addEventListener('click', goManualRegion);
+        var warnBtn = document.getElementById('btnPickRegionWarning');
+        if (warnBtn) warnBtn.addEventListener('click', goManualRegion);
+
+        document.getElementById('btnSaveAddr').addEventListener('click', function () {
+          if (!form.name.trim()) { CCToast.show('Nama lengkap tidak boleh kosong', 'warning'); return; }
+          var digits = form.phone.replace(/[^0-9]/g, '');
+          if (!form.phone.trim()) { CCToast.show('Nomor telepon tidak boleh kosong', 'warning'); return; }
+          if (digits.length < 9 || digits.length > 15) { CCToast.show('Nomor HP tidak valid. Masukkan 9–15 digit nomor yang benar.', 'error'); return; }
+          if (!form.address.trim()) { CCToast.show('Alamat lengkap tidak boleh kosong', 'warning'); return; }
+          if (!form.regionMatched || !form.province) {
+            CCToast.show('Silakan pilih wilayah terlebih dahulu (dari peta atau manual)', 'warning');
+            goManualRegion();
+            return;
+          }
+
+          var newId = Date.now();
+          CCState.update(function (s) {
+            s.savedAddresses.unshift({
+              id: newId,
+              label: isReceiver ? 'Penerima Baru' : 'Pengirim Baru',
+              name: form.name.trim(),
+              phone: form.phone.trim(),
+              address: form.address.trim(),
+              subdistrict: form.subdistrict,
+              district: form.district,
+              city: form.city,
+              province: form.province,
+              postalCode: form.postalCode,
+              is_favorite: false,
+              is_primary: false
+            });
+            s.addSenderDraft = null;
+          });
+          CCToast.show(isReceiver ? 'Penerima dan alamat tujuan berhasil disimpan' : 'Pengirim dan alamat berhasil disimpan', 'success');
+          CCNav.go('select-sender.html?role=' + role + '&returnTo=' + encodeURIComponent(returnTo));
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'AddSenderScreen',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Form Normal' },
+          { id: 'unmatched', label: 'Banner Wilayah Unmatched' },
+          { id: 'saving', label: 'Loading Simpan' }
+        ],
+        onStateChange: function (next) {
+          viewState = next;
+          form.regionMatched = next !== 'unmatched';
+          render();
+        },
+        links: [
+          { label: 'Pilih Wilayah 4-Step', href: 'select-region.html' },
+          { label: 'Location Picker Peta', href: 'location-picker.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

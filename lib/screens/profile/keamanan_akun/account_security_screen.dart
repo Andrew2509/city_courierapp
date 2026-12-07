@@ -29,10 +29,12 @@ class AccountSecurityScreen extends StatefulWidget {
 
 class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
   static const Color _bgSlate = Color(0xFFF8FAFC);
-  static const Color _primaryOrange = Color(0xFFF97316);
-  static const Color _slate800 = Color(0xFF1E293B);
-  static const Color _slate500 = Color(0xFF64748B);
-  static const Color _slate400 = Color(0xFF94A3B8);
+  static const Color _primaryOrange = Color(0xFFFF5A00);
+  static const Color _accentOrange = Color(0xFFEA580C);
+  static const Color _slate800 = Color(0xFF111827);
+  static const Color _slate600 = Color(0xFF4B5563);
+  static const Color _slate500 = Color(0xFF6B7280);
+  static const Color _slate400 = Color(0xFF9CA3AF);
 
   late final AccountSecurityService _service =
       widget.securityService ?? AccountSecurityService.instance;
@@ -743,7 +745,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 left: 20,
                 right: 20,
                 child: IgnorePointer(
-                  ignoring: !_toastVisible,
+                  ignoring: true,
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
                     opacity: _toastVisible ? 1 : 0,
@@ -809,19 +811,22 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
     final score = _overview.score;
     final badgeColors = switch (score.level) {
       'strong' => (
-          bg: const Color(0xFFD1FAE5),
-          fg: const Color(0xFF047857),
-          border: const Color(0xFFA7F3D0),
+          bg: const Color(0xFFDCFCE7),
+          fg: const Color(0xFF15803D),
+          border: const Color(0xFFBBF7D0),
+          titleColor: const Color(0xFF16A34A),
         ),
       'medium' => (
           bg: const Color(0xFFFEF3C7),
           fg: const Color(0xFFB45309),
           border: const Color(0xFFFDE68A),
+          titleColor: _accentOrange,
         ),
       _ => (
           bg: const Color(0xFFFFE4E6),
           fg: const Color(0xFFBE123C),
           border: const Color(0xFFFECDD3),
+          titleColor: const Color(0xFFDC2626),
         ),
     };
 
@@ -829,13 +834,8 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
       children: [
         // Top App Bar
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFF1F5F9)),
-            ),
-          ),
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(6, 6, 8, 6),
           child: Row(
             children: [
               IconButton(
@@ -843,16 +843,17 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 icon: const Icon(
                   Icons.arrow_back_rounded,
                   color: _slate800,
+                  size: 22,
                 ),
                 tooltip: 'Kembali',
               ),
+              const SizedBox(width: 2),
               const Expanded(
                 child: Text(
                   'Keamanan Akun',
-                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w700,
                     color: _slate800,
                     letterSpacing: -0.2,
                   ),
@@ -864,17 +865,18 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                     onPressed: () => _switchScreen(3, devicesTab: 1),
                     icon: const Icon(
                       Icons.notifications_none_rounded,
-                      color: Color(0xFF475569),
+                      color: _slate800,
+                      size: 23,
                     ),
                     tooltip: 'Notifikasi Keamanan',
                   ),
                   if (_overview.alertCount > 0)
                     Positioned(
-                      right: 10,
-                      top: 10,
+                      right: 11,
+                      top: 11,
                       child: Container(
-                        width: 8,
-                        height: 8,
+                        width: 7.5,
+                        height: 7.5,
                         decoration: const BoxDecoration(
                           color: _primaryOrange,
                           shape: BoxShape.circle,
@@ -893,7 +895,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
             onRefresh: () => _loadOverview(showSpinner: false),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 if (_loading)
                   const Padding(
@@ -930,62 +932,62 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        const Color(0xFFFFF7ED),
-                        const Color(0xFFFFEDD5).withValues(alpha: 0.65),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: const Color(0xFFFED7AA).withValues(alpha: 0.9),
-                    ),
+                    color: const Color(0xFFFFF6EE),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFFDE2C8)),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
                           color: _primaryOrange,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _primaryOrange.withValues(alpha: 0.3),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
-                          Icons.shield_rounded,
+                          Icons.verified_user_outlined,
                           color: Colors.white,
-                          size: 26,
+                          size: 24,
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    'Skor Keamanan: ${score.label}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF431407),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Skor Keamanan: ',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: _slate800,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: score.label,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: badgeColors.titleColor,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                    horizontal: 10,
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
@@ -998,59 +1000,57 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                                   child: Text(
                                     score.label,
                                     style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
                                       color: badgeColors.fg,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 5),
                             Text(
                               score.subtitle,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: const Color(0xFF7C2D12)
-                                    .withValues(alpha: 0.8),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _slate600,
                                 height: 1.4,
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             InkWell(
                               onTap: _showSecurityLayersModal,
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(99),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 12,
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.92),
-                                  borderRadius: BorderRadius.circular(9),
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(99),
                                   border: Border.all(
-                                    color: const Color(0xFFFED7AA)
-                                        .withValues(alpha: 0.6),
+                                    color: const Color(0xFFE5E7EB),
                                   ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                      Icons.check_rounded,
+                                      Icons.check_circle_outline_rounded,
                                       size: 14,
                                       color: score.activeLayers >= 3
-                                          ? const Color(0xFF059669)
-                                          : const Color(0xFFD97706),
+                                          ? const Color(0xFF16A34A)
+                                          : _accentOrange,
                                     ),
                                     const SizedBox(width: 6),
                                     Flexible(
                                       child: Text(
                                         '${score.activeLayers} dari ${score.totalLayers} lapis keamanan aktif',
                                         style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFF334155),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: _slate800,
                                         ),
                                       ),
                                     ),
@@ -1067,22 +1067,21 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
 
                 const SizedBox(height: 18),
 
-                // Section Header: PENGATURAN & VERIFIKASI
+                // Section Header: Pengaturan & Verifikasi
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  padding: EdgeInsets.symmetric(horizontal: 2),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
                         child: Text(
-                          'PENGATURAN & VERIFIKASI',
+                          'Pengaturan & Verifikasi',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: _slate400,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF374151),
                           ),
                         ),
                       ),
@@ -1090,21 +1089,28 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                       Text(
                         'Prioritas Akun',
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFEA580C),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _accentOrange,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
 
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFF1F5F9)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -1115,7 +1121,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                             ? const Color(0xFFECFDF5)
                             : const Color(0xFFFFFBEB),
                         iconColor: _overview.user.phoneVerified
-                            ? const Color(0xFF059669)
+                            ? const Color(0xFF10B981)
                             : const Color(0xFFD97706),
                         icon: Icons.verified_user_outlined,
                         title: 'Verifikasi Akun',
@@ -1128,102 +1134,75 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
+                                horizontal: 10,
+                                vertical: 4,
                               ),
                               decoration: BoxDecoration(
                                 color: _overview.user.phoneVerified
-                                    ? const Color(0xFFECFDF5)
-                                    : const Color(0xFFFFFBEB),
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFFEF3C7),
                                 borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
+                              ),
+                              child: Text(
+                                _overview.user.phoneVerified ? 'Aktif' : 'Belum',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                   color: _overview.user.phoneVerified
-                                      ? const Color(0xFFA7F3D0)
-                                      : const Color(0xFFFDE68A),
+                                      ? const Color(0xFF15803D)
+                                      : const Color(0xFFB45309),
                                 ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    _overview.user.phoneVerified
-                                        ? Icons.check_rounded
-                                        : Icons.priority_high_rounded,
-                                    size: 12,
-                                    color: _overview.user.phoneVerified
-                                        ? const Color(0xFF059669)
-                                        : const Color(0xFFD97706),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    _overview.user.phoneVerified
-                                        ? 'Aktif'
-                                        : 'Belum',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: _overview.user.phoneVerified
-                                          ? const Color(0xFF059669)
-                                          : const Color(0xFFD97706),
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             const Icon(
                               Icons.chevron_right_rounded,
                               color: _slate400,
-                              size: 18,
+                              size: 19,
                             ),
                           ],
                         ),
                       ),
                       const _DividerLine(),
 
-                      // Row 2: Ubah PIN Transaksi
+                      // Row 2: Buat / Ubah PIN Transaksi
                       _SecuritySettingTile(
                         iconBg: const Color(0xFFFFF7ED),
-                        iconColor: const Color(0xFFEA580C),
+                        iconColor: _accentOrange,
                         icon: Icons.lock_outline_rounded,
                         title: _overview.pin.hasPin
                             ? 'Ubah PIN Transaksi'
                             : 'Buat PIN Transaksi',
-                        subtitle: _overview.pin.updatedHuman,
+                        subtitle: _overview.pin.hasPin
+                            ? _overview.pin.updatedHuman
+                            : 'Belum diatur • Aktifkan untuk transaksi lebih aman',
                         onTap: () => _switchScreen(1),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            InkWell(
-                              onTap: () => _switchScreen(1),
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF7ED),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: const Color(0xFFFED7AA),
-                                  ),
-                                ),
-                                child: Text(
-                                  _overview.pin.hasPin ? 'Ubah' : 'Atur',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFFEA580C),
-                                  ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEDD5),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                _overview.pin.hasPin ? 'Ubah' : 'Atur',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _accentOrange,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             const Icon(
                               Icons.chevron_right_rounded,
                               color: _slate400,
-                              size: 18,
+                              size: 19,
                             ),
                           ],
                         ),
@@ -1235,35 +1214,9 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         iconBg: const Color(0xFFEFF6FF),
                         iconColor: const Color(0xFF2563EB),
                         icon: Icons.fingerprint_rounded,
-                        titleWidget: Row(
-                          children: [
-                            const Flexible(
-                              child: Text(
-                                'Masuk dengan Biometrik',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: _slate800,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            GestureDetector(
-                              onTap: _showBiometricDetailModal,
-                              child: const Text(
-                                'Detail',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle:
-                            'Sidik jari / Face ID untuk buka aplikasi & bayar saldo',
+                        title: 'Masuk dengan Biometrik',
+                        subtitle: 'Sidik jari / Face ID untuk buka aplikasi',
+                        onTap: _showBiometricDetailModal,
                         trailing: SizedBox(
                           height: 28,
                           child: Switch.adaptive(
@@ -1289,41 +1242,17 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         subtitle:
                             '${_overview.trustedDeviceCount} perangkat terdaftar aktif',
                         onTap: () => _switchScreen(3, devicesTab: 0),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                '${_overview.trustedDeviceCount} Aktif',
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF475569),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: _slate400,
-                              size: 18,
-                            ),
-                          ],
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: _slate400,
+                          size: 19,
                         ),
                       ),
                       const _DividerLine(),
 
                       // Row 5: Metode Login
                       _SecuritySettingTile(
-                        iconBg: const Color(0xFFFFFBEB),
+                        iconBg: const Color(0xFFFEFCE8),
                         iconColor: const Color(0xFFD97706),
                         icon: Icons.vpn_key_outlined,
                         title: 'Metode Login',
@@ -1333,18 +1262,18 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              width: 8,
-                              height: 8,
+                              width: 7,
+                              height: 7,
                               decoration: const BoxDecoration(
                                 color: Color(0xFF10B981),
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 10),
                             const Icon(
                               Icons.chevron_right_rounded,
                               color: _slate400,
-                              size: 18,
+                              size: 19,
                             ),
                           ],
                         ),
@@ -1355,22 +1284,21 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
 
                 const SizedBox(height: 18),
 
-                // Section Header: AKTIVITAS KEAMANAN
+                // Section Header: Aktivitas Keamanan
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Expanded(
                         child: Text(
-                          'AKTIVITAS KEAMANAN',
+                          'Aktivitas Keamanan',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: _slate400,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF374151),
                           ),
                         ),
                       ),
@@ -1380,29 +1308,36 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         child: const Text(
                           'Riwayat Lengkap',
                           style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFEA580C),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _accentOrange,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
 
                 Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFF1F5F9)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.02),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
                       _SecuritySettingTile(
-                        iconBg: const Color(0xFFF1F5F9),
-                        iconColor: const Color(0xFF475569),
+                        iconBg: const Color(0xFFF3F4F6),
+                        iconColor: const Color(0xFF4B5563),
                         icon: Icons.schedule_rounded,
                         title: 'Riwayat Aktivitas Login',
                         subtitle: _overview.latestLogin.summary,
@@ -1410,7 +1345,7 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         trailing: const Icon(
                           Icons.chevron_right_rounded,
                           color: _slate400,
-                          size: 18,
+                          size: 19,
                         ),
                       ),
                       const _DividerLine(),
@@ -1425,36 +1360,48 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                         onTap: () => _toggleSecurityAlerts(
                           !_overview.preferences.securityAlertsEnabled,
                         ),
-                        trailing: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _overview.preferences.securityAlertsEnabled
-                                ? const Color(0xFFECFDF5)
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(
-                            _overview.preferences.securityAlertsEnabled
-                                ? 'Aktif'
-                                : 'Nonaktif',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: _overview.preferences.securityAlertsEnabled
-                                  ? const Color(0xFF059669)
-                                  : _slate500,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _overview.preferences.securityAlertsEnabled
+                                    ? const Color(0xFFDCFCE7)
+                                    : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                _overview.preferences.securityAlertsEnabled
+                                    ? 'Aktif'
+                                    : 'Nonaktif',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: _overview
+                                          .preferences.securityAlertsEnabled
+                                      ? const Color(0xFF15803D)
+                                      : _slate500,
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: _slate400,
+                              size: 19,
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
 
                 // Logout All Other Devices
                 OutlinedButton.icon(
@@ -1466,33 +1413,28 @@ class _AccountSecurityScreenState extends State<AccountSecurityScreen> {
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFFEA580C),
+                            color: _accentOrange,
                           ),
                         )
                       : const Icon(Icons.logout_rounded, size: 17),
                   label: const Text(
                     'Keluar dari Semua Perangkat',
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFEA580C),
-                    side: const BorderSide(color: _primaryOrange, width: 1.4),
+                    backgroundColor: Colors.white,
+                    foregroundColor: _accentOrange,
+                    side: const BorderSide(
+                      color: Color(0xFFFDBA74),
+                      width: 1.2,
+                    ),
                     minimumSize: const Size(double.infinity, 48),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tindakan ini akan mengakhiri semua sesi login aktif kecuali di ponsel ini.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    color: _slate400,
                   ),
                 ),
               ],
@@ -1508,8 +1450,7 @@ class _SecuritySettingTile extends StatelessWidget {
   final Color iconBg;
   final Color iconColor;
   final IconData icon;
-  final String? title;
-  final Widget? titleWidget;
+  final String title;
   final String subtitle;
   final Widget trailing;
   final VoidCallback? onTap;
@@ -1518,8 +1459,7 @@ class _SecuritySettingTile extends StatelessWidget {
     required this.iconBg,
     required this.iconColor,
     required this.icon,
-    this.title,
-    this.titleWidget,
+    required this.title,
     required this.subtitle,
     required this.trailing,
     this.onTap,
@@ -1538,7 +1478,7 @@ class _SecuritySettingTile extends StatelessWidget {
               height: 38,
               decoration: BoxDecoration(
                 color: iconBg,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: iconColor, size: 20),
             ),
@@ -1547,23 +1487,23 @@ class _SecuritySettingTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  titleWidget ??
-                      Text(
-                        title ?? '',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
+                      fontSize: 11.5,
+                      color: Color(0xFF6B7280),
+                      height: 1.3,
                     ),
                   ),
                 ],
@@ -1586,7 +1526,9 @@ class _DividerLine extends StatelessWidget {
     return const Divider(
       height: 1,
       thickness: 1,
-      color: Color(0xFFF1F5F9),
+      indent: 14,
+      endIndent: 14,
+      color: Color(0xFFF3F4F6),
     );
   }
 }

@@ -82,6 +82,8 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
+        backgroundColor: isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Hapus Alamat'),
         content: Text('Hapus alamat "$displayTitle"?'),
@@ -503,6 +505,10 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
           // Menu titik tiga (opsi jadikan utama, favorit, hapus)
           PopupMenuButton<String>(
             key: Key('favorite_address_menu_${addr['id'] ?? ''}'),
+            color: isDarkMode ? const Color(0xFF1E293B) : Colors.white,
+            surfaceTintColor: Colors.transparent,
+            shadowColor: const Color(0x26000000),
+            elevation: 4,
             icon: Icon(
               Icons.more_vert_rounded,
               color: isDarkMode ? Colors.grey.shade400 : const Color(0xFF374151),
@@ -511,6 +517,11 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
             padding: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: isDarkMode
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE5E7EB),
+              ),
             ),
             onSelected: (action) {
               if (action == 'set_default') {
@@ -533,7 +544,12 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
                         color: _primaryOrange,
                       ),
                       SizedBox(width: 10),
-                      Text('Jadikan Alamat Utama'),
+                      Flexible(
+                        child: Text(
+                          'Jadikan Alamat Utama',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -549,7 +565,12 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
                           : const Color(0xFF4B5563),
                     ),
                     const SizedBox(width: 10),
-                    Text(isFav ? 'Hapus dari Favorit' : 'Tambahkan ke Favorit'),
+                    Flexible(
+                      child: Text(
+                        isFav ? 'Hapus dari Favorit' : 'Tambahkan ke Favorit',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -563,9 +584,12 @@ class _FavoriteAddressScreenState extends State<FavoriteAddressScreen> {
                       color: Color(0xFFDC2626),
                     ),
                     SizedBox(width: 10),
-                    Text(
-                      'Hapus Alamat',
-                      style: TextStyle(color: Color(0xFFDC2626)),
+                    Flexible(
+                      child: Text(
+                        'Hapus Alamat',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Color(0xFFDC2626)),
+                      ),
                     ),
                   ],
                 ),

@@ -251,6 +251,18 @@ void main() {
         expect(find.byKey(const Key('favorite_address_card_10')), findsOneWidget);
         expect(find.byKey(const Key('favorite_address_card_11')), findsOneWidget);
         expect(find.byKey(const Key('favorite_address_card_12')), findsNothing);
+
+        // Buka popup menu alamat non-utama & verifikasi latar belakang putih bersih (bukan pink M3)
+        final menuBtn = tester.widget<PopupMenuButton<String>>(
+          find.byKey(const Key('favorite_address_menu_11')),
+        );
+        expect(menuBtn.color, Colors.white);
+        expect(menuBtn.surfaceTintColor, Colors.transparent);
+
+        await tester.tap(find.byKey(const Key('favorite_address_menu_11')));
+        await tester.pumpAndSettle();
+        expect(find.text('Jadikan Alamat Utama'), findsOneWidget);
+        expect(find.text('Hapus Alamat'), findsOneWidget);
       },
     );
 

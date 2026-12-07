@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Profil Kurir — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/driver-bottom-nav.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var hideBal = false;
+      var cacheLabel = '2.4 MB';
+
+      function listRow(id, iconKind, label, value, showBorder) {
+        return '<button type="button" data-row-act="' + id + '" style="width:100%;padding:14px 16px;background:#FFFFFF;border:none;' + (showBorder ? 'border-bottom:1px solid rgba(229,231,235,0.65);' : '') + 'display:flex;align-items:center;cursor:pointer;text-align:left;">' +
+          CCIcons.render(iconKind, 24) +
+          '<span style="margin-left:14px;font-size:13.5px;font-weight:500;color:#0F172A;">' + label + '</span>' +
+          '<span style="flex:1;text-align:right;margin-left:8px;font-size:12.5px;font-weight:500;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (value || '') + '</span>' +
+          '<span class="material-icons-round" style="margin-left:6px;font-size:16px;color:rgba(100,116,139,0.8);">chevron_right</span>' +
+        '</button>';
+      }
+
+      function statCard(iconKind, label, count) {
+        return '<button type="button" data-stat-go="driver-shipment.html" style="flex:1;min-width:74px;background:none;border:none;padding:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;">' +
+          '<div style="position:relative;width:60px;height:60px;border-radius:20px;background:#FFFFFF;border:1.3px solid rgba(229,231,235,0.75);box-shadow:0 4px 10px rgba(0,0,0,0.03);display:flex;align-items:center;justify-content:center;">' +
+            CCIcons.render(iconKind, 38) +
+            (count > 0 ? '<span style="position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#EF4444;border:2px solid #FFFFFF;color:#FFFFFF;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;">' + count + '</span>' : '') +
+          '</div>' +
+          '<span style="margin-top:8px;font-size:11px;font-weight:700;color:#0F172A;white-space:nowrap;">' + label + '</span>' +
+        '</button>';
+      }
+
+      function render() {
+        var st = CCState.load();
+        var cs = st.courier || {};
+        var cw = st.courierWallet || {};
+        var avail = cw.available !== undefined ? cw.available : (cs.walletAvailable || 1240000);
+        var vehicleText = [cs.vehicle_brand || 'Honda Vario 160', cs.vehicle_color || ''].filter(Boolean).join(' • ') || 'Honda Vario 160';
+
+        root.innerHTML =
+          '<div class="cc-scroll" style="background:#F6F7F9;padding-bottom:24px;">' +
+            '<header style="position:relative;overflow:hidden;background:linear-gradient(135deg,#FF7A26 0%,#EC5B13 55%,#E04908 100%);padding:34px 20px 22px;color:#FFFFFF;">' +
+              '<svg viewBox="0 0 390 150" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;" aria-hidden="true">' +
+                '<path d="M0 63 Q109 27 218 72 T390 51 L390 150 L0 150 Z" fill="rgba(255,255,255,0.08)"/>' +
+                '<path d="M0 102 Q132 132 265 81 T390 84 L390 150 L0 150 Z" fill="rgba(0,0,0,0.06)"/>' +
+              '</svg>' +
+
+              '<div style="position:relative;z-index:2;">' +
+                '<div style="max-width:268px;margin:0 auto 18px;padding:4px;border-radius:100px;background:rgba(0,0,0,0.16);display:grid;grid-template-columns:1fr 1fr;">' +
+                  '<button type="button" id="btnSwitchPersonal" style="padding:8px;border-radius:100px;border:none;background:transparent;color:rgba(255,255,255,0.92);font-size:12px;font-weight:700;cursor:pointer;">Akun Personal</button>' +
+                  '<div style="padding:8px;border-radius:100px;background:#FFFFFF;color:#EC5B13;font-size:12px;font-weight:700;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.08);">Akun Kurir</div>' +
+                '</div>' +
+
+                '<div style="display:flex;align-items:center;gap:16px;">' +
+                  '<button type="button" id="btnAvatarEdit" style="position:relative;padding:0;border:none;background:none;cursor:pointer;flex-shrink:0;" aria-label="Edit Informasi Akun">' +
+                    '<div style="width:68px;height:68px;border-radius:50%;background:#FFFFFF;border:2.5px solid #FFFFFF;box-shadow:0 4px 10px rgba(0,0,0,0.14);display:flex;align-items:center;justify-content:center;overflow:hidden;">' +
+                      CCIcons.render('avatarUser', 52) +
+                    '</div>' +
+                    '<span style="position:absolute;bottom:-1px;right:-1px;width:24px;height:24px;border-radius:50%;background:#FFFFFF;border:1.5px solid #FFFFFF;box-shadow:0 2px 4px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;">' +
+                      CCIcons.render('cameraEdit', 16) +
+                    '</span>' +
+                  '</button>' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div style="font-size:17px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (cs.name || 'Princenton Andrew B Masrikat') + '</div>' +
+                    '<div style="font-size:13.5px;font-weight:500;color:rgba(255,255,255,0.92);margin-top:3px;">' + CCFormat.maskPhone(st.user.phone || cs.phone) + '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</header>' +
+
+            '<div style="padding:14px 16px 6px;">' +
+              '<div style="border-radius:20px;background:#FFFFFF;border:1px solid rgba(229,231,235,0.65);box-shadow:0 8px 18px rgba(236,91,19,0.12),0 2px 10px rgba(0,0,0,0.04);overflow:hidden;">' +
+                '<div id="btnOpenWalletCard" style="background:linear-gradient(135deg,#FF832B 0%,#EC5B13 50%,#E04808 100%);padding:16px 16px 16px 18px;display:flex;align-items:center;cursor:pointer;">' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div style="display:flex;align-items:center;gap:8px;">' +
+                      '<div style="width:30px;height:30px;border-radius:9px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;">' +
+                        CCIcons.render('wallet', 24) +
+                      '</div>' +
+                      '<div>' +
+                        '<div style="font-size:15px;font-weight:700;color:#FFFFFF;line-height:1.15;">Dompet Kurir</div>' +
+                        '<div style="font-size:11.5px;font-weight:500;color:rgba(255,255,255,0.90);line-height:1.2;">Saldo Tersedia</div>' +
+                      '</div>' +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;">' +
+                      '<span style="font-size:23px;font-weight:800;color:#FFFFFF;letter-spacing:-0.4px;">' + (hideBal ? 'Rp ••••••' : CCFormat.formatRupiah(avail)) + '</span>' +
+                      '<button type="button" id="btnEye" style="padding:4px 10px;border-radius:100px;border:none;background:rgba(255,255,255,0.24);color:#FFFFFF;display:inline-flex;align-items:center;cursor:pointer;" aria-label="Sembunyikan/Tampilkan Saldo">' +
+                        '<span class="material-icons-round" style="font-size:16px;">' + (hideBal ? 'visibility_off' : 'visibility') + '</span>' +
+                      '</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="width:10px;flex-shrink:0;"></div>' +
+                  CCIcons.walletHero() +
+                '</div>' +
+
+                '<div style="padding:11px 4px;background:#FFFFFF;display:grid;grid-template-columns:1fr 1px 1fr 1px 1fr;align-items:center;">' +
+                  '<button type="button" data-go="courier-withdrawal-v1.html" style="border:none;background:none;padding:4px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;">' +
+                    CCIcons.render('withdraw', 28) +
+                    '<span style="font-size:11.5px;font-weight:600;color:#0F172A;">Tarik Dana</span>' +
+                  '</button>' +
+                  '<div style="height:28px;background:rgba(229,231,235,0.7);"></div>' +
+                  '<button type="button" data-go="courier-riwayat-transaksi.html" style="border:none;background:none;padding:4px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;">' +
+                    CCIcons.render('wallet', 28) +
+                    '<span style="font-size:11.5px;font-weight:600;color:#0F172A;">Pendapatan</span>' +
+                  '</button>' +
+                  '<div style="height:28px;background:rgba(229,231,235,0.7);"></div>' +
+                  '<button type="button" data-go="courier-dompet.html" style="border:none;background:none;padding:4px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;">' +
+                    CCIcons.render('receiptHistory', 28) +
+                    '<span style="font-size:11.5px;font-weight:600;color:#0F172A;">Dompet</span>' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="padding:12px 18px 8px;display:flex;align-items:center;justify-content:space-between;">' +
+              '<span style="font-size:16px;font-weight:800;color:#0F172A;">Aktivitas Kurir</span>' +
+              '<button type="button" id="btnRefreshStats" style="background:none;border:none;color:#EC5B13;cursor:pointer;display:flex;" aria-label="Muat ulang">' +
+                '<span class="material-icons-round" style="font-size:18px;">refresh</span>' +
+              '</button>' +
+            '</div>' +
+            '<div style="padding:8px 16px 4px;display:flex;gap:8px;justify-content:space-between;">' +
+              statCard('pickupBox', 'Order Aktif', 1) +
+              statCard('confirmedOrder', 'Hari Ini', 7) +
+              statCard('deliveredCheck', 'Terkirim', 342) +
+              statCard('inTransit', 'Total Rute', 84) +
+            '</div>' +
+
+            '<div style="padding:12px 16px 0;">' +
+              '<button type="button" id="btnCompleteProfile" style="width:100%;padding:14px;border-radius:16px;background:#FFF7ED;border:1px solid rgba(236,91,19,0.25);display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer;">' +
+                '<div style="padding:7px;border-radius:10px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                  CCIcons.render('infoBadge', 24) +
+                '</div>' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div style="font-size:13px;font-weight:700;color:#0F172A;">Lengkapi Profil Anda</div>' +
+                  '<div style="font-size:11.5px;color:#64748B;margin-top:2px;">Isi data kota, alamat, dan kendaraan Anda</div>' +
+                '</div>' +
+                '<span class="material-icons-round" style="font-size:18px;color:#EC5B13;">chevron_right</span>' +
+              '</button>' +
+
+              '<div style="margin-top:14px;background:#FFFFFF;border-radius:18px;border:1px solid rgba(229,231,235,0.7);box-shadow:0 4px 12px rgba(0,0,0,0.03);overflow:hidden;">' +
+                listRow('security', 'securityShield', 'Keamanan Akun', '', true) +
+                listRow('reviews', 'rateApp', 'Rating & Ulasan', (cs.rating_avg || 4.9) + ' ★ (' + (cs.rating_count || 42) + ')', true) +
+                listRow('shipment', 'receiptHistory', 'Riwayat Order', '', true) +
+                listRow('settings', 'settingsGear', 'Pengaturan', '', true) +
+                listRow('help', 'helpCenter', 'Pusat Bantuan', '', false) +
+              '</div>' +
+
+              '<div style="margin-top:14px;background:#FFFFFF;border-radius:18px;border:1px solid rgba(229,231,235,0.7);box-shadow:0 4px 12px rgba(0,0,0,0.03);overflow:hidden;">' +
+                listRow('account', 'editProfile', 'Edit Profil & Kendaraan', vehicleText, true) +
+                listRow('lang', 'language', 'Bahasa', 'Indonesia', true) +
+                listRow('cache', 'clearCache', 'Bersihkan Cache', cacheLabel, true) +
+                listRow('web', 'website', 'Kunjungi Website', '', false) +
+              '</div>' +
+
+              '<button type="button" id="btnLogout" style="margin-top:18px;width:100%;height:48px;border-radius:14px;border:1.5px solid #FECACA;background:#FFFFFF;color:#DC2626;font-size:14px;font-weight:700;cursor:pointer;">Keluar Akun</button>' +
+            '</div>' +
+          '</div>' +
+          CCDriverNav.render(3);
+
+        CCDriverNav.bind(root, 3);
+
+        document.getElementById('btnSwitchPersonal').addEventListener('click', function () { CCNav.go('../../customer/pages/profile.html'); });
+        document.getElementById('btnAvatarEdit').addEventListener('click', function () { CCNav.go('driver-account-info.html'); });
+        document.getElementById('btnCompleteProfile').addEventListener('click', function () { CCNav.go('driver-account-info.html'); });
+        document.getElementById('btnOpenWalletCard').addEventListener('click', function (e) {
+          if (e.target.closest('#btnEye')) return;
+          CCNav.go('courier-dompet.html');
+        });
+        document.getElementById('btnEye').addEventListener('click', function (e) {
+          e.stopPropagation();
+          hideBal = !hideBal;
+          render();
+        });
+        document.getElementById('btnRefreshStats').addEventListener('click', function () {
+          CCToast.show('[Demo UI] Aktivitas kurir diperbarui.', 'dark');
+        });
+        root.querySelectorAll('[data-go]').forEach(function (el) {
+          el.addEventListener('click', function () { CCNav.go(el.getAttribute('data-go')); });
+        });
+        root.querySelectorAll('[data-stat-go]').forEach(function (el) {
+          el.addEventListener('click', function () { CCNav.go(el.getAttribute('data-stat-go')); });
+        });
+        root.querySelectorAll('[data-row-act]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var act = el.getAttribute('data-row-act');
+            if (act === 'security') CCNav.go('../../customer/pages/account-security.html');
+            else if (act === 'reviews') CCNav.go('driver-reviews.html');
+            else if (act === 'shipment') CCNav.go('driver-shipment.html');
+            else if (act === 'settings') CCNav.go('driver-settings.html');
+            else if (act === 'help') CCNav.go('driver-help.html');
+            else if (act === 'account') CCNav.go('driver-account-info.html');
+            else if (act === 'cache') CCDialog.clearCache(cacheLabel, function () { cacheLabel = '0 B'; render(); });
+            else if (act === 'web') CCToast.show('Membuka https://www.neonflux.my.id [Demo UI]', 'dark');
+          });
+        });
+        document.getElementById('btnLogout').addEventListener('click', function () {
+          CCDialog.confirm({
+            title: 'Keluar Akun?',
+            message: 'Sesi Mitra Kurir akan diakhiri.',
+            cancelLabel: 'Batal',
+            confirmLabel: 'Keluar',
+            danger: true,
+            onConfirm: function () { CCNav.replace('../../customer/pages/landing.html'); }
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverProfileScreen',
+        links: [
+          { label: 'Customer Profile', href: '../../customer/pages/profile.html' },
+          { label: 'Dompet Saya', href: 'courier-dompet.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Konfirmasi Kartu Kredit — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || (CCState.load().checkoutDraft && CCState.load().checkoutDraft.totalAmount) || 18500;
+
+      root.innerHTML =
+        '<header class="cc-appbar">' +
+          '<button type="button" id="btnBack" class="cc-appbar-btn"><span class="material-icons-round">arrow_back</span></button>' +
+          '<div class="cc-appbar-title cc-appbar-title--left">Konfirmasi Kartu Kredit</div>' +
+        '</header>' +
+        '<div style="flex:1;background:#FFFFFF;padding:16px;font-size:14px;color:#111827;line-height:1.5;">Konfirmasi Pembayaran Kartu Kredit senilai ' + amount + ' (Duitku API Soon)</div>';
+
+      document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('payment-method.html'); });
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'CreditCardConfirmationScreen (Stub)',
+        links: [{ label: 'Kembali ke Checkout', href: 'payment-method.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -291,9 +291,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Keamanan Akun'), findsOneWidget);
-    expect(find.text('Skor Keamanan: Sedang'), findsOneWidget);
+    expect(find.text('Skor Keamanan: Sedang', findRichText: true), findsOneWidget);
     expect(find.text('2 dari 4 lapis keamanan aktif'), findsOneWidget);
-    expect(find.text('2 Aktif'), findsOneWidget);
+    expect(find.text('2 perangkat terdaftar aktif'), findsOneWidget);
 
     // 1. Toggle biometric ON -> invokes BiometricDriver & PATCH /preferences
     await tester.tap(find.byType(Switch));

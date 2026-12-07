@@ -1,4 +1,5 @@
 import 'package:city_courierapp/screens/home/shipping/widgets/city_courier_vehicle_bottom_sheet.dart';
+import 'package:city_courierapp/screens/home/shipping/widgets/item_info/vehicle_selection_section.dart';
 import 'package:city_courierapp/services/api_service.dart';
 import 'package:city_courierapp/services/shipping/city_courier_tariff_service.dart';
 import 'package:flutter/material.dart';
@@ -660,300 +661,37 @@ class _PickupScreenState extends State<PickupScreen> {
   }
 
   Widget _buildInlineVehicleSelector(bool isDarkMode, Color primaryColor) {
-    final bool isOver = isItemInfoSaved && currentDetection.isOverCapacity;
-    final activeSpec = VehicleCapacityConfig.resolve(selectedVehicle);
-
-    Widget buildInlineTile(VehicleCapacityLimit limit) {
-      final bool isEligible = !isItemInfoSaved ||
-          limit.fits(
-            weight: effectiveShippingWeight,
-            length: itemPanjang,
-            width: itemLebar,
-            height: itemTinggi,
+    return VehicleSelectionSection(
+      wrapInCard: false,
+      enforceCapacityValidation: isItemInfoSaved,
+      selectedVehicleId: selectedVehicle,
+      detectionResult: currentDetection,
+      beratAktual: itemBerat,
+      beratPengiriman: effectiveShippingWeight,
+      panjang: itemPanjang,
+      lebar: itemLebar,
+      tinggi: itemTinggi,
+      onVehicleSelected: (vehicleId) {
+        if (VehicleCapacityConfig.normalizeId(selectedVehicle) != vehicleId) {
+          setState(() {
+            selectedVehicle = vehicleId;
+            _recalculateSelectedCourier(vehicleId);
+          });
+        }
+      },
+      onVehicleRejected: (validation) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                validation.message ?? VehicleCapacityConfig.messageOverCapacity,
+              ),
+              backgroundColor:
+                  currentDetection.isOverCapacity ? Colors.red : Colors.orange,
+            ),
           );
-      final bool isSelected =
-          VehicleCapacityConfig.normalizeId(selectedVehicle) == limit.id &&
-              !isOver &&
-              isEligible;
-
-      return _buildVehicleOption(
-        id: limit.id,
-        title: limit.name,
-        subtitle: limit.id == 'mobil'
-            ? 'Kapasitas Besar'
-            : 'Maks. ${limit.maxWeightLabel}',
-        icon: limit.icon,
-        isSelected: isSelected,
-        isDarkMode: isDarkMode,
-        primaryColor: primaryColor,
-        onTap: () {
-          if (isItemInfoSaved) {
-            final validation = VehicleCapacityConfig.validateSelection(
-              vehicleId: limit.id,
-              weight: itemBerat,
-              length: itemPanjang,
-              width: itemLebar,
-              height: itemTinggi,
-            );
-            if (!validation.isValid) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      validation.message ??
-                          VehicleCapacityConfig.messageOverCapacity,
-                    ),
-                    backgroundColor:
-                        currentDetection.isOverCapacity ? Colors.red : Colors.orange,
-                  ),
-                );
-              return;
-            }
-          }
-          if (VehicleCapacityConfig.normalizeId(selectedVehicle) != limit.id) {
-            setState(() {
-              selectedVehicle = limit.id;
-              _recalculateSelectedCourier(limit.id);
-            });
-          }
-        },
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  activeSpec.icon,
-                  size: 14,
-                  color: primaryColor,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'PILIHAN KENDARAAN',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade500,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ],
-            ),
-            Flexible(
-              child: Text(
-                '${activeSpec.name} (Maks. ${activeSpec.maxWeightLabel})',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: isDarkMode ? Colors.orange.shade300 : primaryColor,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: buildInlineTile(VehicleCapacityConfig.motor)),
-            const SizedBox(width: 10),
-            Expanded(child: buildInlineTile(VehicleCapacityConfig.mobil)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: buildInlineTile(VehicleCapacityConfig.boxTruck)),
-            const SizedBox(width: 10),
-            Expanded(child: buildInlineTile(VehicleCapacityConfig.pickupTruck)),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: buildInlineTile(VehicleCapacityConfig.largeTruck)),
-            const SizedBox(width: 10),
-            const Expanded(child: SizedBox()),
-          ],
-        ),
-        if (isItemInfoSaved) ...[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: isOver
-                  ? (isDarkMode ? Colors.red.shade900.withOpacity(0.2) : Colors.red.shade50)
-                  : (!currentDetection.isMotor
-                      ? (isDarkMode ? Colors.amber.shade900.withOpacity(0.2) : Colors.amber.shade50)
-                      : (isDarkMode ? Colors.green.shade900.withOpacity(0.2) : Colors.green.shade50)),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isOver
-                    ? (isDarkMode ? Colors.red.shade800 : Colors.red.shade300)
-                    : (!currentDetection.isMotor
-                        ? (isDarkMode ? Colors.amber.shade800 : Colors.amber.shade300)
-                        : (isDarkMode ? Colors.green.shade800 : Colors.green.shade300)),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  isOver
-                      ? Icons.warning_amber_rounded
-                      : (!currentDetection.isMotor
-                          ? VehicleCapacityConfig.iconFor(currentDetection.recommendedVehicle)
-                          : Icons.check_circle_outline),
-                  size: 14,
-                  color: isOver
-                      ? Colors.red
-                      : (!currentDetection.isMotor ? Colors.orange.shade800 : Colors.green.shade700),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    currentDetection.message,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isOver
-                          ? Colors.red
-                          : (!currentDetection.isMotor
-                              ? (isDarkMode ? Colors.orange.shade200 : Colors.orange.shade900)
-                              : (isDarkMode ? Colors.green.shade200 : Colors.green.shade900)),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildVehicleOption({
-    required String id,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool isSelected,
-    required bool isDarkMode,
-    required Color primaryColor,
-    required VoidCallback onTap,
-  }) {
-    final activeBg = isDarkMode
-        ? primaryColor.withOpacity(0.18)
-        : primaryColor.withOpacity(0.08);
-    final inactiveBg = isDarkMode
-        ? const Color(0xFF0F172A)
-        : const Color(0xFFF8FAFC);
-
-    final activeBorder = primaryColor;
-    final inactiveBorder = isDarkMode
-        ? Colors.grey.shade700
-        : Colors.grey.shade200;
-
-    return InkWell(
-      key: Key('vehicle_option_$id'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? activeBg : inactiveBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? activeBorder : inactiveBorder,
-            width: isSelected ? 1.8 : 1.0,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: primaryColor.withOpacity(0.12),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? primaryColor
-                    : (isDarkMode ? Colors.grey.shade800 : Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: isSelected
-                    ? Colors.white
-                    : (isDarkMode ? Colors.grey.shade300 : Colors.grey.shade600),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected
-                          ? primaryColor
-                          : (isDarkMode ? Colors.white : Colors.grey.shade800),
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isSelected
-                          ? (isDarkMode ? Colors.orange.shade200 : primaryColor.withOpacity(0.85))
-                          : (isDarkMode ? Colors.grey.shade400 : Colors.grey.shade500),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? primaryColor : Colors.transparent,
-                border: Border.all(
-                  color: isSelected ? primaryColor : Colors.grey.shade400,
-                  width: isSelected ? 2 : 1.5,
-                ),
-              ),
-              child: isSelected
-                  ? const Icon(
-                      Icons.check,
-                      size: 10,
-                      color: Colors.white,
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
+      },
     );
   }
 

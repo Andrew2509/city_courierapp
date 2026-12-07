@@ -11,7 +11,7 @@ void main() {
   });
 
   group('VehicleCapacityConfig — 5 Armada Kendaraan', () {
-    test('Urutan grid 2 kolom dan batas kapasitas kelima armada konsisten', () {
+    test('Urutan daftar kendaraan dan batas kapasitas kelima armada konsisten', () {
       expect(
         VehicleCapacityConfig.gridOrder.map((v) => v.id).toList(),
         ['motor', 'mobil', 'box_truck', 'pickup_truck', 'large_truck'],
@@ -37,37 +37,31 @@ void main() {
     });
 
     test('Deteksi otomatis merekomendasikan armada terkecil yang muat across 5 tiers', () {
-      // Tier 1: Motor (10 kg, 30x25x20 cm)
       expect(
         VehicleCapacityConfig.detect(weight: 10, length: 30, width: 25, height: 20)
             .recommendedVehicle,
         'motor',
       );
-      // Tier 2: Mobil (45 kg, 70x60x50 cm)
       expect(
         VehicleCapacityConfig.detect(weight: 45, length: 70, width: 60, height: 50)
             .recommendedVehicle,
         'mobil',
       );
-      // Tier 3: Pickup Truck (350 kg, 150x110x90 cm)
       expect(
         VehicleCapacityConfig.detect(weight: 350, length: 150, width: 110, height: 90)
             .recommendedVehicle,
         'pickup_truck',
       );
-      // Tier 4: Box Truck (1200 kg, 250x150x140 cm)
       expect(
         VehicleCapacityConfig.detect(weight: 1200, length: 250, width: 150, height: 140)
             .recommendedVehicle,
         'box_truck',
       );
-      // Tier 5: Large Truck (3500 kg, 380x190x180 cm)
       expect(
         VehicleCapacityConfig.detect(weight: 3500, length: 380, width: 190, height: 180)
             .recommendedVehicle,
         'large_truck',
       );
-      // Melebihi Large Truck
       final over = VehicleCapacityConfig.detect(
         weight: 5200,
         length: 380,
@@ -120,11 +114,8 @@ void main() {
         shippingWeightKg: 3000.0,
       );
 
-      // Motor: 9000 + 2*1800 = 12600
       expect(motor, 12600);
-      // Mobil: 16000 + 2*3000 = 22000
       expect(mobil, 22000);
-      // Setiap armada naik berjenjang & tidak pernah jatuh ke tarif motor
       expect(pickup, greaterThan(mobil));
       expect(box, greaterThan(pickup));
       expect(large, greaterThan(box));
@@ -136,7 +127,7 @@ void main() {
     });
   });
 
-  group('ItemInfoScreen — Grid 2 Kolom & 5 Pilihan Kendaraan', () {
+  group('ItemInfoScreen Redesign — Dropdown Kendaraan & Tata Letak Referensi', () {
     Future<void> pumpItemInfo(
       WidgetTester tester, {
       Size size = const Size(390, 844),
@@ -157,31 +148,44 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Menampilkan 5 kartu kendaraan dalam grid 2 kolom tanpa overflow pada 390px dan 310px',
+    testWidgets('Menampilkan seluruh section sesuai screenshot & 1 dropdown kendaraan tanpa overflow (390px & 310px)',
         (tester) async {
       for (final viewport in [const Size(390, 844), const Size(310, 800)]) {
         await pumpItemInfo(tester, size: viewport);
         expect(tester.takeException(), isNull);
 
-        expect(find.byKey(const Key('item_info_vehicle_motor')), findsOneWidget);
-        expect(find.byKey(const Key('item_info_vehicle_mobil')), findsOneWidget);
-        expect(find.byKey(const Key('item_info_vehicle_box_truck')), findsOneWidget);
-        expect(find.byKey(const Key('item_info_vehicle_pickup_truck')), findsOneWidget);
-        expect(find.byKey(const Key('item_info_vehicle_large_truck')), findsOneWidget);
+        expect(find.text('Informasi Barang'), findsOneWidget);
+        expect(find.text('Detail spesifikasi & kalkulasi pengiriman'), findsOneWidget);
+        expect(find.text('Jenis & Detail Paket'), findsOneWidget);
+        expect(find.text('Berat & Jumlah'), findsOneWidget);
+        expect(find.text('Dimensi Barang'), findsOneWidget);
+        expect(find.text('Perhitungan Berat Pengiriman'), findsOneWidget);
+        expect(find.text('Pilihan Kendaraan'), findsOneWidget);
+        expect(find.text('Deteksi Otomatis'), findsOneWidget);
+        expect(find.text('Foto Barang'), findsOneWidget);
+        expect(find.text('Simpan Detail Barang'), findsOneWidget);
 
-        // Verifikasi posisi baris & lebar kartu konsisten
-        final motorRect = tester.getRect(find.byKey(const Key('item_info_vehicle_motor')));
-        final mobilRect = tester.getRect(find.byKey(const Key('item_info_vehicle_mobil')));
-        final boxRect = tester.getRect(find.byKey(const Key('item_info_vehicle_box_truck')));
-        final pickupRect = tester.getRect(find.byKey(const Key('item_info_vehicle_pickup_truck')));
-        final largeRect = tester.getRect(find.byKey(const Key('item_info_vehicle_large_truck')));
-
-        expect(motorRect.top, closeTo(mobilRect.top, 2.0));
-        expect(boxRect.top, closeTo(pickupRect.top, 2.0));
-        expect(boxRect.top, greaterThan(motorRect.bottom));
-        expect(largeRect.top, greaterThan(boxRect.bottom));
-        expect(largeRect.width, closeTo(motorRect.width, 2.0));
+        // Hanya 1 dropdown yang tampil sebelum dibuka (tidak menampilkan 5 kartu sekaligus)
+        expect(find.byKey(const Key('vehicle_dropdown_button')), findsOneWidget);
+        expect(find.byKey(const Key('item_info_vehicle_motor')), findsNothing);
+        expect(find.byKey(const Key('item_info_vehicle_large_truck')), findsNothing);
       }
+    });
+
+    testWidgets('Membuka dropdown menampilkan 5 pilihan kendaraan dengan berat & dimensi maksimal',
+        (tester) async {
+      await pumpItemInfo(tester);
+
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.ensureVisible(dropdownBtn);
+      await tester.tap(dropdownBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('item_info_vehicle_motor')), findsOneWidget);
+      expect(find.byKey(const Key('item_info_vehicle_mobil')), findsOneWidget);
+      expect(find.byKey(const Key('item_info_vehicle_box_truck')), findsOneWidget);
+      expect(find.byKey(const Key('item_info_vehicle_pickup_truck')), findsOneWidget);
+      expect(find.byKey(const Key('item_info_vehicle_large_truck')), findsOneWidget);
     });
 
     testWidgets('Deteksi otomatis berubah dari Motor -> Box Truck saat berat diisi 1200 kg',
@@ -192,15 +196,21 @@ void main() {
       await tester.enterText(weightField, '1200');
       await tester.pumpAndSettle();
 
-      // Badge "Direkomendasikan" tampil & kartu box_truck mendapat rekomendasi + terpilih
-      expect(find.text('Direkomendasikan'), findsOneWidget);
-      final boxCard = find.byKey(const Key('item_info_vehicle_box_truck'));
+      expect(find.text('Box Truck Direkomendasikan'), findsOneWidget);
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
       expect(
-        find.descendant(of: boxCard, matching: find.text('Direkomendasikan')),
+        find.descendant(of: dropdownBtn, matching: find.text('Box Truck')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: boxCard, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.textContaining('Maks. 2.000 kg')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dropdownBtn,
+          matching: find.textContaining('Dimensi: 310 × 170 × 170 cm'),
+        ),
         findsOneWidget,
       );
     });
@@ -213,12 +223,21 @@ void main() {
       await tester.enterText(weightField, '350');
       await tester.pumpAndSettle();
 
-      final motorCard = find.byKey(const Key('item_info_vehicle_motor'));
-      await tester.ensureVisible(motorCard);
-      await tester.tap(motorCard);
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.ensureVisible(dropdownBtn);
+      await tester.tap(dropdownBtn);
       await tester.pumpAndSettle();
 
+      final motorItem = find.byKey(const Key('item_info_vehicle_motor'));
+      await tester.tap(motorItem);
+      await tester.pumpAndSettle();
+
+      // SnackBar warning menyebut kendaraan yang memenuhi (Pickup Truck) dan dropdown tetap Pickup Truck
       expect(find.textContaining('Pickup Truck'), findsWidgets);
+      expect(
+        find.descendant(of: dropdownBtn, matching: find.text('Pickup Truck')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Mempertahankan pilihan kendaraan edit yang valid saat kembali ke ItemInfoScreen',
@@ -229,11 +248,27 @@ void main() {
         initialVehicle: 'box_truck',
       );
 
-      final boxCard = find.byKey(const Key('item_info_vehicle_box_truck'));
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
       expect(
-        find.descendant(of: boxCard, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.text('Box Truck')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Stepper jumlah barang, konversi Kg/Gram, dan validasi Dokumen bekerja',
+        (tester) async {
+      await pumpItemInfo(tester);
+
+      // Stepper + menambah jumlah barang dari 1 -> 2
+      await tester.tap(find.byKey(const Key('btn_qty_plus')));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+
+      // Konversi unit Kg -> Gram (1.5 kg -> 1500)
+      await tester.tap(find.byKey(const Key('weight_unit_gram')));
+      await tester.pumpAndSettle();
+      final weightField = tester.widget<TextField>(find.byKey(const Key('field_berat')));
+      expect(weightField.controller?.text, '1500');
     });
   });
 }

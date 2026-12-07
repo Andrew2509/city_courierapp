@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Konfirmasi Penerima — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/driver-bottom-nav.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var hasPhoto = CCState.getQueryParam('photoTaken') === '1';
+
+      function render() {
+        var st = CCState.load();
+        var ord = st.activeOrder || {};
+        var resi = ord.resi || ord.order_id || 'CC261204A324';
+        var pickupName = ord.sender_name || 'Andrew';
+        var pickupAddr = ord.sender_address || 'Real Estate Wisma Waru Indah, Wedoro, Waru, Sidoarjo';
+        var dropoffName = ord.recipient_name || 'Fajar';
+        var dropoffAddr = ord.destination || 'Jl. Semolowaru No. 45, Menur Pumpungan, Sukolilo, Surabaya';
+        var priceText = CCFormat.formatRupiah(ord.price || 25000);
+        var payMethod = String(ord.payment_method || 'COD').toUpperCase();
+
+        root.innerHTML =
+          '<div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:#FAFAFA;">' +
+            '<header style="padding:20px 20px 16px;background:#FFFFFF;border-bottom:1px solid #F1F5F9;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">' +
+              '<button type="button" id="btnBack" aria-label="Kembali (Dinonaktifkan)" style="display:inline-flex;align-items:center;justify-content:center;color:#E2E8F0;"><span class="material-icons-round" style="font-size:24px;">arrow_back</span></button>' +
+              '<div style="font-size:16px;font-weight:800;color:#1A1A1A;">Konfirmasi Penerima</div>' +
+              '<button type="button" id="btnHelp" aria-label="Bantuan" style="display:inline-flex;align-items:center;justify-content:center;color:#FA880F;"><span class="material-icons-outlined" style="font-size:24px;">headset_mic</span></button>' +
+            '</header>' +
+
+            '<div class="cc-scroll" style="background:#FAFAFA;padding:16px 20px 120px;display:flex;flex-direction:column;gap:16px;">' +
+              /* Order Info Card */
+              '<div style="background:#FFFFFF;border-radius:16px;padding:20px;border:1px solid #F1F5F9;box-shadow:0 2px 10px rgba(0,0,0,0.02);">' +
+                '<div style="font-size:14px;font-weight:800;color:#FA880F;margin-bottom:20px;">Order ID: #' + resi + '</div>' +
+                '<div style="display:flex;align-items:flex-start;">' +
+                  '<div style="flex:1;min-width:0;">' +
+                    /* Pickup */
+                    '<div style="display:flex;align-items:flex-start;">' +
+                      '<div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' +
+                        '<div style="width:18px;height:18px;border-radius:50%;background:#FA880F;display:flex;align-items:center;justify-content:center;"><span class="material-icons-round" style="font-size:12px;color:#FFFFFF;">arrow_upward</span></div>' +
+                        '<div style="width:1px;height:40px;background:#CBD5E1;margin:4px 0;"></div>' +
+                      '</div>' +
+                      '<div style="margin-left:12px;flex:1;min-width:0;">' +
+                        '<div style="font-size:14px;font-weight:800;color:#1A1A1A;">' + pickupName + '</div>' +
+                        '<div style="font-size:11px;font-weight:500;color:#64748B;margin-top:4px;line-height:1.35;">' + pickupAddr + '</div>' +
+                      '</div>' +
+                    '</div>' +
+                    /* Dropoff */
+                    '<div style="display:flex;align-items:flex-start;">' +
+                      '<div style="width:18px;height:18px;border-radius:50%;background:#22C55E;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round" style="font-size:12px;color:#FFFFFF;">location_on</span></div>' +
+                      '<div style="margin-left:12px;flex:1;min-width:0;">' +
+                        '<div style="font-size:14px;font-weight:800;color:#1A1A1A;">' + dropoffName + '</div>' +
+                        '<div style="font-size:11px;font-weight:500;color:#64748B;margin-top:4px;line-height:1.35;">' + dropoffAddr + '</div>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+
+                  '<div style="width:1px;height:80px;background:#E2E8F0;margin:0 16px;flex-shrink:0;"></div>' +
+
+                  '<div style="display:flex;flex-direction:column;align-items:flex-start;flex-shrink:0;">' +
+                    '<div style="font-size:10px;font-weight:600;color:#64748B;">Estimasi</div>' +
+                    '<div style="font-size:11px;font-weight:800;color:#1A1A1A;margin-top:4px;">11:30 - 12:00</div>' +
+                    '<div style="font-size:10px;font-weight:600;color:#64748B;margin-top:16px;">Harga</div>' +
+                    '<div style="font-size:11px;font-weight:800;color:#22C55E;margin-top:4px;">' + priceText + '</div>' +
+                    '<div style="margin-top:4px;padding:4px 10px;background:#F1F5F9;border-radius:6px;font-size:9px;font-weight:800;color:#475569;">' + payMethod + '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+
+              /* Confirm Card */
+              '<div style="background:#FFFFFF;border-radius:16px;padding:20px;border:1px solid #F1F5F9;box-shadow:0 2px 10px rgba(0,0,0,0.02);">' +
+                '<div style="font-size:14px;font-weight:800;color:#1A1A1A;">Konfirmasi Penerimaan</div>' +
+                '<div style="font-size:11px;font-weight:500;color:#64748B;margin-top:8px;margin-bottom:20px;">Pastikan paket telah diterima oleh penerima.</div>' +
+
+                '<div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #F1F5F9;">' +
+                  '<span style="font-size:11px;font-weight:500;color:#64748B;">Nama Penerima</span>' +
+                  '<span style="font-size:12px;font-weight:800;color:#1A1A1A;">' + dropoffName + '</span>' +
+                '</div>' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+                  '<span style="font-size:11px;font-weight:500;color:#64748B;">Tanggal &amp; Waktu</span>' +
+                  '<span style="font-size:12px;font-weight:800;color:#1A1A1A;">07 Des 2026, 14:30</span>' +
+                '</div>' +
+
+                '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">' +
+                  '<div style="position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#915931;">' +
+                    (hasPhoto
+                      ? '<img src="../../assets/images/Single_Order.png" alt="POD" style="width:100%;height:100%;object-fit:cover;" />' +
+                        '<button type="button" id="btnDelPod" aria-label="Hapus foto" style="position:absolute;top:8px;right:8px;width:16px;height:16px;border-radius:50%;background:#FA880F;color:#FFFFFF;display:flex;align-items:center;justify-content:center;"><span class="material-icons-round" style="font-size:10px;">close</span></button>'
+                      : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#FFFFFF;"><span class="material-icons-outlined" style="font-size:24px;">inventory_2</span></div>') +
+                  '</div>' +
+                  '<button type="button" id="btnCam" style="aspect-ratio:1/1;border-radius:12px;border:1.5px dashed #CBD5E1;background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#64748B;font-size:10px;font-weight:600;">' +
+                    '<span class="material-icons-outlined" style="font-size:20px;">camera_alt</span><span>Kamera</span>' +
+                  '</button>' +
+                  '<button type="button" id="btnGal" style="aspect-ratio:1/1;border-radius:12px;border:1.5px dashed #CBD5E1;background:#FFFFFF;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#64748B;font-size:10px;font-weight:600;">' +
+                    '<span class="material-icons-outlined" style="font-size:20px;">photo_library</span><span>Galeri</span>' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            /* Pinned Bottom CTA with gradient fade */
+            '<div style="position:absolute;bottom:0;left:0;right:0;padding:16px 20px 24px;background:linear-gradient(180deg,rgba(250,250,250,0) 0%,#FAFAFA 20%,#FAFAFA 100%);z-index:20;">' +
+              '<button type="button" id="btnConfirmPOD" class="cc-btn" style="background:#FA880F;color:#FFFFFF;min-height:52px;padding:16px;border-radius:12px;font-size:16px;font-weight:800;">Konfirmasi Penerimaan</button>' +
+            '</div>' +
+          '</div>' +
+
+          CCDriverNav.render(1);
+
+        CCDriverNav.bind(root, 1);
+
+        document.getElementById('btnBack').addEventListener('click', function () {
+          CCDialog.confirm({
+            title: 'Konfirmasi',
+            message: 'Apakah Anda yakin ingin kembali? Konfirmasi penerimaan belum selesai.',
+            cancelLabel: 'Tidak',
+            confirmLabel: 'Ya, Kembali',
+            onConfirm: function () { CCNav.replace('driver-shipment.html'); }
+          });
+        });
+        document.getElementById('btnHelp').addEventListener('click', function () { CCNav.go('driver-help.html'); });
+        var dp = document.getElementById('btnDelPod');
+        if (dp) dp.addEventListener('click', function () { hasPhoto = false; render(); });
+        document.getElementById('btnCam').addEventListener('click', function () { CCNav.go('driver-photo-capture.html'); });
+        document.getElementById('btnGal').addEventListener('click', function () { hasPhoto = true; CCToast.show('[Demo UI] Foto POD dipilih dari galeri.', 'success'); render(); });
+        document.getElementById('btnConfirmPOD').addEventListener('click', function () {
+          if (!hasPhoto) { CCToast.show('Ambil foto bukti POD terlebih dahulu.', 'warning'); return; }
+          CCNav.go('driver-complete.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverConfirmScreen',
+        currentState: hasPhoto ? 'photoTaken' : 'empty',
+        states: [
+          { id: 'empty', label: 'Belum Ada Foto' },
+          { id: 'photoTaken', label: 'Foto Terambil' }
+        ],
+        onStateChange: function (next) { hasPhoto = next === 'photoTaken'; render(); },
+        links: [
+          { label: 'Ambil Foto Kamera', href: 'driver-photo-capture.html' },
+          { label: 'Pengiriman Selesai', href: 'driver-complete.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

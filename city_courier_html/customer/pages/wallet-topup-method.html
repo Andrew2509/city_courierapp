@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pilih Metode Top-Up — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-env-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: #DCFCE7;
+      color: #166534;
+      border: 1px solid rgba(22, 101, 52, 0.25);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    .cc-method-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cc-method-card.selected {
+      background: rgba(236, 91, 19, 0.05);
+      border: 1.5px solid #EC5B13;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || 100000;
+      var METHODS = [
+        { code: 'QRIS', name: 'QRIS (Instan Semua Bank & E-Wallet)', fee: 0 },
+        { code: 'BCA', name: 'BCA Virtual Account', fee: 0 },
+        { code: 'BNI', name: 'BNI Virtual Account', fee: 0 },
+        { code: 'MANDIRI', name: 'Mandiri Virtual Account', fee: 0 },
+        { code: 'BRI', name: 'BRI Virtual Account', fee: 0 },
+        { code: 'GOPAY', name: 'GoPay', fee: 1000 },
+        { code: 'DANA', name: 'DANA', fee: 1000 }
+      ];
+      var selected = METHODS[0].code;
+      var viewState = CCState.getQueryParam('state') || 'normal';
+
+      function render() {
+        var unavailable = viewState === 'unavailable';
+        var isError = viewState === 'error';
+        var isProduction = viewState === 'production';
+
+        if (isError) {
+          root.innerHTML =
+            '<header class="cc-appbar cc-appbar--bordered">' +
+              '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+                '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+              '</button>' +
+              '<div class="cc-appbar-title">Pilih Metode Top-Up</div>' +
+              '<div class="cc-appbar-spacer"></div>' +
+            '</header>' +
+            '<div class="cc-state-center">' +
+              '<span class="material-icons-round" style="font-size:48px;color:#DC2626;">error_outline</span>' +
+              '<div style="font-size:13px;color:#64748B;">Gagal memuat metode top-up.</div>' +
+              '<button type="button" id="btnRetry" class="cc-btn cc-btn--primary" style="width:auto;min-width:160px;min-height:46px;height:46px;">' +
+                '<span class="material-icons-round" style="font-size:18px;">refresh</span>' +
+                '<span>Coba Lagi</span>' +
+              '</button>' +
+            '</div>';
+          document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-topup-amount.html'); });
+          document.getElementById('btnRetry').addEventListener('click', function () { viewState = 'normal'; render(); });
+          return;
+        }
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Pilih Metode Top-Up</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 28px;">' +
+            '<div style="background:linear-gradient(135deg,#EC5B13,#EA580C);border-radius:20px;padding:18px;box-shadow:0 8px 16px rgba(236,91,19,0.25);display:flex;align-items:center;color:#FFFFFF;">' +
+              '<div style="flex:1;">' +
+                '<div style="font-size:12.5px;font-weight:500;color:rgba(255,255,255,0.70);">Total Top-Up</div>' +
+                '<div style="font-size:24px;font-weight:700;color:#FFFFFF;letter-spacing:-0.4px;margin-top:4px;">' + CCFormat.formatRupiah(amount) + '</div>' +
+              '</div>' +
+              (isProduction ? '<span class="cc-env-badge">LIVE PRODUCTION</span>' : '') +
+            '</div>' +
+
+            '<div style="height:20px;"></div>' +
+
+            (unavailable
+              ? '<div style="background:#FEF3C7;border-radius:14px;border:1px solid #F59E0B;padding:16px;display:flex;align-items:flex-start;gap:12px;">' +
+                  '<span class="material-icons-round" style="font-size:24px;color:#B45309;flex-shrink:0;">pause_circle_outline</span>' +
+                  '<div>' +
+                    '<div style="font-size:14px;font-weight:700;color:#92400E;">Metode Top-Up Tidak Tersedia</div>' +
+                    '<div style="font-size:12.5px;color:#78350F;line-height:1.4;margin-top:4px;">Gateway top-up (XENDIT) sedang dinonaktifkan oleh Admin.</div>' +
+                  '</div>' +
+                '</div>'
+              : '<div style="font-size:13.5px;font-weight:700;color:#0F172A;margin-bottom:10px;">Kanal Pembayaran</div>' +
+                METHODS.map(function (m) {
+                  var on = selected === m.code;
+                  return (
+                    '<div data-m="' + m.code + '" class="cc-method-card' + (on ? ' selected' : '') + '">' +
+                      CCIcons.paymentLogo(m.code, { width: 54, size: 40, borderRadius: 10 }) +
+                      '<div style="flex:1;min-width:0;">' +
+                        '<div style="font-size:13.5px;font-weight:600;color:#0F172A;">' + m.name + '</div>' +
+                        '<div style="font-size:12px;color:#64748B;margin-top:2px;">' + (m.fee === 0 ? 'Biaya admin gratis' : 'Biaya ' + CCFormat.formatRupiah(m.fee)) + '</div>' +
+                      '</div>' +
+                      '<span class="material-icons-round" style="color:' + (on ? '#EC5B13' : '#94A3B8') + ';font-size:22px;">' + (on ? 'radio_button_checked' : 'radio_button_unchecked') + '</span>' +
+                    '</div>'
+                  );
+                }).join('')) +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom">' +
+            '<button type="button" id="btnNext" class="cc-btn cc-btn--primary"' + (unavailable ? ' disabled' : '') + '>Buat Instruksi Pembayaran</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-topup-amount.html'); });
+        root.querySelectorAll('[data-m]').forEach(function (el) {
+          el.addEventListener('click', function () { selected = el.getAttribute('data-m'); render(); });
+        });
+        document.getElementById('btnNext').addEventListener('click', function () {
+          if (unavailable) return;
+          CCSheet.pinPrompt({
+            title: 'Masukkan PIN Transaksi',
+            subtitle: 'Masukkan 6 digit PIN transaksi untuk melanjutkan top-up.',
+            onComplete: function () {
+              CCNav.go('wallet-topup-instruction.html?amount=' + amount + '&channel=' + encodeURIComponent(selected));
+            }
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'TopupMethodScreen',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Normal' },
+          { id: 'production', label: 'Live Production' },
+          { id: 'unavailable', label: 'Gateway Nonaktif' },
+          { id: 'error', label: 'Error Memuat' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Instruksi Top-Up', href: 'wallet-topup-instruction.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

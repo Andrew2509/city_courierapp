@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:city_courierapp/services/shipping/rajaongkir_parser.dart';
-import 'package:city_courierapp/screens/home/shipping/select_courier_screen.dart';
-import 'package:flutter/material.dart';
 
 void main() {
   group('RajaOngkirParser - Unit Tests', () {
@@ -167,52 +165,6 @@ void main() {
       expect(result[0]['service'], 'REG');
       expect(result[0]['price'], 16000);
       expect(result[0]['duration'], 'Estimasi 2–3 hari');
-    });
-  });
-
-  group('SelectCourierScreen - Widget Tests (Instant Courier GoSend Concept)', () {
-    testWidgets('SelectCourierScreen menampilkan PILIH KENDARAAN, Motor, Mobil, dan bebas UNKNOWN',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: SelectCourierScreen(
-            originName: 'Surabaya Pusat',
-            destinationName: 'Sidoarjo Waru',
-            weight: 2000,
-            referenceNow: DateTime(2026, 10, 28, 10, 0), // 10:00 AM operasional buka
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Cek header dan ringkasan pengiriman
-      expect(find.text('PILIH KENDARAAN'), findsNWidgets(2));
-      expect(find.text('RINGKASAN PENGIRIMAN'), findsOneWidget);
-      expect(find.text('2 kg'), findsOneWidget);
-      expect(find.text('Surabaya Pusat'), findsOneWidget);
-      expect(find.text('Sidoarjo Waru'), findsOneWidget);
-
-      // Pastikan kata 'UNKNOWN', 'undefined', 'null', 'day hari' tidak pernah ada di seluruh screen
-      expect(find.textContaining('UNKNOWN'), findsNothing);
-      expect(find.textContaining('day hari'), findsNothing);
-      expect(find.textContaining('undefined'), findsNothing);
-
-      // Verifikasi komponen kendaraan on-demand City Courier (Motor & Mobil)
-      expect(find.text('Motor'), findsOneWidget);
-      expect(find.text('Mobil'), findsOneWidget);
-      expect(find.text('Cocok untuk barang kecil'), findsOneWidget);
-      expect(find.text('Cocok untuk barang besar'), findsOneWidget);
-
-      // Tidak menampilkan ekspedisi reguler (JNE, SiCepat, HALU, ECO)
-      expect(find.text('JNE'), findsNothing);
-      expect(find.text('SiCepat'), findsNothing);
-      expect(find.text('HALU'), findsNothing);
-      expect(find.text('ECO'), findsNothing);
-      expect(find.textContaining('2–3 hari'), findsNothing);
-
-      // Verifikasi bottom bar
-      expect(find.text('Biaya Pengiriman Terpilih:'), findsOneWidget);
-      expect(find.text('Pilih Kendaraan'), findsOneWidget);
     });
   });
 }

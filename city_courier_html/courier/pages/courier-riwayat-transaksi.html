@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Riwayat Pendapatan — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .riwayat-period-bar {
+      background: #FFFFFF;
+      padding: 10px 16px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      border-bottom: 1px solid #E2E8F0;
+      flex-shrink: 0;
+      z-index: 15;
+    }
+    .riwayat-period-pill {
+      padding: 8px 4px;
+      border-radius: 20px;
+      border: none;
+      background: #F1F5F9;
+      color: #111827;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .riwayat-period-pill.active {
+      background: #FF5A00;
+      color: #FFFFFF;
+    }
+    .riwayat-hero {
+      background: linear-gradient(135deg, #FF5A00 0%, #FF7A2F 100%);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 6px 16px rgba(255, 90, 0, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #FFFFFF;
+    }
+    .riwayat-metric-box {
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .riwayat-metric-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #FFF4ED;
+      color: #FF5A00;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .riwayat-month-row {
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .riwayat-status-btn {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 18px;
+      padding: 6px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #111827;
+      cursor: pointer;
+    }
+    .riwayat-status-btn.filtered {
+      border-color: #FF5A00;
+      color: #FF5A00;
+    }
+    .riwayat-choice-chip {
+      padding: 6px 12px;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #64748B;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .riwayat-choice-chip.active {
+      border-color: #FF5A00;
+      background: rgba(255, 90, 0, 0.10);
+      color: #FF5A00;
+    }
+    .riwayat-tx-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .riwayat-tx-card:hover {
+      background: #FAFAFA;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/courier-charts.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var PERIODS = [
+        { id: 'today', label: 'Hari Ini' },
+        { id: 'month', label: 'Bulan Ini' },
+        { id: 'year', label: 'Tahun Ini' },
+        { id: 'custom', label: 'Tanggal' }
+      ];
+      var STATUS_LABELS = {
+        all: 'Semua',
+        success: 'Berhasil',
+        pending: 'Menunggu',
+        failed: 'Gagal'
+      };
+      var TYPE_CHIPS = [
+        { id: 'all', label: 'Semua' },
+        { id: 'earning', label: 'Pendapatan' },
+        { id: 'withdrawal', label: 'Penarikan' }
+      ];
+
+      var selectedPeriod = 'month';
+      var showCalendar = false;
+      var selectedDay = 9;
+      var typeFilter = 'all';
+      var statusFilter = 'all';
+      var viewState = CCState.getQueryParam('state') || 'normal';
+
+      var MONTHLY_BREAKDOWN = [
+        { key: '2026-04', label: 'April 2026', monthIdx: 3, netAmount: 2840000 },
+        { key: '2026-03', label: 'Maret 2026', monthIdx: 2, netAmount: 2490000 },
+        { key: '2026-02', label: 'Februari 2026', monthIdx: 1, netAmount: 2180000 },
+        { key: '2026-01', label: 'Januari 2026', monthIdx: 0, netAmount: 1950000 }
+      ];
+
+      var ALL_TXS = [
+        {
+          id: 'CTX-1',
+          group: 'Hari Ini • 09 Apr 2026',
+          day: 9,
+          type: 'earning',
+          status: 'success',
+          statusLabel: 'Berhasil',
+          title: 'Pendapatan Order #CC-20260409-0021',
+          time: '09 Apr, 14:35 WIB',
+          amount: 18500,
+          isCredit: true
+        },
+        {
+          id: 'CTX-2',
+          group: 'Hari Ini • 09 Apr 2026',
+          day: 9,
+          type: 'earning',
+          status: 'success',
+          statusLabel: 'Berhasil',
+          title: 'Pendapatan Order #CC-20260409-0018',
+          time: '09 Apr, 11:20 WIB',
+          amount: 22000,
+          isCredit: true
+        },
+        {
+          id: 'CTX-3',
+          group: 'Kemarin • 08 Apr 2026',
+          day: 8,
+          type: 'withdrawal',
+          status: 'success',
+          statusLabel: 'Berhasil',
+          title: 'Penarikan Dana ke BCA ••890',
+          time: '08 Apr, 18:10 WIB',
+          amount: 300000,
+          isCredit: false
+        },
+        {
+          id: 'CTX-4',
+          group: 'Kemarin • 08 Apr 2026',
+          day: 8,
+          type: 'earning',
+          status: 'success',
+          statusLabel: 'Berhasil',
+          title: 'Pendapatan Order #CC-20260408-0014',
+          time: '08 Apr, 13:20 WIB',
+          amount: 19500,
+          isCredit: true
+        },
+        {
+          id: 'CTX-5',
+          group: '07 Apr 2026',
+          day: 7,
+          type: 'withdrawal',
+          status: 'pending',
+          statusLabel: 'Menunggu',
+          title: 'Penarikan Dana ke DANA ••1234',
+          time: '07 Apr, 19:05 WIB',
+          amount: 150000,
+          isCredit: false
+        },
+        {
+          id: 'CTX-6',
+          group: '04 Apr 2026',
+          day: 4,
+          type: 'withdrawal',
+          status: 'failed',
+          statusLabel: 'Gagal',
+          title: 'Penarikan ke Mandiri ••112',
+          time: '04 Apr, 16:40 WIB',
+          amount: 100000,
+          isCredit: false
+        }
+      ];
+
+      function getPeriodStats() {
+        if (selectedPeriod === 'today') {
+          return {
+            net: 118500,
+            orders: 6,
+            compText: '▲ +12,4% vs kemarin',
+            isPos: true,
+            chartTitle: 'Grafik Pendapatan (Hari Ini)',
+            useArea: false,
+            points: [
+              { label: '09', value: 18500 },
+              { label: '11', value: 22000 },
+              { label: '13', value: 15000 },
+              { label: '15', value: 28000 },
+              { label: '17', value: 19500 },
+              { label: '19', value: 15500 }
+            ]
+          };
+        }
+        if (selectedPeriod === 'year') {
+          return {
+            net: 9460000,
+            orders: 412,
+            compText: '▲ +18,5% vs tahun lalu',
+            isPos: true,
+            chartTitle: 'Grafik Pendapatan (Tahun Ini)',
+            useArea: false,
+            points: [
+              { label: 'Jan', value: 1950000 },
+              { label: 'Feb', value: 2180000 },
+              { label: 'Mar', value: 2490000 },
+              { label: 'Apr', value: 2840000 }
+            ]
+          };
+        }
+        if (selectedPeriod === 'custom') {
+          return {
+            net: 42660,
+            orders: 3,
+            compText: 'Tanggal ' + selectedDay + ' Apr 2026',
+            isPos: true,
+            chartTitle: 'Grafik Pendapatan (Tanggal Dipilih)',
+            useArea: false,
+            points: [
+              { label: '08', value: 12000 },
+              { label: '11', value: 16440 },
+              { label: '14', value: 14220 }
+            ]
+          };
+        }
+        return {
+          net: 2840000,
+          orders: 48,
+          compText: '▲ +14,2% vs bulan lalu',
+          isPos: true,
+          chartTitle: 'Grafik Pendapatan (Bulan Ini)',
+          useArea: true,
+          points: [
+            { label: '01', value: 320000 },
+            { label: '05', value: 440000 },
+            { label: '10', value: 390000 },
+            { label: '15', value: 520000 },
+            { label: '20', value: 480000 },
+            { label: '25', value: 690000 }
+          ]
+        };
+      }
+
+      function openStatusSheet() {
+        var html =
+          '<div>' +
+            '<div style="font-size:15px;font-weight:700;color:#111827;margin-bottom:8px;">Filter Status</div>' +
+            Object.keys(STATUS_LABELS).map(function (k) {
+              var active = statusFilter === k;
+              return (
+                '<button type="button" data-pick-st="' + k + '" style="width:100%;padding:12px 4px;border:none;border-bottom:1px solid #F1F5F9;background:transparent;display:flex;align-items:center;justify-content:space-between;cursor:pointer;text-align:left;">' +
+                  '<span style="font-size:13.5px;font-weight:' + (active ? '700' : '500') + ';color:#111827;">' + STATUS_LABELS[k] + '</span>' +
+                  (active ? '<span class="material-icons-round" style="font-size:18px;color:#FF5A00;">check</span>' : '') +
+                '</button>'
+              );
+            }).join('') +
+          '</div>';
+        var sh = CCSheet.open({ content: html });
+        sh.body.querySelectorAll('[data-pick-st]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            statusFilter = btn.getAttribute('data-pick-st');
+            sh.close();
+            render();
+          });
+        });
+      }
+
+      function getFilteredTxs() {
+        if (viewState === 'empty') return [];
+        return ALL_TXS.filter(function (tx) {
+          if (selectedPeriod === 'today' && tx.day !== 9) return false;
+          if (selectedPeriod === 'custom' && tx.day !== selectedDay) return false;
+          if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
+          if (statusFilter !== 'all' && tx.status !== statusFilter) return false;
+          return true;
+        });
+      }
+
+      function renderGroupedCards(items) {
+        if (!items.length) {
+          return (
+            '<div style="background:#FFFFFF;border-radius:16px;border:1px solid #E2E8F0;padding:28px 20px;text-align:center;">' +
+              '<span class="material-icons-round" style="font-size:42px;color:#64748B;">receipt_long</span>' +
+              '<div style="font-size:14.5px;font-weight:700;color:#111827;margin-top:10px;">Belum ada transaksi</div>' +
+              '<div style="font-size:12px;color:#64748B;line-height:1.4;margin-top:4px;">Belum ada catatan pendapatan pada periode atau status yang dipilih.</div>' +
+            '</div>'
+          );
+        }
+
+        var html = '';
+        var lastGroup = null;
+        items.forEach(function (tx) {
+          if (tx.group !== lastGroup) {
+            html += '<div style="padding:10px 2px 6px;font-size:12.5px;font-weight:700;color:#111827;">' + tx.group + '</div>';
+            lastGroup = tx.group;
+          }
+          var isIn = tx.isCredit;
+          var iconBg = isIn ? '#DCFCE7' : '#FFF4ED';
+          var iconFg = isIn ? '#16A34A' : '#FF5A00';
+          var iconName = tx.type === 'withdrawal' ? 'north_east' : 'south_west';
+          var stBg = tx.status === 'success' ? '#DCFCE7' : (tx.status === 'pending' ? '#FEF3C7' : '#FEE2E2');
+          var stFg = tx.status === 'success' ? '#16A34A' : (tx.status === 'pending' ? '#D97706' : '#DC2626');
+          var sign = isIn ? '+' : '-';
+          var amtFg = isIn ? '#16A34A' : '#111827';
+
+          html +=
+            '<div class="riwayat-tx-card" data-tx="' + tx.id + '" data-tx-type="' + tx.type + '">' +
+              '<div style="width:40px;height:40px;border-radius:50%;background:' + iconBg + ';color:' + iconFg + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                '<span class="material-icons-round" style="font-size:19px;">' + iconName + '</span>' +
+              '</div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13.5px;font-weight:700;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + tx.title + '</div>' +
+                '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:4px;">' +
+                  '<span style="font-size:11px;color:#64748B;">' + tx.time + '</span>' +
+                  '<span style="padding:2px 8px;border-radius:8px;background:' + stBg + ';color:' + stFg + ';font-size:10px;font-weight:700;">' + tx.statusLabel + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div style="font-size:14px;font-weight:800;color:' + amtFg + ';white-space:nowrap;">' + sign + CCFormat.formatRupiah(tx.amount) + '</div>' +
+            '</div>';
+        });
+        return html;
+      }
+
+      function render() {
+        var stats = getPeriodStats();
+        var avg = stats.orders > 0 ? Math.round(stats.net / stats.orders) : 0;
+        var filtered = getFilteredTxs();
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round" style="color:#111827;">arrow_back</span></button>' +
+            '<div class="cc-appbar__title" style="font-weight:800;color:#111827;">Riwayat Pendapatan</div>' +
+            '<button type="button" id="btnRefresh" class="cc-appbar__back" title="Muat ulang"><span class="material-icons-round" style="font-size:22px;color:#111827;">refresh</span></button>' +
+          '</header>' +
+
+          '<div class="riwayat-period-bar">' +
+            PERIODS.map(function (p) {
+              var active = selectedPeriod === p.id;
+              return (
+                '<button type="button" data-period="' + p.id + '" class="riwayat-period-pill' + (active ? ' active' : '') + '">' +
+                  (p.id === 'custom' ? '<span class="material-icons-round" style="font-size:12px;">calendar_today</span>' : '') +
+                  '<span>' + p.label + '</span>' +
+                '</button>'
+              );
+            }).join('') +
+          '</div>' +
+
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:12px 16px 28px;display:flex;flex-direction:column;">' +
+            (showCalendar ? '<div id="calendarHost" style="margin-bottom:12px;"></div>' : '') +
+
+            '<div class="riwayat-hero">' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.92);">Total Pendapatan</div>' +
+                '<div style="font-size:28px;font-weight:800;color:#FFFFFF;letter-spacing:-0.4px;margin-top:4px;">' + CCFormat.formatRupiah(viewState === 'empty' ? 0 : stats.net) + '</div>' +
+                '<div style="margin-top:8px;display:inline-block;padding:4px 10px;border-radius:14px;background:#FFFFFF;color:' + (stats.isPos ? '#16A34A' : '#DC2626') + ';font-size:11px;font-weight:700;">' + stats.compText + '</div>' +
+              '</div>' +
+              '<div style="width:58px;height:58px;border-radius:16px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                '<span class="material-icons-round" style="font-size:32px;color:#FFFFFF;">account_balance_wallet</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="height:10px;"></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+              '<div class="riwayat-metric-box">' +
+                '<div class="riwayat-metric-icon"><span class="material-icons-round" style="font-size:18px;">inventory_2</span></div>' +
+                '<div style="min-width:0;">' +
+                  '<div style="font-size:15px;font-weight:800;color:#111827;">' + CCFormat.formatRupiahDigits(viewState === 'empty' ? 0 : stats.orders) + '</div>' +
+                  '<div style="font-size:11px;color:#64748B;">Order Selesai</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="riwayat-metric-box">' +
+                '<div class="riwayat-metric-icon"><span class="material-icons-round" style="font-size:18px;">bar_chart</span></div>' +
+                '<div style="min-width:0;">' +
+                  '<div style="font-size:15px;font-weight:800;color:#111827;">' + CCFormat.formatRupiah(viewState === 'empty' ? 0 : avg) + '</div>' +
+                  '<div style="font-size:11px;color:#64748B;">Rata-rata / Order</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="height:12px;"></div>' +
+            '<div id="chartHost"></div>' +
+
+            ((selectedPeriod === 'month' || selectedPeriod === 'year')
+              ? '<div style="margin-top:14px;">' +
+                  '<div style="font-size:15px;font-weight:800;color:#111827;margin-bottom:8px;">Pendapatan per Bulan</div>' +
+                  MONTHLY_BREAKDOWN.map(function (m) {
+                    return (
+                      '<button type="button" class="riwayat-month-row" data-month-idx="' + m.monthIdx + '">' +
+                        '<div style="width:32px;height:32px;border-radius:8px;background:#FFF4ED;color:#FF5A00;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                          '<span class="material-icons-round" style="font-size:17px;">calendar_month</span>' +
+                        '</div>' +
+                        '<span style="flex:1;font-size:13.5px;font-weight:700;color:#111827;">' + m.label + '</span>' +
+                        '<span style="font-size:13.5px;font-weight:800;color:#111827;">' + CCFormat.formatRupiah(m.netAmount) + '</span>' +
+                        '<span class="material-icons-round" style="font-size:18px;color:#64748B;">chevron_right</span>' +
+                      '</button>'
+                    );
+                  }).join('') +
+                '</div>'
+              : '') +
+
+            '<div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;">' +
+              '<span style="font-size:15.5px;font-weight:800;color:#111827;">Riwayat Pendapatan</span>' +
+              '<button type="button" id="btnStatusFilter" class="riwayat-status-btn' + (statusFilter !== 'all' ? ' filtered' : '') + '">' +
+                '<span>' + STATUS_LABELS[statusFilter] + '</span>' +
+                '<span class="material-icons-round" style="font-size:17px;">keyboard_arrow_down</span>' +
+              '</button>' +
+            '</div>' +
+
+            '<div style="margin-top:8px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">' +
+              TYPE_CHIPS.map(function (c) {
+                var active = typeFilter === c.id;
+                return '<button type="button" data-type="' + c.id + '" class="riwayat-choice-chip' + (active ? ' active' : '') + '">' + c.label + '</button>';
+              }).join('') +
+              '<span style="margin-left:auto;font-size:11.5px;color:#64748B;">' + filtered.length + ' transaksi</span>' +
+            '</div>' +
+
+            renderGroupedCards(filtered) +
+          '</div>';
+
+        if (showCalendar) {
+          CCCourierCharts.renderIncomeCalendar(document.getElementById('calendarHost'), {
+            selectedDay: selectedDay,
+            onSelectDay: function (d) {
+              selectedDay = d;
+              selectedPeriod = 'custom';
+              render();
+            }
+          });
+        }
+
+        CCCourierCharts.renderIncomeChart(document.getElementById('chartHost'), {
+          title: stats.chartTitle,
+          useArea: stats.useArea,
+          points: viewState === 'empty' ? [] : stats.points
+        });
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('courier-dompet.html'); });
+        document.getElementById('btnRefresh').addEventListener('click', function () {
+          CCToast.show('[Demo UI] Riwayat pendapatan diperbarui.', 'dark');
+          render();
+        });
+        document.getElementById('btnStatusFilter').addEventListener('click', openStatusSheet);
+
+        root.querySelectorAll('[data-period]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var p = el.getAttribute('data-period');
+            selectedPeriod = p;
+            showCalendar = (p === 'custom');
+            render();
+          });
+        });
+        root.querySelectorAll('[data-month-idx]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectedPeriod = 'custom';
+            showCalendar = true;
+            selectedDay = 9;
+            render();
+          });
+        });
+        root.querySelectorAll('[data-type]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            typeFilter = el.getAttribute('data-type');
+            render();
+          });
+        });
+        root.querySelectorAll('[data-tx]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var id = el.getAttribute('data-tx');
+            var tp = el.getAttribute('data-tx-type');
+            var stateQ = tp === 'withdrawal' ? '&state=payout' : '';
+            CCNav.go('courier-transaction-detail.html?id=' + encodeURIComponent(id) + stateQ);
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'RiwayatTransaksiScreen',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Normal (Ada Data)' },
+          { id: 'empty', label: 'Kosong' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kembali ke Dompet', href: 'courier-dompet.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

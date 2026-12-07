@@ -2,12 +2,10 @@ import 'dart:convert';
 
 import 'package:city_courierapp/models/shipping/shipment_model.dart';
 import 'package:city_courierapp/screens/courier/ci_word/profile/driver_reviews_screen.dart';
-import 'package:city_courierapp/screens/courier/ci_word/wallet/courier_earnings_overview_screen.dart';
 import 'package:city_courierapp/screens/history/shipping_history_screen.dart';
 import 'package:city_courierapp/screens/home/shipping/confirmation_screen.dart';
 import 'package:city_courierapp/screens/home/tracking/widgets/courier_review_section.dart';
 import 'package:city_courierapp/services/review_service.dart';
-import 'package:city_courierapp/services/wallet/courier_wallet_v1_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -196,113 +194,6 @@ void main() {
 
       expect(requestedStatuses.last, 'cancelled');
       expect(find.text('Belum ada riwayat (Dibatalkan)'), findsOneWidget);
-    });
-  });
-
-  group('Fitur 3 — Laporan Pendapatan Courier dengan Filter Periode & Empty Chart', () {
-    testWidgets('CourierEarningsOverviewScreen menampilkan laporan aktual, ganti periode, dan empty state tanpa dummy', (tester) async {
-      final requestedPeriods = <String>[];
-      final client = MockClient((req) async {
-        if (req.url.path.endsWith('/earnings-report')) {
-          final period = req.url.queryParameters['period'] ?? 'month';
-          requestedPeriods.add(period);
-          final isEmpty = period == 'today';
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'data': {
-                'timezone': 'Asia/Jakarta',
-                'period': {
-                  'type': period,
-                  'label': isEmpty ? 'Hari Ini' : 'Bulan Ini',
-                  'start_date': '2026-12-01',
-                  'end_date': '2026-12-31',
-                },
-                'summary': {
-                  'total_net_earnings': 90000,
-                  'total_gross_earnings': 100000,
-                  'total_commission': 10000,
-                  'commission_rate_percent': 10.0,
-                  'today_earnings': 0,
-                  'week_earnings': 45000,
-                  'month_earnings': 90000,
-                  'today_orders_count': 0,
-                  'completed_orders_count': 2,
-                  'earning_orders_count': 2,
-                  'period_net_earnings': isEmpty ? 0 : 90000,
-                  'period_gross_earnings': isEmpty ? 0 : 100000,
-                  'period_commission': isEmpty ? 0 : 10000,
-                  'period_completed_orders_count': isEmpty ? 0 : 2,
-                  'period_earning_orders_count': isEmpty ? 0 : 2,
-                },
-                'wallet': {
-                  'available_balance': 60000,
-                  'pending_settlement_balance': 0,
-                  'processing_withdrawal_balance': 10000,
-                  'total_withdrawn': 20000,
-                },
-                'has_chart_data': !isEmpty,
-                'chart': isEmpty
-                    ? []
-                    : [
-                        {
-                          'date_key': 'W1',
-                          'label': 'Mgg 1',
-                          'gross_amount': 100000,
-                          'commission_amount': 10000,
-                          'net_amount': 90000,
-                          'orders_count': 2,
-                        },
-                      ],
-                'earnings_history': isEmpty
-                    ? []
-                    : [
-                        {
-                          'id': 1,
-                          'order_id': 11,
-                          'reference': 'ERN-11',
-                          'order_number': 'SHP-0011',
-                          'tracking_number': 'CC26120511',
-                          'gross_amount': 50000,
-                          'commission_rate': 10.0,
-                          'commission_amount': 5000,
-                          'net_amount': 45000,
-                          'status': 'available',
-                          'status_label': 'Siap Dicairkan',
-                          'earned_at': '2026-12-05T10:00:00+07:00',
-                        },
-                      ],
-                'withdrawals_history': [],
-              },
-            }),
-            200,
-          );
-        }
-        return http.Response('{}', 404);
-      });
-
-      final service = CourierWalletV1Service(
-        client: client,
-        baseUrl: 'https://example.test/api',
-        tokenReader: () async => 'token',
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(home: CourierEarningsOverviewScreen(service: service)),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Laporan Pendapatan'), findsOneWidget);
-      expect(find.text('Rp 90.000'), findsWidgets);
-      expect(find.text('Rp 60.000'), findsOneWidget); // Saldo tersedia
-      expect(find.text('Mgg 1'), findsOneWidget);
-
-      // Pilih periode Hari Ini -> tampilkan empty state grafik (bukan angka dummy)
-      await tester.tap(find.byKey(const Key('earnings_period_today')));
-      await tester.pumpAndSettle();
-
-      expect(requestedPeriods.last, 'today');
-      expect(find.byKey(const Key('earnings_chart_empty_state')), findsOneWidget);
     });
   });
 

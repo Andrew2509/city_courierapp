@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Detail Pengiriman — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot" style="background:#FFFFFF;"></main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/maps-helper.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var resi = CCState.getQueryParam('resi') || 'CC-20260409-0021';
+      var viewState = CCState.getQueryParam('state') || 'active';
+
+      function contactCard(opts) {
+        return '<div style="padding:0 20px;">' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            (opts.isPickup
+              ? '<span style="width:12px;height:12px;border-radius:50%;background:#FF5A00;display:inline-block;"></span>'
+              : '<span class="material-icons-round" style="font-size:14px;color:#EF4444;">location_on</span>') +
+            '<span style="font-size:10px;font-weight:900;color:#64748B;letter-spacing:1px;">' + opts.title + '</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:flex-start;gap:12px;margin-top:12px;">' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:16px;font-weight:800;color:#0F172A;">' + opts.name + '</div>' +
+              '<div style="font-size:13px;color:#64748B;line-height:1.5;margin-top:6px;">' + opts.address + '</div>' +
+            '</div>' +
+            '<button type="button" data-wa-role="' + opts.role + '" class="cc-wa-btn" style="width:40px;height:40px;" aria-label="Chat WhatsApp ' + opts.role + '">' +
+              '<i class="fa-brands fa-whatsapp" style="font-size:20px;"></i>' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function badge(icon, text) {
+        return '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#FFFFFF;border:1px solid #EEEEEE;font-size:12px;font-weight:700;color:#0F172A;">' +
+          '<span class="material-icons-round" style="font-size:14px;color:#FF5A00;">' + icon + '</span>' +
+          '<span>' + text + '</span>' +
+        '</span>';
+      }
+
+      function render() {
+        var delivered = viewState === 'delivered';
+        var statusLabel = delivered ? 'TELAH DIANTAR' : 'MENUJU PENJEMPUTAN';
+        var statusBg = delivered ? 'rgba(22,163,74,0.10)' : 'rgba(255,90,0,0.10)';
+        var statusFg = delivered ? '#16A34A' : '#FF5A00';
+        var ctaLabel = delivered ? 'Lihat Ringkasan' : 'Mulai Pengiriman';
+
+        var history = [
+          { status: 'Pesanan Dibuat & Terkonfirmasi', time: '09 Apr 2026, 09:15 WIB', done: true },
+          { status: 'Kurir Menuju Lokasi Penjemputan', time: '09 Apr 2026, 09:24 WIB', done: true },
+          { status: 'Paket Dalam Pengantaran', time: delivered ? '09 Apr 2026, 09:42 WIB' : 'Menunggu...', done: delivered },
+          { status: 'Pesanan Tiba di Tujuan', time: delivered ? '09 Apr 2026, 10:05 WIB' : 'Menunggu...', done: delivered }
+        ];
+
+        root.innerHTML =
+          '<header class="cc-appbar" style="background:#FFFFFF;">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:20px;color:#0F172A;">arrow_back_ios_new</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title" style="font-size:16px;font-weight:800;">Detail Pengiriman</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#FFFFFF;padding-bottom:110px;">' +
+            '<div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;">' +
+              '<div>' +
+                '<div style="font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:1px;">NOMOR PESANAN</div>' +
+                '<div style="font-size:16px;font-weight:900;color:#0F172A;margin-top:4px;">' + resi + '</div>' +
+              '</div>' +
+              '<span style="padding:8px 14px;border-radius:12px;background:' + statusBg + ';color:' + statusFg + ';font-size:10px;font-weight:900;letter-spacing:0.5px;">' + statusLabel + '</span>' +
+            '</div>' +
+
+            (delivered
+              ? '<div style="margin:0 20px;height:240px;border-radius:24px;overflow:hidden;position:relative;box-shadow:0 8px 18px rgba(0,0,0,0.10);">' +
+                  '<img src="../../assets/images/Single_Order.png" alt="Bukti Pengiriman" style="width:100%;height:100%;object-fit:cover;display:block;" />' +
+                  '<div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,0.8) 100%);padding:20px;display:flex;align-items:flex-end;">' +
+                    '<div style="display:flex;align-items:center;gap:10px;">' +
+                      '<span style="width:26px;height:26px;border-radius:50%;background:#16A34A;color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;"><span class="material-icons-round" style="font-size:14px;">check</span></span>' +
+                      '<span style="color:#FFFFFF;font-size:12px;font-weight:900;letter-spacing:1px;">BUKTI PENGIRIMAN BERHASIL</span>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>'
+              : '<div style="margin:0 20px;height:240px;border-radius:24px;overflow:hidden;position:relative;box-shadow:0 8px 20px rgba(0,0,0,0.06);">' +
+                  '<div id="legacyMap" style="width:100%;height:100%;"></div>' +
+                  '<button type="button" id="btnNavInside" style="position:absolute;right:16px;bottom:16px;z-index:10;height:42px;padding:0 16px;border-radius:21px;border:none;background:#FF5A00;color:#FFFFFF;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(255,90,0,0.35);cursor:pointer;">' +
+                    '<span class="material-icons-round" style="font-size:20px;">navigation</span>' +
+                    '<span>Navigasi</span>' +
+                  '</button>' +
+                '</div>') +
+
+            '<div style="height:24px;"></div>' +
+            contactCard({
+              title: 'LOKASI PENJEMPUTAN',
+              name: 'Andrew Kusuma',
+              address: 'Jl. Dharmawangsa No. 45, Gubeng, Surabaya',
+              role: 'Pengirim',
+              isPickup: true
+            }) +
+
+            '<div style="padding:8px 20px;"><div style="height:1px;background:#F1F1F1;"></div></div>' +
+            contactCard({
+              title: 'LOKASI TUJUAN',
+              name: 'Rina Wijaya',
+              address: 'Jl. Raya Darmo No. 120, Wonokromo, Surabaya',
+              role: 'Penerima',
+              isPickup: false
+            }) +
+
+            '<div style="margin:24px 20px 0;padding:20px;border-radius:20px;background:#FBFBFB;border:1px solid #F1F1F1;">' +
+              '<div style="font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:1px;margin-bottom:16px;">DETAIL BARANG</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+                badge('inventory_2', 'Elektronik & Aksesoris') +
+                badge('scale', '2.0 kg') +
+              '</div>' +
+              '<div style="height:1px;background:#EEEEEE;margin:16px 0;"></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:10px;">' +
+                '<span class="material-icons-outlined" style="font-size:18px;color:#F59E0B;flex-shrink:0;">info</span>' +
+                '<span style="font-size:13px;color:#475569;line-height:1.4;">Harap hubungi penerima 5 menit sebelum tiba di lokasi pengantaran.</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="padding:24px 24px 0;">' +
+              '<div style="font-size:10px;font-weight:700;color:#94A3B8;letter-spacing:1px;margin-bottom:24px;">RIWAYAT PENGIRIMAN</div>' +
+              history.map(function (it, idx) {
+                var isLast = idx === history.length - 1;
+                return '<div style="display:flex;align-items:flex-start;gap:20px;">' +
+                  '<div style="display:flex;flex-direction:column;align-items:center;">' +
+                    '<span style="width:14px;height:14px;border-radius:50%;background:' + (it.done ? '#FF5A00' : '#E2E8F0') + ';border:2.5px solid #FFFFFF;' + (it.done ? 'box-shadow:0 0 6px rgba(255,90,0,0.4);' : '') + '"></span>' +
+                    (!isLast ? '<span style="width:2px;height:40px;background:' + (it.done ? 'rgba(255,90,0,0.3)' : '#F1F5F9') + ';"></span>' : '') +
+                  '</div>' +
+                  '<div style="flex:1;padding-bottom:' + (isLast ? '0' : '16px') + ';">' +
+                    '<div style="font-size:14px;font-weight:' + (it.done ? '800' : '500') + ';color:' + (it.done ? '#0F172A' : '#94A3B8') + ';">' + it.status + '</div>' +
+                    '<div style="font-size:12px;color:#64748B;margin-top:2px;">' + it.time + '</div>' +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+
+          '<div style="background:#FFFFFF;padding:16px 20px;box-shadow:0 -10px 25px rgba(0,0,0,0.08);flex-shrink:0;">' +
+            '<button type="button" id="btnMainAction" style="width:100%;height:58px;border-radius:18px;border:none;background:#FF5A00;color:#FFFFFF;font-size:16px;font-weight:900;letter-spacing:0.5px;cursor:pointer;">' + ctaLabel + '</button>' +
+          '</div>';
+
+        if (!delivered) {
+          CCMaps.createMap('legacyMap', {
+            center: [-7.283, 112.744], zoom: 13,
+            route: [[-7.2756, 112.7521], [-7.2912, 112.7376]]
+          });
+          document.getElementById('btnNavInside').addEventListener('click', function () {
+            CCNav.go('driver-navigation.html');
+          });
+        }
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('driver-shipment.html'); });
+        root.querySelectorAll('[data-wa-role]').forEach(function (el) {
+          el.addEventListener('click', function () { CCNav.openWhatsApp('081234567890', el.getAttribute('data-wa-role'), resi); });
+        });
+        document.getElementById('btnMainAction').addEventListener('click', function () {
+          CCNav.go(delivered ? 'driver-delivery-summary.html' : 'driver-start-pickup.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverOrderDetailScreen',
+        currentState: viewState,
+        states: [
+          { id: 'active', label: 'Aktif (Peta & Rute)' },
+          { id: 'delivered', label: 'Selesai (Bukti Foto)' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Detail Shipment Terbaru', href: 'driver-detail-shipment.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tarik Dana — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-step-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #EC5B13;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .cc-wd-saved-chip {
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #0F172A;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .cc-wd-saved-chip.active {
+      background: rgba(236, 91, 19, 0.10);
+      border-color: #EC5B13;
+      color: #EC5B13;
+    }
+    .cc-wd-quick-chip {
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #64748B;
+      cursor: pointer;
+    }
+    .cc-wd-quick-chip.active {
+      background: rgba(236, 91, 19, 0.10);
+      border: 1.5px solid #EC5B13;
+      color: #EC5B13;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var BANK_CHANNELS = [
+        { code: 'BCA', name: 'Bank BCA' },
+        { code: 'BRI', name: 'Bank BRI' },
+        { code: 'BNI', name: 'Bank BNI' },
+        { code: 'MANDIRI', name: 'Bank Mandiri' },
+        { code: 'PERMATA', name: 'Bank Permata' },
+        { code: 'CIMB', name: 'CIMB Niaga' },
+        { code: 'BSI', name: 'Bank Syariah Indonesia' }
+      ];
+      var EWALLET_CHANNELS = [
+        { code: 'DANA', name: 'DANA' },
+        { code: 'GOPAY', name: 'GoPay' },
+        { code: 'OVO', name: 'OVO' },
+        { code: 'SHOPEEPAY', name: 'ShopeePay' },
+        { code: 'LINKAJA', name: 'LinkAja' }
+      ];
+      var SAVED = [
+        { id: 1, type: 'bank', code: 'BCA', name: 'Bank BCA', masked: '••••2890', holder: 'ANDREW KUSUMA' },
+        { id: 2, type: 'ewallet', code: 'GOPAY', name: 'GoPay', masked: '08••7890', holder: 'ANDREW KUSUMA' }
+      ];
+      var HISTORY = [
+        { ref: 'WD-20260409-331', amount: 150000, channel: 'BCA', masked: '••••2890', status: 'Selesai', bg: '#DCFCE7', fg: '#15803D' }
+      ];
+
+      var channelType = 'bank';
+      var selectedChannel = 'BCA';
+      var selectedSavedId = 1;
+      var accNum = '8220412890';
+      var ownerName = 'ANDREW KUSUMA';
+      var amount = 150000;
+      var MIN_WD = 10000;
+      var MAX_WD = 10000000;
+      var FEE = 2500;
+      var viewState = CCState.getQueryParam('state') || 'normal';
+
+      function stepHeader(num, title) {
+        return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
+          '<span class="cc-step-badge">' + num + '</span>' +
+          '<span style="font-size:14.5px;font-weight:800;color:#0F172A;">' + title + '</span>' +
+        '</div>';
+      }
+
+      function typeOptionCard(typeKey, label, icon, active) {
+        return '<button type="button" data-ch-type="' + typeKey + '" style="flex:1;padding:11px 10px;border-radius:14px;border:' + (active ? '1.5px solid #EC5B13' : '1px solid #E2E8F0') + ';background:' + (active ? '#FFF5EE' : '#FFFFFF') + ';display:flex;align-items:center;gap:8px;cursor:pointer;text-align:left;">' +
+          '<span style="width:30px;height:30px;border-radius:8px;background:rgba(236,91,19,' + (active ? '0.14' : '0.10') + ');color:#EC5B13;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+            '<span class="material-icons-round" style="font-size:17px;">' + icon + '</span>' +
+          '</span>' +
+          '<span style="flex:1;min-width:0;font-size:12px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + label + '</span>' +
+          '<span style="width:18px;height:18px;border-radius:50%;border:1.6px solid ' + (active ? '#EC5B13' : '#94A3B8') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+            (active ? '<span style="width:9px;height:9px;border-radius:50%;background:#EC5B13;"></span>' : '') +
+          '</span>' +
+        '</button>';
+      }
+
+      function summaryRow(label, value) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12.5px;">' +
+          '<span style="color:#64748B;">' + label + '</span>' +
+          '<span style="color:#0F172A;font-weight:700;text-align:right;">' + value + '</span>' +
+        '</div>';
+      }
+
+      function openChannelSheet(locked) {
+        if (locked) return;
+        var list = channelType === 'bank' ? BANK_CHANNELS : EWALLET_CHANNELS;
+        var sh = CCSheet.open({
+          content:
+            '<div style="padding-bottom:6px;">' +
+              '<div style="font-size:16px;font-weight:700;color:#0F172A;margin-bottom:12px;">' + (channelType === 'bank' ? 'Pilih Bank Tujuan' : 'Pilih E-Wallet Tujuan') + '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                list.map(function (c) {
+                  var on = selectedChannel === c.code;
+                  return '<div data-pick-ch="' + c.code + '" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:' + (on ? '1.5px solid #EC5B13' : '1px solid #E2E8F0') + ';background:' + (on ? '#FFF5EE' : '#FFFFFF') + ';cursor:pointer;">' +
+                    CCIcons.paymentLogo(c.code, { width: 44, size: 28, borderRadius: 6, assetBase: '../../assets' }) +
+                    '<span style="flex:1;font-size:13.5px;font-weight:700;color:#0F172A;">' + c.name + '</span>' +
+                    '<span class="material-icons-round" style="font-size:20px;color:' + (on ? '#EC5B13' : '#94A3B8') + ';">' + (on ? 'radio_button_checked' : 'radio_button_unchecked') + '</span>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</div>'
+        });
+        sh.body.querySelectorAll('[data-pick-ch]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectedChannel = el.getAttribute('data-pick-ch');
+            selectedSavedId = null;
+            sh.close();
+            render();
+          });
+        });
+      }
+
+      function render() {
+        var st = CCState.load();
+        var avail = st.wallet && st.wallet.availableBalance !== undefined ? st.wallet.availableBalance : 485000;
+        var locked = viewState === 'locked';
+        var isProd = viewState === 'production';
+        var emptyHist = viewState === 'empty_history';
+        var list = channelType === 'bank' ? BANK_CHANNELS : EWALLET_CHANNELS;
+        var curCh = list.find(function (x) { return x.code === selectedChannel; }) || list[0];
+        selectedChannel = curCh.code;
+        var savedForType = SAVED.filter(function (s) { return s.type === channelType; });
+        var net = Math.max(0, amount - FEE);
+        var hist = emptyHist ? [] : HISTORY;
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Tarik Dana</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 28px;">' +
+            (locked
+              ? '<div style="background:#FEF3C7;border:1px solid #F59E0B;border-radius:14px;padding:14px;display:flex;align-items:flex-start;gap:10px;margin-bottom:16px;">' +
+                  '<span class="material-icons-round" style="font-size:20px;color:#B45309;flex-shrink:0;">lock</span>' +
+                  '<div>' +
+                    '<div style="font-size:13.5px;font-weight:700;color:#92400E;">Gateway Pencairan Dinonaktifkan</div>' +
+                    '<div style="font-size:12px;color:#78350F;line-height:1.4;margin-top:4px;">Penarikan wallet pelanggan menunggu persetujuan regulasi &amp; penyedia pembayaran.</div>' +
+                  '</div>' +
+                '</div>'
+              : '') +
+
+            '<div style="background:linear-gradient(135deg,#FF832B 0%,#EC5B13 50%,#E04808 100%);border-radius:18px;padding:16px 16px 16px 18px;box-shadow:0 6px 16px rgba(236,91,19,0.24);display:flex;align-items:center;color:#FFFFFF;">' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                  '<span style="font-size:13px;font-weight:500;color:rgba(255,255,255,0.9);">Saldo tersedia</span>' +
+                  '<span style="display:inline-block;padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:0.4px;' + (isProd ? 'background:#DCFCE7;color:#166534;' : 'background:#FFF7ED;color:#C2410C;') + '">' + (isProd ? 'LIVE PRODUCTION' : 'SIMULASI') + '</span>' +
+                '</div>' +
+                '<div style="font-size:26px;font-weight:800;color:#FFFFFF;letter-spacing:-0.4px;margin-top:6px;">' + CCFormat.formatRupiah(avail) + '</div>' +
+              '</div>' +
+              '<div style="width:10px;flex-shrink:0;"></div>' +
+              CCIcons.walletHero() +
+            '</div>' +
+
+            '<div style="margin-top:16px;">' +
+              stepHeader('1', 'Pilih Tujuan Penarikan') +
+              '<div style="display:flex;gap:10px;">' +
+                typeOptionCard('bank', 'Rekening Bank', 'account_balance', channelType === 'bank') +
+                typeOptionCard('ewallet', 'E-Wallet', 'account_balance_wallet', channelType === 'ewallet') +
+              '</div>' +
+            '</div>' +
+
+            '<div style="margin-top:16px;">' +
+              stepHeader('2', 'Masukkan Informasi Tujuan') +
+              '<div style="background:#FFFFFF;border-radius:16px;padding:14px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                  '<span style="font-size:11.5px;font-weight:600;color:#64748B;">Tujuan terakhir digunakan</span>' +
+                  '<a href="wallet-payout-destinations.html" style="font-size:11.5px;font-weight:700;color:#EC5B13;text-decoration:none;">Kelola Tujuan</a>' +
+                '</div>' +
+                '<div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;">' +
+                  savedForType.map(function (d) {
+                    var on = selectedSavedId === d.id;
+                    return '<button type="button" data-saved-id="' + d.id + '" class="cc-wd-saved-chip' + (on ? ' active' : '') + '">' + d.name + ' • ' + d.masked + '</button>';
+                  }).join('') +
+                '</div>' +
+
+                '<div style="font-size:12px;font-weight:600;color:#64748B;margin-bottom:6px;">' + (channelType === 'bank' ? 'Pilih Bank' : 'Pilih E-Wallet') + '</div>' +
+                '<button type="button" id="btnPickChannel" style="width:100%;height:46px;border-radius:12px;border:1px solid #E2E8F0;background:#FFFFFF;padding:0 12px;display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:12px;">' +
+                  CCIcons.paymentLogo(curCh.code, { width: 44, size: 28, borderRadius: 6, assetBase: '../../assets' }) +
+                  '<span style="flex:1;text-align:left;font-size:13.5px;font-weight:700;color:#0F172A;">' + curCh.name + '</span>' +
+                  '<span class="material-icons-round" style="font-size:20px;color:#64748B;">keyboard_arrow_down</span>' +
+                '</button>' +
+
+                '<div style="font-size:12px;font-weight:600;color:#64748B;margin-bottom:6px;">' + (channelType === 'bank' ? 'Nomor Rekening' : 'Nomor Telepon E-Wallet') + '</div>' +
+                '<div class="cc-input-wrap" style="min-height:46px;border-radius:12px;">' +
+                  '<input id="inpAcc" type="text" inputmode="numeric" value="' + accNum + '" ' + (locked ? 'disabled' : '') + ' style="font-size:15px;font-weight:600;color:#0F172A;" />' +
+                '</div>' +
+
+                '<div style="margin-top:10px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;">' +
+                  '<span class="material-icons-round" style="color:#16A34A;font-size:18px;">verified</span>' +
+                  '<span style="font-size:12px;color:#065F46;">Rekening/Akun terdeteksi atas nama <b>' + ownerName + '</b></span>' +
+                '</div>' +
+
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;">' +
+                  '<span style="font-size:12px;font-weight:600;color:#64748B;">' + (channelType === 'bank' ? 'Nama Pemilik Rekening' : 'Nama Pemilik Akun') + '</span>' +
+                  '<span style="padding:3px 8px;border-radius:20px;background:#DCFCE7;color:#15803D;font-size:10px;font-weight:700;">TERVERIFIKASI</span>' +
+                '</div>' +
+                '<div class="cc-input-wrap" style="min-height:44px;border-radius:12px;">' +
+                  '<input id="inpOwner" type="text" value="' + ownerName + '" ' + (locked ? 'disabled' : '') + ' style="font-size:14px;font-weight:600;color:#0F172A;text-transform:uppercase;" />' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="margin-top:16px;">' +
+              stepHeader('3', 'Nominal Penarikan') +
+              '<div style="display:flex;align-items:stretch;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">' +
+                '<div style="padding:0 14px;background:#F8FAFC;border-right:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#64748B;">Rp</div>' +
+                '<input id="inpWdAmt" type="text" inputmode="numeric" value="' + (amount > 0 ? CCFormat.formatRupiahDigits(amount) : '') + '" placeholder="Masukkan nominal penarikan" ' + (locked ? 'disabled' : '') + ' style="flex:1;min-width:0;border:none;outline:none;padding:14px;font-size:16px;font-weight:700;color:#0F172A;background:transparent;" />' +
+              '</div>' +
+              '<div style="font-size:11.5px;color:#64748B;margin-top:8px;">Minimal ' + CCFormat.formatRupiah(MIN_WD) + ' • Maksimal ' + CCFormat.formatRupiah(MAX_WD) + '</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">' +
+                '<button type="button" data-amt="' + avail + '" class="cc-wd-quick-chip' + (amount === avail ? ' active' : '') + '"' + (locked ? ' disabled' : '') + '>Tarik semua</button>' +
+                [50000, 100000, 500000].map(function (n) {
+                  return '<button type="button" data-amt="' + n + '" class="cc-wd-quick-chip' + (amount === n ? ' active' : '') + '"' + (locked ? ' disabled' : '') + '>' + CCFormat.formatRupiah(n) + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+
+            '<div style="margin-top:16px;">' +
+              stepHeader('4', 'Konfirmasi Penarikan') +
+              '<div style="background:#FFFFFF;border-radius:16px;padding:16px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);">' +
+                summaryRow('Tujuan Penarikan', channelType === 'ewallet' ? 'E-Wallet' : 'Rekening Bank') +
+                summaryRow(channelType === 'ewallet' ? 'E-Wallet' : 'Bank', curCh.name) +
+                summaryRow(channelType === 'ewallet' ? 'Nomor Telepon' : 'Nomor Rekening', accNum || '-') +
+                summaryRow('Atas Nama', ownerName || '-') +
+                summaryRow('Nominal Penarikan', CCFormat.formatRupiah(amount)) +
+                summaryRow('Biaya Transaksi', CCFormat.formatRupiah(FEE)) +
+                summaryRow('Total Potongan', CCFormat.formatRupiah(amount)) +
+                '<div style="margin-top:12px;background:#FFF3E8;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;">' +
+                  '<span style="font-size:13px;font-weight:600;color:#EC5B13;">Dana Diterima</span>' +
+                  '<span id="wdNetVal" style="font-size:19px;font-weight:800;color:#EC5B13;">' + CCFormat.formatRupiah(net) + '</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="margin-top:20px;">' +
+              '<div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:10px;">Riwayat Penarikan</div>' +
+              (hist.length === 0
+                ? '<div style="background:#FFFFFF;border-radius:16px;padding:28px 16px;border:1px solid #E2E8F0;text-align:center;">' +
+                    '<span class="material-icons-outlined" style="font-size:34px;color:#94A3B8;">receipt_long</span>' +
+                    '<div style="font-size:12.5px;color:#64748B;margin-top:8px;">Belum ada riwayat penarikan.</div>' +
+                  '</div>'
+                : hist.map(function (h) {
+                    return '<div id="lastWdTile" style="background:#FFFFFF;border-radius:14px;padding:14px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);display:flex;align-items:center;gap:10px;margin-bottom:10px;cursor:pointer;">' +
+                      '<div style="flex:1;min-width:0;">' +
+                        '<div style="font-size:14px;font-weight:700;color:#0F172A;">' + CCFormat.formatRupiah(h.amount) + '</div>' +
+                        '<div style="font-size:12px;color:#64748B;margin-top:4px;line-height:1.4;">' + h.channel + ' • ' + h.masked + '<br/>' + h.ref + '</div>' +
+                      '</div>' +
+                      '<span style="padding:4px 10px;border-radius:20px;background:' + h.bg + ';color:' + h.fg + ';font-size:10.5px;font-weight:700;">' + h.status + '</span>' +
+                    '</div>';
+                  }).join('')) +
+            '</div>' +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom">' +
+            '<button type="button" id="btnWithdraw" class="cc-btn cc-btn--primary" style="min-height:46px;height:46px;border-radius:12px;"' + (locked ? ' disabled' : '') + '>' +
+              (locked ? 'Gateway Pencairan Dinonaktifkan' : 'Ajukan Penarikan') +
+            '</button>' +
+            '<div class="cc-security-note" style="margin-top:8px;">' +
+              '<span class="material-icons-round" style="font-size:13px;color:#94A3B8;">verified_user</span>' +
+              '<span>Dana akan ditarik ke rekening/e-wallet atas nama Anda sesuai kebijakan layanan.</span>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-dashboard.html'); });
+        root.querySelectorAll('[data-ch-type]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            channelType = el.getAttribute('data-ch-type');
+            selectedChannel = channelType === 'bank' ? BANK_CHANNELS[0].code : EWALLET_CHANNELS[0].code;
+            selectedSavedId = null;
+            render();
+          });
+        });
+        root.querySelectorAll('[data-saved-id]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var id = Number(el.getAttribute('data-saved-id'));
+            var match = SAVED.find(function (s) { return s.id === id; });
+            if (match) {
+              selectedSavedId = id;
+              selectedChannel = match.code;
+              ownerName = match.holder;
+              render();
+            }
+          });
+        });
+        document.getElementById('btnPickChannel').addEventListener('click', function () { openChannelSheet(locked); });
+        document.getElementById('inpAcc').addEventListener('input', function (e) { accNum = e.target.value; });
+        document.getElementById('inpOwner').addEventListener('input', function (e) { ownerName = e.target.value; });
+        document.getElementById('inpWdAmt').addEventListener('input', function (e) {
+          var d = String(e.target.value || '').replace(/[^\d]/g, '');
+          amount = d ? Number(d) : 0;
+          e.target.value = amount > 0 ? CCFormat.formatRupiahDigits(amount) : '';
+          var netEl = document.getElementById('wdNetVal');
+          if (netEl) netEl.textContent = CCFormat.formatRupiah(Math.max(0, amount - FEE));
+        });
+        root.querySelectorAll('[data-amt]').forEach(function (el) {
+          el.addEventListener('click', function () { amount = Number(el.getAttribute('data-amt')); render(); });
+        });
+        var lwt = document.getElementById('lastWdTile');
+        if (lwt) lwt.addEventListener('click', function () { CCNav.go('wallet-withdrawal-status.html'); });
+        document.getElementById('btnWithdraw').addEventListener('click', function () {
+          if (locked) return;
+          if (amount < MIN_WD) { CCToast.show('Minimal penarikan ' + CCFormat.formatRupiah(MIN_WD) + '.', 'warning'); return; }
+          if (amount > avail) { CCToast.show('Saldo tidak mencukupi.', 'error'); return; }
+          CCSheet.pinPrompt({
+            title: 'Masukkan PIN Transaksi',
+            subtitle: 'Tarik ' + CCFormat.formatRupiah(amount) + ' ke ' + selectedChannel,
+            onComplete: function () {
+              CCState.update(function (s) { s.wallet.availableBalance -= amount; s.wallet.balance -= amount; });
+              CCNav.go('wallet-withdrawal-status.html?state=completed&amount=' + amount + '&bank=' + encodeURIComponent(selectedChannel));
+            }
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'CustomerWithdrawalScreen',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Normal' },
+          { id: 'production', label: 'Live Production' },
+          { id: 'locked', label: 'Locked / Dibatasi' },
+          { id: 'empty_history', label: 'Riwayat Kosong' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [
+          { label: 'Rekening Tujuan', href: 'wallet-payout-destinations.html' },
+          { label: 'Status Penarikan', href: 'wallet-withdrawal-status.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

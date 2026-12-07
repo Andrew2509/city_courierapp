@@ -53,11 +53,11 @@ Mockup/
 scratch_*.py
 stitch_screens/
 ui_prototypes/
-scripts/
+/scripts/
 tools/
 node_modules/
 jsconfig.json
-documentation/
+/documentation/
 simulation_data/
 *.docx
 ~$*

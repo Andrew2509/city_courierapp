@@ -1,8 +1,6 @@
 import 'dart:convert';
 
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
-import 'package:city_courierapp/screens/courier/ci_word/wallet/auto_payout_status_screen.dart';
-import 'package:city_courierapp/screens/courier/ci_word/wallet/courier_earnings_overview_screen.dart';
 import 'package:city_courierapp/screens/wallet/customer_refund_screen.dart';
 import 'package:city_courierapp/screens/wallet/customer_wallet_dashboard_screen.dart';
 import 'package:city_courierapp/screens/wallet/customer_withdrawal_screen.dart';
@@ -348,85 +346,6 @@ void main() {
       expect(find.text('88800112233'), findsOneWidget);
       expect(find.text('LIVE PRODUCTION'), findsOneWidget);
       expect(find.text('Simulasikan Pembayaran Berhasil'), findsNothing);
-    });
-
-    testWidgets('CourierEarningsOverviewScreen and AutoPayoutStatusScreen render real data', (tester) async {
-      final client = MockClient((req) async {
-        if (req.url.path.endsWith('/earnings')) {
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'data': {
-                'summary': {
-                  'pending_earnings': 36000,
-                  'available_earnings': 72000,
-                  'reserved_earnings': 0,
-                  'paid_earnings': 144000,
-                  'total_gross_earnings': 280000,
-                  'total_commission_deducted': 28000,
-                  'commission_rate_percent': 10.0,
-                  'settlement_waiting_minutes': 60,
-                },
-                'items': [],
-              },
-            }),
-            200,
-          );
-        }
-        if (req.url.path.endsWith('/payouts')) {
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'data': {
-                'auto_payout_status': {
-                  'auto_payout_enabled': true,
-                  'eligible_now': true,
-                  'available_balance': 72000,
-                  'reserved_balance': 0,
-                  'min_payout_idr': 20000,
-                  'schedule_cron': '0 * * * *',
-                  'default_destination': {
-                    'id': 3,
-                    'owner_type': 'courier',
-                    'destination_type': 'bank',
-                    'channel_code': 'ID_BCA',
-                    'channel_name': 'Bank BCA',
-                    'account_number_masked': '8880****1234',
-                    'account_holder_name': 'Kurir Budi',
-                    'is_verified': true,
-                    'verification_status': 'verified',
-                    'is_default': true,
-                    'is_active': true,
-                  },
-                  'missing_requirements': [],
-                },
-                'items': [],
-              },
-            }),
-            200,
-          );
-        }
-        return http.Response('{}', 404);
-      });
-
-      final courierSvc = CourierWalletV1Service(
-        client: client,
-        baseUrl: 'https://example.test/api',
-        tokenReader: () async => 't',
-      );
-
-      await tester.pumpWidget(MaterialApp(home: CourierEarningsOverviewScreen(service: courierSvc)));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Rp 280.000'), findsOneWidget);
-      expect(find.text('Rp 36.000'), findsOneWidget);
-      expect(find.text('Rp 72.000'), findsOneWidget);
-
-      await tester.pumpWidget(MaterialApp(home: AutoPayoutStatusScreen(service: courierSvc)));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Siap Dicairkan Otomatis'), findsOneWidget);
-      expect(find.textContaining('Bank BCA (8880****1234)'), findsOneWidget);
     });
 
     testWidgets('CustomerRefundScreen loads eligible shipments and refund statuses', (tester) async {

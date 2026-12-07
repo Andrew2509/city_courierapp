@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Verifikasi OTP — Daftar Kurir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-btn--app-orange:disabled {
+      background-color: #F1F5F9;
+      color: #64748B;
+    }
+    .dk-otp-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dk-otp-box {
+      flex: 1;
+      max-width: 48px;
+      height: 52px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #191B23;
+      background: #FFFFFF;
+      border: 1px solid #E8E8E8;
+      border-radius: 10px;
+      outline: none;
+      margin-right: 6px;
+    }
+    .dk-otp-box--gap {
+      margin-right: 12px;
+    }
+    .dk-otp-box--last {
+      margin-right: 0;
+    }
+    .dk-otp-box:focus {
+      border: 1.5px solid #FA880F;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/daftar-kurir-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var rawPhone = String(st.daftarKurir.phone || '85234567881').replace(/[^0-9]/g, '').replace(/^0+/, '').replace(/^62/, '');
+      var displayPhone = '+62' + rawPhone;
+      var otp = ['1', '2', '3', '4', '5', '6'];
+      var sec = 60;
+      var viewState = CCState.getQueryParam('state') || 'normal';
+
+      function fmtTimer(s) {
+        var mins = String(Math.floor(s / 60)).padStart(2, '0');
+        var secs = String(s % 60).padStart(2, '0');
+        return '(' + mins + ':' + secs + ')';
+      }
+
+      function syncVerifyBtn() {
+        var btn = document.getElementById('btnVerif');
+        if (!btn) return;
+        var filled = otp.every(function (d) { return d.length === 1; });
+        btn.disabled = !filled || viewState === 'loading';
+      }
+
+      function render() {
+        var filled = otp.every(function (d) { return d.length === 1; });
+        var canResend = sec === 0;
+
+        root.innerHTML =
+          CCDaftarKurirUI.renderHeader({ title: 'Verifikasi', backHref: 'daftar-kurir-nomor-hp.html', currentStep: 1, totalSteps: 4 }) +
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:16px 16px 20px;text-align:center;">' +
+            '<h1 style="margin:0;font-size:24px;font-weight:700;color:#191B23;line-height:1.25;">Masukkan Kode OTP</h1>' +
+            '<p style="margin:8px 0 28px;font-size:14px;color:#475569;line-height:1.5;">Kode verifikasi telah dikirimkan melalui WhatsApp ke<br><strong style="font-weight:700;color:#191B23;">' + displayPhone + '</strong></p>' +
+
+            '<div class="dk-otp-row">' +
+              otp.map(function (d, i) {
+                var cls = 'dk-otp-box' + (i === 2 ? ' dk-otp-box--gap' : '') + (i === 5 ? ' dk-otp-box--last' : '');
+                return '<input data-otp-idx="' + i + '" class="' + cls + '" maxlength="1" inputmode="numeric" value="' + d + '" />';
+              }).join('') +
+            '</div>' +
+
+            '<div style="margin-top:28px;text-align:center;font-size:14px;color:#475569;line-height:1.4;">' +
+              'Belum menerima kode? ' +
+              '<button type="button" id="btnResend" style="font-size:14px;font-weight:600;color:' + (canResend ? '#FA880F' : '#475569') + ';cursor:' + (canResend ? 'pointer' : 'default') + ';">' +
+                'Kirim ulang kode <span id="otpCd">' + fmtTimer(sec) + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          CCDaftarKurirUI.renderBottomCta(viewState === 'loading' ? 'Memverifikasi...' : 'Verifikasi', { id: 'btnVerif', disabled: !filled || viewState === 'loading' });
+
+        root.querySelectorAll('[data-otp-idx]').forEach(function (inp) {
+          inp.addEventListener('input', function (e) {
+            var idx = Number(inp.getAttribute('data-otp-idx'));
+            var val = e.target.value.replace(/[^0-9]/g, '').slice(0, 1);
+            e.target.value = val;
+            otp[idx] = val;
+            if (val && idx < 5) {
+              var next = root.querySelector('[data-otp-idx="' + (idx + 1) + '"]');
+              if (next) next.focus();
+            } else if (!val && idx > 0) {
+              var prev = root.querySelector('[data-otp-idx="' + (idx - 1) + '"]');
+              if (prev) prev.focus();
+            }
+            syncVerifyBtn();
+          });
+        });
+
+        document.getElementById('btnResend').addEventListener('click', function () {
+          if (sec > 0) return;
+          sec = 60;
+          CCToast.show('Kode verifikasi telah dikirim ulang ke WhatsApp.', 'dark');
+          render();
+        });
+
+        document.getElementById('btnVerif').addEventListener('click', function () {
+          if (viewState === 'error') {
+            CCToast.show('Kode OTP salah.', 'dark');
+            otp = ['', '', '', '', '', ''];
+            render();
+            var first = root.querySelector('[data-otp-idx="0"]');
+            if (first) first.focus();
+            return;
+          }
+          CCToast.show('[Demo UI] Nomor HP terverifikasi.', 'success');
+          CCNav.go('daftar-kurir-pilih-area.html');
+        });
+      }
+
+      render();
+      setInterval(function () {
+        if (sec > 0) {
+          sec--;
+          var cd = document.getElementById('otpCd');
+          if (cd) cd.textContent = fmtTimer(sec);
+          if (sec === 0) {
+            var btnR = document.getElementById('btnResend');
+            if (btnR) { btnR.style.color = '#FA880F'; btnR.style.cursor = 'pointer'; }
+          }
+        }
+      }, 1000);
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'VerifikasiOtpScreen (Step 1/4)',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Normal (Terisi)' },
+          { id: 'empty', label: 'Kosong (Disabled)' },
+          { id: 'loading', label: 'Loading Verifikasi' },
+          { id: 'error', label: 'Simulasi OTP Salah' }
+        ],
+        onStateChange: function (next) {
+          viewState = next;
+          if (next === 'empty') otp = ['', '', '', '', '', ''];
+          else otp = ['1', '2', '3', '4', '5', '6'];
+          render();
+        },
+        links: [{ label: 'Step 2: Pilih Area', href: 'daftar-kurir-pilih-area.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

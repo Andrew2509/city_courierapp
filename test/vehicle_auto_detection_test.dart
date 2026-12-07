@@ -348,11 +348,11 @@ void main() {
       // Volumetrik: (30 * 30 * 30) / 6000 = 4.5 kg
       // Berat Pengiriman: MAX(8, 4.5) = 8 kg
       // Kendaraan awal: Motor
-      expect(find.text('PERHITUNGAN BERAT PENGIRIMAN'), findsOneWidget);
+      expect(find.text('Perhitungan Berat Pengiriman'), findsOneWidget);
       expect(find.text('Aktual Lebih Besar'), findsOneWidget);
       expect(find.text('8 kg'), findsAtLeastNWidgets(2)); // Berat Aktual & Berat Pengiriman
       expect(find.text('4.5 kg'), findsOneWidget); // Berat Volumetrik
-      expect(find.text(VehicleCapacityConfig.messageMotorRecommended), findsOneWidget);
+      expect(find.text('Sesuai dengan ukuran dan berat barang Anda.'), findsOneWidget);
 
       // Ubah Panjang dari 30 cm menjadi 60 cm
       // dan Lebar menjadi 40 cm
@@ -391,7 +391,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tidak ada error, perhitungan aman menampilkan '0 kg'
-      expect(find.text('PERHITUNGAN BERAT PENGIRIMAN'), findsOneWidget);
+      expect(find.text('Perhitungan Berat Pengiriman'), findsOneWidget);
       expect(find.text('0 kg'), findsWidgets);
     });
 
@@ -415,7 +415,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('PERHITUNGAN BERAT PENGIRIMAN'), findsOneWidget);
+      expect(find.text('Perhitungan Berat Pengiriman'), findsOneWidget);
       expect(find.text('Volumetrik Lebih Besar'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

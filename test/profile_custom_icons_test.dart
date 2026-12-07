@@ -4,7 +4,6 @@ import 'package:city_courierapp/screens/widgets/landing/landing_widgets.dart';
 import 'package:city_courierapp/screens/widgets/landing/welcome_view.dart';
 import 'package:city_courierapp/screens/widgets/profile/clear_cache_dialog.dart';
 import 'package:city_courierapp/screens/widgets/profile/profile_header.dart';
-import 'package:city_courierapp/screens/widgets/profile/profile_invite_banner.dart';
 import 'package:city_courierapp/screens/widgets/profile/profile_logout_button.dart';
 import 'package:city_courierapp/screens/widgets/profile/profile_navigation_grid.dart';
 import 'package:city_courierapp/screens/widgets/profile/profile_settings_list.dart';
@@ -67,7 +66,6 @@ void main() {
                   borderColor: Color(0xFFE5E7EB),
                   cacheSizeLabel: '12 MB',
                 ),
-                const ProfileInviteBanner(primaryColor: Color(0xFFEC5B13)),
                 const ProfileLogoutButton(surfaceColor: Colors.white),
               ],
             ),

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Status Penarikan DANA — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .sp-card {
+      width: 100%;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E8E8E8;
+      padding: 24px;
+      text-align: center;
+    }
+    .sp-detail-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .sp-detail-row + .sp-detail-row {
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || 100000;
+      var dest = CCState.getQueryParam('dest') || '0852••••7881';
+      var viewState = CCState.getQueryParam('state') || 'success'; // processing | success | failed
+      var checking = false;
+
+      function render() {
+        var amtText = 'Rp' + CCFormat.formatRupiahDigits(amount);
+        var cardHtml = '';
+
+        if (viewState === 'processing') {
+          cardHtml =
+            '<div style="flex:1;display:flex;align-items:center;justify-content:center;">' +
+              '<div class="sp-card">' +
+                '<div class="cc-spin" style="width:56px;height:56px;margin:0 auto;border:3px solid rgba(250,136,15,0.2);border-top-color:#FA880F;border-radius:50%;"></div>' +
+                '<div style="font-size:22px;font-weight:600;color:#191B23;margin-top:24px;">Penarikan Diproses</div>' +
+                '<div style="font-size:28px;font-weight:700;color:#EC5B13;letter-spacing:-0.5px;margin-top:12px;">' + amtText + '</div>' +
+                '<div style="font-size:14px;color:#64748B;line-height:1.5;margin-top:12px;">Dana sedang diproses ke<br/>akun DANA Anda.</div>' +
+                '<div style="display:inline-block;padding:6px 12px;border-radius:8px;background:#FEF3C7;color:#D97706;font-size:12px;font-weight:600;margin-top:16px;">Status: Memproses</div>' +
+                '<button type="button" id="btnSync" style="margin-top:16px;width:100%;padding:12px;border-radius:10px;border:1px solid #E8E8E8;background:#FFFFFF;color:#FA880F;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;"' + (checking ? ' disabled' : '') + '>' +
+                  (checking
+                    ? '<span class="cc-spinner cc-spinner--sm" style="width:14px;height:14px;"></span>'
+                    : '<span class="material-icons-round" style="font-size:16px;">sync</span>') +
+                  '<span>' + (checking ? 'Memeriksa...' : 'Perbarui Status') + '</span>' +
+                '</button>' +
+              '</div>' +
+            '</div>';
+        } else if (viewState === 'failed') {
+          cardHtml =
+            '<div style="flex:1;display:flex;align-items:center;justify-content:center;">' +
+              '<div class="sp-card">' +
+                '<div style="width:64px;height:64px;margin:0 auto;border-radius:50%;background:#FEF2F2;display:flex;align-items:center;justify-content:center;">' +
+                  '<span class="material-icons-round" style="font-size:36px;color:#EF4444;">error_outline</span>' +
+                '</div>' +
+                '<div style="font-size:22px;font-weight:600;color:#191B23;margin-top:24px;">Penarikan Gagal</div>' +
+                '<div style="font-size:14px;color:#64748B;line-height:1.5;margin-top:12px;">' + amtText + ' belum berhasil<br/>dikirim ke DANA.</div>' +
+                '<div style="font-size:12px;font-weight:500;color:#94A3B8;line-height:1.4;margin-top:8px;">Alasan: Akun DANA penerima sedang dibatasi.<br/>Dana dikembalikan ke saldo Anda.</div>' +
+              '</div>' +
+            '</div>';
+        } else {
+          cardHtml =
+            '<div style="flex:1;">' +
+              '<div class="sp-card">' +
+                '<div style="width:64px;height:64px;margin:0 auto;border-radius:50%;background:#ECFDF5;border:2px solid #FFFFFF;box-shadow:0 8px 20px rgba(16,185,129,0.2);display:flex;align-items:center;justify-content:center;">' +
+                  '<span class="material-icons-round" style="font-size:36px;color:#10B981;">check_circle</span>' +
+                '</div>' +
+                '<div style="font-size:22px;font-weight:600;color:#191B23;margin-top:20px;">✓ Penarikan Berhasil</div>' +
+                '<div style="font-size:28px;font-weight:700;color:#004AC6;letter-spacing:-0.5px;margin-top:12px;">' + amtText + '</div>' +
+                '<div style="font-size:14px;color:#64748B;line-height:1.5;margin-top:8px;">Telah dikirim ke<br/>DANA ' + dest + '</div>' +
+                '<div style="height:1px;border-top:1px dashed #E8E8E8;margin:24px 0;"></div>' +
+                '<div class="sp-detail-row"><span style="color:#64748B;">ID Transaksi</span><span style="font-weight:600;color:#191B23;">WD-DANA-7712</span></div>' +
+                '<div class="sp-detail-row"><span style="color:#64748B;">Reference DANA</span><span style="font-weight:600;color:#191B23;">REF-9841203</span></div>' +
+                '<div class="sp-detail-row"><span style="color:#64748B;">Tanggal</span><span style="font-weight:600;color:#191B23;">09 Apr 2026</span></div>' +
+              '</div>' +
+            '</div>';
+        }
+
+        root.innerHTML =
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:16px;display:flex;flex-direction:column;">' +
+            '<div style="height:40px;flex-shrink:0;"></div>' +
+            cardHtml +
+            '<button type="button" id="btnBackHome" style="width:100%;margin-top:16px;margin-bottom:16px;padding:16px;border:none;border-radius:12px;background:#FA880F;color:#FFFFFF;font-size:14px;font-weight:700;letter-spacing:0.5px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;flex-shrink:0;">' +
+              '<span class="material-icons-round" style="font-size:18px;">account_balance_wallet</span>' +
+              '<span>KEMBALI KE DOMPET</span>' +
+            '</button>' +
+          '</div>';
+
+        var syncBtn = document.getElementById('btnSync');
+        if (syncBtn) {
+          syncBtn.addEventListener('click', function () {
+            checking = true;
+            render();
+            setTimeout(function () {
+              checking = false;
+              viewState = 'success';
+              render();
+              CCToast.show('Status diperbarui: Berhasil', 'success');
+            }, 500);
+          });
+        }
+        document.getElementById('btnBackHome').addEventListener('click', function () {
+          CCNav.replace('courier-dompet.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'StatusPenarikanScreen (DANA)',
+        currentState: viewState,
+        states: [
+          { id: 'success', label: 'Berhasil' },
+          { id: 'processing', label: 'Memproses' },
+          { id: 'failed', label: 'Gagal' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Dompet Saya', href: 'courier-dompet.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

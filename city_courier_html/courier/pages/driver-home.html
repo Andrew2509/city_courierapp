@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beranda Kurir — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .dh-scroll {
+      background: #FAFAFA;
+      padding-bottom: 100px;
+    }
+    .dh-header {
+      padding: 24px 20px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .dh-hero {
+      margin: 10px 20px;
+      height: 160px;
+      border-radius: 20px;
+      background-image: url('../../assets/images/bg2.png'), linear-gradient(135deg, #FF832B 0%, #FF5A00 100%);
+      background-size: cover;
+      background-position: center;
+      box-shadow: 0 10px 20px rgba(255, 90, 0, 0.20);
+      position: relative;
+      overflow: hidden;
+    }
+    .dh-hero-img {
+      position: absolute;
+      right: 10px;
+      bottom: -5px;
+      height: 100px;
+      width: auto;
+      object-fit: contain;
+      pointer-events: none;
+    }
+    .dh-hero-content {
+      padding: 24px;
+      position: relative;
+      z-index: 2;
+      max-width: calc(100% - 92px);
+    }
+    .dh-status-switch {
+      position: absolute;
+      right: 24px;
+      top: 24px;
+      width: 64px;
+      height: 32px;
+      border-radius: 20px;
+      padding: 3px;
+      z-index: 3;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: background-color 0.25s ease;
+    }
+    .dh-status-knob {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.20);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .dh-summary-card {
+      margin: 10px 20px;
+      padding: 20px;
+      background: #FFFFFF;
+      border-radius: 20px;
+      border: 1px solid #F1F5F9;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+    }
+    .dh-order-card {
+      margin-bottom: 16px;
+      padding: 20px;
+      background: #FFFFFF;
+      border-radius: 24px;
+      border: 1px solid #F1F5F9;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+    }
+    .dh-route-grid {
+      display: grid;
+      grid-template-columns: 3fr auto 2fr;
+      align-items: stretch;
+    }
+    .dh-v-dotted-divider {
+      width: 1px;
+      margin: 0 12px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        #E2E8F0 0px,
+        #E2E8F0 3px,
+        transparent 3px,
+        transparent 6px
+      );
+    }
+    .dh-v-dotted-line {
+      width: 1.5px;
+      height: 30px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        #CBD5E1 0px,
+        #CBD5E1 3px,
+        transparent 3px,
+        transparent 6px
+      );
+    }
+    .dh-h-dotted-line {
+      flex: 1;
+      height: 1.5px;
+      margin: 10px 0;
+      background-image: repeating-linear-gradient(
+        to right,
+        #E2E8F0 0px,
+        #E2E8F0 3px,
+        transparent 3px,
+        transparent 6px
+      );
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--courier" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/driver-bottom-nav.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var viewState = CCState.getQueryParam('state') || 'online'; // online | offline | busy | busy_notice | empty
+
+      var PENDING_TASKS = [
+        {
+          id: 'REQ-1088',
+          resi: 'CC-20260409-1088',
+          sender_name: 'Toko Elektronik Surabaya',
+          pickup_address: 'Jl. Manyar Kertoarjo No. 12\nSurabaya, Jawa Timur',
+          receiver_name: 'Budi Santoso',
+          dropoff_address: 'Jl. Ahmad Yani No. 210\nSurabaya, Jawa Timur',
+          distance_km: '2.4 km',
+          estimasi: '20 - 30 mnt',
+          price: 16500,
+          payment_method: 'COD',
+          scheduled_pickup: false,
+          vehicle: 'motor'
+        },
+        {
+          id: 'REQ-1091',
+          resi: 'CC-20260409-1091',
+          sender_name: 'Gudang Fashion Genteng',
+          pickup_address: 'Jl. Pemuda No. 33, Genteng\nSurabaya, Jawa Timur',
+          receiver_name: 'Siti Aminah',
+          dropoff_address: 'Jl. Rungkut Industri III\nSurabaya, Jawa Timur',
+          distance_km: '2.4 km',
+          estimasi: '10:00 AM',
+          schedule_day: 'Hari Ini',
+          price: 22000,
+          payment_method: 'TUNAI',
+          scheduled_pickup: true,
+          vehicle: 'motor'
+        }
+      ];
+
+      function renderRouteColumn(senderName, pickupAddr, receiverName, dropoffAddr) {
+        return (
+          '<div style="min-width:0;">' +
+            '<div style="display:flex;align-items:flex-start;">' +
+              '<div style="margin-top:2px;width:16px;height:16px;border-radius:4px;background:#FF5A00;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                '<span class="material-icons-round" style="font-size:10px;color:#FFFFFF;">inventory_2</span>' +
+              '</div>' +
+              '<div style="width:12px;flex-shrink:0;"></div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13px;font-weight:800;color:#1A1A1A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + senderName + '</div>' +
+                '<div style="font-size:11px;font-weight:500;color:#64748B;line-height:1.3;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + pickupAddr.replace(/\n/g, '<br/>') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;">' +
+              '<div style="width:16px;height:30px;display:flex;justify-content:center;flex-shrink:0;"><div class="dh-v-dotted-line"></div></div>' +
+              '<div style="width:12px;flex-shrink:0;"></div>' +
+              '<div class="dh-h-dotted-line"></div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:flex-start;">' +
+              '<span class="material-icons-round" style="font-size:18px;color:#22C55E;margin-top:2px;flex-shrink:0;">location_on</span>' +
+              '<div style="width:10px;flex-shrink:0;"></div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13px;font-weight:800;color:#1A1A1A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + receiverName + '</div>' +
+                '<div style="font-size:11px;font-weight:500;color:#64748B;line-height:1.3;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + dropoffAddr.replace(/\n/g, '<br/>') + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderActiveOrderCard(st) {
+        var ao = st.activeOrder || {};
+        var isAssigned = (ao.status_raw || '') === 'assigned';
+        var isScheduled = !!ao.scheduled_pickup;
+        var pillBg = (isAssigned && isScheduled) ? '#FFF0E6' : '#E9F9F0';
+        var pillFg = (isAssigned && isScheduled) ? '#FF5A00' : '#22C55E';
+        var pillTxt = (isAssigned && isScheduled) ? 'Pickup Terjadwal • Motor' : 'Sedang Berjalan';
+        var resi = ao.resi || 'CC261204A324';
+
+        return (
+          '<div class="dh-order-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+              '<span style="padding:6px 12px;border-radius:20px;background:' + pillBg + ';color:' + pillFg + ';font-size:12px;font-weight:800;">' + pillTxt + '</span>' +
+              '<span style="padding:4px 10px;border-radius:12px;background:rgba(33,150,243,0.10);color:#2196F3;font-size:11px;font-weight:800;">' + resi + '</span>' +
+            '</div>' +
+            '<div class="dh-route-grid">' +
+              renderRouteColumn(
+                ao.sender_name || 'Andrew',
+                ao.sender_address || 'Real Estate Wisma Waru Indah, Wedoro, Waru, Sidoarjo',
+                ao.recipient_name || 'Fajar',
+                ao.destination || 'Jl. Semolowaru No. 45, Sukolilo, Surabaya'
+              ) +
+              '<div class="dh-v-dotted-divider"></div>' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:10px;font-weight:500;color:#64748B;">Status</div>' +
+                '<div style="font-size:11px;font-weight:800;color:#1A1A1A;margin-top:2px;">' + String(ao.status_raw || 'PICKING_UP').toUpperCase() + '</div>' +
+                '<div style="font-size:10px;font-weight:500;color:#64748B;margin-top:12px;">' + (isScheduled ? 'Jadwal Pickup' : 'Customer') + '</div>' +
+                '<div style="font-size:11px;font-weight:800;color:#FF5A00;margin-top:2px;line-height:1.3;">' + (ao.recipient_name || 'Fajar') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">' +
+              '<button type="button" id="btnFlowActive" style="padding:14px 0;border-radius:14px;border:1.5px solid #FF5A00;background:#FFFFFF;color:#FF5A00;font-size:13px;font-weight:700;cursor:pointer;">Detail</button>' +
+              '<button type="button" id="btnNavActive" style="padding:14px 0;border-radius:14px;border:none;background:#FF5A00;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer;">Navigasi</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderPendingCard(t) {
+        var badgeTxt = t.scheduled_pickup ? 'Terjadwal • Motor' : 'Baru';
+        return (
+          '<div class="dh-order-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+              '<span style="padding:6px 12px;border-radius:20px;background:#FFF0E6;color:#FF5A00;font-size:12px;font-weight:800;">' + badgeTxt + '</span>' +
+              '<div style="display:inline-flex;align-items:center;gap:4px;">' +
+                '<span style="font-size:12px;font-weight:800;color:#FF5A00;">' + t.distance_km + '</span>' +
+                '<span class="material-icons-round" style="font-size:16px;color:#FF5A00;">location_on</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="dh-route-grid">' +
+              renderRouteColumn(t.sender_name, t.pickup_address, t.receiver_name, t.dropoff_address) +
+              '<div class="dh-v-dotted-divider"></div>' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:10px;font-weight:500;color:#64748B;">' + (t.scheduled_pickup ? 'Jadwal Pickup' : 'Estimasi') + '</div>' +
+                '<div style="font-size:12px;font-weight:800;color:#1A1A1A;line-height:1.3;margin-top:2px;">' + (t.scheduled_pickup ? (t.schedule_day + '<br/>' + t.estimasi) : t.estimasi) + '</div>' +
+                '<div style="font-size:10px;font-weight:500;color:#64748B;margin-top:12px;">Harga</div>' +
+                '<div style="font-size:13px;font-weight:800;color:#22C55E;margin-top:2px;">' + CCFormat.formatRupiah(t.price) + '</div>' +
+                '<span style="display:inline-block;margin-top:8px;padding:4px 10px;border-radius:6px;background:#F1F5F9;font-size:10px;font-weight:800;color:#334155;">' + t.payment_method + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">' +
+              '<button type="button" data-detail="' + t.resi + '" style="padding:14px 0;border-radius:14px;border:1.5px solid #FF5A00;background:#FFFFFF;color:#FF5A00;font-size:13px;font-weight:700;cursor:pointer;">Lihat Detail</button>' +
+              '<button type="button" data-accept="' + t.resi + '" style="padding:14px 0;border-radius:14px;border:none;background:#FF5A00;color:#FFFFFF;font-size:13px;font-weight:700;cursor:pointer;">Terima</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function renderOfflineCard() {
+        return (
+          '<div style="padding:24px;background:#FFFFFF;border-radius:20px;border:1px solid #E2E8F0;box-shadow:0 4px 15px rgba(0,0,0,0.02);text-align:center;">' +
+            '<div style="width:64px;height:64px;border-radius:50%;background:#F1F5F9;display:inline-flex;align-items:center;justify-content:center;color:#64748B;">' +
+              '<span class="material-icons-round" style="font-size:32px;">power_settings_new</span>' +
+            '</div>' +
+            '<div style="font-size:14px;font-weight:800;color:#1A1A1A;margin-top:16px;">Courier sedang Offline</div>' +
+            '<div style="font-size:12px;font-weight:500;color:#64748B;line-height:1.4;margin-top:6px;">Anda sedang tidak menerima penawaran pesanan baru. Aktifkan mode Online untuk mulai menerima pesanan.</div>' +
+            '<button type="button" id="btnGoOnline" style="margin-top:20px;width:100%;padding:14px;border-radius:12px;border:none;background:#FF5A00;color:#FFFFFF;font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">' +
+              '<span class="material-icons-round" style="font-size:18px;">flash_on</span>Aktifkan Mode Online' +
+            '</button>' +
+          '</div>'
+        );
+      }
+
+      function renderBusyNoticeCard() {
+        return (
+          '<div style="padding:24px;background:#FFFFFF;border-radius:20px;border:1px solid #FDE68A;text-align:center;">' +
+            '<div style="width:56px;height:56px;border-radius:50%;background:#FEF3C7;display:inline-flex;align-items:center;justify-content:center;color:#FF5A00;">' +
+              '<span class="material-icons-round" style="font-size:28px;">local_shipping</span>' +
+            '</div>' +
+            '<div style="font-size:14px;font-weight:800;color:#1A1A1A;margin-top:14px;">Sedang Mengantar Pesanan</div>' +
+            '<div style="font-size:12px;font-weight:500;color:#64748B;line-height:1.4;margin-top:6px;">Penawaran pesanan baru disembunyikan hingga pesanan aktif Anda selesai atau dibatalkan.</div>' +
+            '<button type="button" id="btnReloadBusy" style="margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1.5px solid #FF5A00;background:#FFFFFF;color:#FF5A00;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">' +
+              '<span class="material-icons-round" style="font-size:18px;">refresh</span>Muat Ulang Status' +
+            '</button>' +
+          '</div>'
+        );
+      }
+
+      function renderEmptyCard() {
+        return (
+          '<div style="padding:24px;background:#FFFFFF;border-radius:20px;border:1px solid #F1F5F9;box-shadow:0 4px 15px rgba(0,0,0,0.02);text-align:center;">' +
+            '<div style="height:120px;position:relative;display:flex;align-items:center;justify-content:center;">' +
+              '<svg viewBox="0 0 300 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">' +
+                '<path d="M 10 50 Q 75 20 150 50 Q 225 80 290 50" fill="none" stroke="#F1F5F9" stroke-width="2" stroke-dasharray="4 4"/>' +
+              '</svg>' +
+              '<img src="../../assets/images/Box.png" alt="Box" style="height:90px;width:auto;object-fit:contain;position:relative;z-index:1;" onerror="this.style.display=\'none\'" />' +
+            '</div>' +
+            '<div style="font-size:14px;font-weight:800;color:#1A1A1A;margin-top:16px;">Belum ada pesanan baru</div>' +
+            '<div style="font-size:12px;font-weight:500;color:#64748B;margin-top:6px;">Jika ada pesanan masuk, akan muncul di sini.</div>' +
+            '<button type="button" id="btnEmptyRefresh" style="margin-top:24px;width:100%;padding:14px;border-radius:12px;border:none;background:#FF5A00;color:#FFFFFF;font-size:14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">' +
+              '<span class="material-icons-round" style="font-size:18px;">refresh</span>Refresh' +
+            '</button>' +
+          '</div>'
+        );
+      }
+
+      function render() {
+        var st = CCState.load();
+        var cs = st.courier || {};
+        var isBusy = viewState === 'busy' || viewState === 'busy_notice';
+        var isOffline = viewState === 'offline';
+        var isOnline = !isBusy && !isOffline;
+
+        var bannerTitle = isBusy ? 'Sedang Mengantar' : (isOnline ? 'Anda Online' : 'Anda Offline');
+        var bannerSubtitle = isBusy
+          ? 'Sedang mengerjakan pesanan aktif'
+          : (isOnline ? 'Siap Menerima Order' : 'Tidak Menerima Pesanan');
+        var dotColor = isBusy ? '#FACC15' : (isOnline ? '#22C55E' : '#9E9E9E');
+        var trackBg = isBusy ? 'rgba(255, 178, 122, 0.85)' : '#FFA366';
+        var knobShift = (isOnline || isBusy) ? 'translateX(32px)' : 'translateX(0px)';
+
+        var sectionTitle = isBusy
+          ? 'Pesanan Sedang Dikerjakan'
+          : (isOffline ? 'Status Ketersediaan' : 'Terima Pesanan');
+
+        var ordersHtml = '';
+        if (viewState === 'busy') {
+          ordersHtml = renderActiveOrderCard(st);
+        } else if (viewState === 'busy_notice') {
+          ordersHtml = renderBusyNoticeCard();
+        } else if (isOffline) {
+          ordersHtml = renderOfflineCard();
+        } else if (viewState === 'empty') {
+          ordersHtml = renderEmptyCard();
+        } else {
+          ordersHtml = PENDING_TASKS.map(renderPendingCard).join('');
+        }
+
+        root.innerHTML =
+          '<div class="cc-scroll dh-scroll">' +
+            '<header class="dh-header">' +
+              '<div style="min-width:0;">' +
+                '<div style="display:flex;align-items:center;gap:2px;">' +
+                  '<span style="font-size:18px;font-weight:800;color:#1A1A1A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Halo, ' + (cs.name || 'Kurir') + '</span>' +
+                  '<span style="font-size:18px;flex-shrink:0;"> 👋</span>' +
+                '</div>' +
+                '<div style="font-size:12px;font-weight:500;color:#64748B;margin-top:2px;">Semangat deliveri hari ini!</div>' +
+              '</div>' +
+            '</header>' +
+
+            '<section class="dh-hero">' +
+              '<img class="dh-hero-img" src="../../assets/images/Kurir1.png" alt="Kurir City Courier" />' +
+              '<div class="dh-hero-content">' +
+                '<div style="font-size:18px;font-weight:800;color:#FFFFFF;">' + bannerTitle + '</div>' +
+                '<div style="display:flex;align-items:center;gap:6px;margin-top:6px;">' +
+                  '<span style="width:8px;height:8px;border-radius:50%;background:' + dotColor + ';flex-shrink:0;"></span>' +
+                  '<span style="font-size:11px;font-weight:600;color:#FFFFFF;">' + bannerSubtitle + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<button type="button" id="btnCourierToggle" class="dh-status-switch" data-testid="courier_status_toggle" aria-label="Ubah status kurir" style="background:' + trackBg + ';">' +
+                '<span class="dh-status-knob" style="transform:' + knobShift + ';">' +
+                  (isBusy ? '<span class="material-icons-round" style="font-size:14px;color:#FF5A00;">local_shipping</span>' : '') +
+                '</span>' +
+              '</button>' +
+            '</section>' +
+
+            '<section class="dh-summary-card">' +
+              '<div style="font-size:14px;font-weight:800;color:#1A1A1A;margin-bottom:20px;">Ringkasan Hari Ini</div>' +
+              '<div style="display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:start;">' +
+                '<div>' +
+                  '<div style="width:36px;height:36px;border-radius:10px;background:#FFF0E6;color:#FF5A00;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span class="material-icons-round" style="font-size:18px;">inventory_2</span></div>' +
+                  '<div style="font-size:16px;font-weight:800;color:#1A1A1A;">' + (cs.todayCompleted || 7) + '</div>' +
+                  '<div style="font-size:10px;font-weight:500;color:#64748B;line-height:1.4;margin-top:2px;">Shipment<br/>Selesai</div>' +
+                '</div>' +
+                '<div style="width:1px;height:40px;background:#F1F5F9;margin:0 6px;"></div>' +
+                '<div style="padding-left:4px;">' +
+                  '<div style="width:36px;height:36px;border-radius:10px;background:#E9F9F0;color:#22C55E;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span class="material-icons-round" style="font-size:18px;">directions_car</span></div>' +
+                  '<div style="font-size:16px;font-weight:800;color:#1A1A1A;">' + (isBusy ? '1' : '0') + '</div>' +
+                  '<div style="font-size:10px;font-weight:500;color:#64748B;line-height:1.4;margin-top:2px;">Shipment<br/>Berjalan</div>' +
+                '</div>' +
+                '<div style="width:1px;height:40px;background:#F1F5F9;margin:0 6px;"></div>' +
+                '<div style="padding-left:4px;">' +
+                  '<div style="width:36px;height:36px;border-radius:10px;background:#FFF0E6;color:#FF5A00;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span class="material-icons-round" style="font-size:18px;">account_balance_wallet</span></div>' +
+                  '<div style="font-size:14.5px;font-weight:800;color:#1A1A1A;white-space:nowrap;">' + CCFormat.formatRupiah(cs.todayEarnings || 118500) + '</div>' +
+                  '<div style="font-size:10px;font-weight:500;color:#64748B;line-height:1.4;margin-top:2px;">Total<br/>Pendapatan</div>' +
+                '</div>' +
+              '</div>' +
+            '</section>' +
+
+            '<section style="padding:10px 20px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+                '<div style="font-size:14px;font-weight:800;color:#1A1A1A;">' + sectionTitle + '</div>' +
+                '<a href="driver-shipment.html" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#FF5A00;text-decoration:none;">' +
+                  '<span>Lihat Semua</span>' +
+                  '<span class="material-icons-round" style="font-size:16px;color:#FF5A00;">chevron_right</span>' +
+                '</a>' +
+              '</div>' +
+              ordersHtml +
+            '</section>' +
+          '</div>' +
+
+          CCDriverNav.render(0);
+
+        CCDriverNav.bind(root, 0);
+
+        function toggleOnline() {
+          if (isBusy) {
+            CCToast.show('Status Sedang Mengantar tetap berlaku hingga pesanan aktif selesai.', 'warning');
+            return;
+          }
+          viewState = isOffline ? 'online' : 'offline';
+          CCToast.show(viewState === 'online' ? 'Status Anda sekarang Online' : 'Status Anda sekarang Offline', 'dark');
+          render();
+        }
+
+        document.getElementById('btnCourierToggle').addEventListener('click', toggleOnline);
+        var btnGoOnline = document.getElementById('btnGoOnline');
+        if (btnGoOnline) btnGoOnline.addEventListener('click', toggleOnline);
+
+        var btnReloadBusy = document.getElementById('btnReloadBusy');
+        if (btnReloadBusy) btnReloadBusy.addEventListener('click', function () {
+          CCToast.show('[Demo UI] Memeriksa status pesanan aktif...', 'dark');
+        });
+        var btnEmptyRefresh = document.getElementById('btnEmptyRefresh');
+        if (btnEmptyRefresh) btnEmptyRefresh.addEventListener('click', function () {
+          viewState = 'online';
+          CCToast.show('[Demo UI] Memuat pesanan baru...', 'dark');
+          render();
+        });
+
+        var bn = document.getElementById('btnNavActive');
+        if (bn) bn.addEventListener('click', function () { CCNav.go('driver-navigation.html'); });
+        var bf = document.getElementById('btnFlowActive');
+        if (bf) bf.addEventListener('click', function () { CCNav.go('driver-delivery-flow.html'); });
+
+        root.querySelectorAll('[data-detail]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            CCNav.go('driver-detail-shipment.html?resi=' + encodeURIComponent(el.getAttribute('data-detail')));
+          });
+        });
+        root.querySelectorAll('[data-accept]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            viewState = 'busy';
+            CCToast.show('Pesanan berhasil diterima!', 'success');
+            render();
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverHomeScreen',
+        currentState: viewState,
+        states: [
+          { id: 'online', label: 'Online (Order Baru)' },
+          { id: 'busy', label: 'Sedang Mengantar' },
+          { id: 'busy_notice', label: 'Busy (Notice)' },
+          { id: 'offline', label: 'Offline' },
+          { id: 'empty', label: 'Kosong' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [
+          { label: 'Manajemen Shipment', href: 'driver-shipment.html' },
+          { label: 'Delivery Flow', href: 'driver-delivery-flow.html' },
+          { label: 'Customer Home', href: '../../customer/pages/home.html' }
+        ]
+      });
+
+      /* Keep demo popup trigger strictly inside desktop Dev Rail (outside 390px viewport) */
+      var devRail = document.querySelector('.cc-dev-rail');
+      if (devRail) {
+        var devAction = document.createElement('div');
+        devAction.className = 'cc-dev-only';
+        devAction.innerHTML =
+          '<button type="button" id="btnSimulateReq" class="cc-dev-btn" style="width:100%;border-color:#EA580C;color:#FDBA74;">+ Simulasi Order Popup</button>';
+        devRail.insertBefore(devAction, devRail.querySelector('.cc-dev-note'));
+        devAction.querySelector('#btnSimulateReq').addEventListener('click', function () {
+          CCDriverNav.showIncomingRequest({
+            customerName: 'Andrew Kusuma',
+            address: 'Jl. Dharmawangsa No. 45, Gubeng, Surabaya',
+            distanceKm: '2.4',
+            estimatedMinutes: '10'
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

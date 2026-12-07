@@ -9,10 +9,8 @@ import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'package:city_courierapp/controllers/navigation_controller.dart';
 import 'package:city_courierapp/models/shipping/route_model.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_at_delivery_screen.dart';
-import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_delivery_confirmation_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_delivery_flow_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_navigation_screen.dart';
-import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_start_pickup_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/shipment/driver_detail_shipment_screen.dart';
 import 'package:city_courierapp/services/courier/courier_contact_helper.dart';
 import 'package:city_courierapp/services/maps/traffic_service.dart';
@@ -529,7 +527,7 @@ void main() {
     );
 
     testWidgets(
-      'DriverAtDeliveryScreen dan DriverDeliveryConfirmationScreen hanya menampilkan tombol WA penerima tanpa telepon',
+      'DriverAtDeliveryScreen hanya menampilkan tombol WA penerima tanpa telepon',
       (tester) async {
         tester.view.physicalSize = const Size(1080, 2400);
         tester.view.devicePixelRatio = 2.0;
@@ -543,48 +541,6 @@ void main() {
         await tester.pump();
         expect(find.byKey(const Key('at_delivery_wa_button')), findsOneWidget);
         expect(find.byIcon(Icons.phone), findsNothing);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(milliseconds: 300));
-
-        await tester.pumpWidget(
-          MaterialApp(home: DriverDeliveryConfirmationScreen(order: order)),
-        );
-        await tester.pump();
-        expect(
-          find.byKey(const Key('confirm_receiver_wa_top')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const Key('confirm_receiver_wa_bottom')),
-          findsOneWidget,
-        );
-        expect(find.byIcon(Icons.phone), findsNothing);
-
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
-    );
-
-    testWidgets(
-      'DriverStartPickupScreen menampilkan tombol WA pengirim',
-      (tester) async {
-        tester.view.physicalSize = const Size(1080, 2400);
-        tester.view.devicePixelRatio = 2.0;
-        addTearDown(tester.view.resetPhysicalSize);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: DriverStartPickupScreen(
-              request: buildOrder(status: 'assigned'),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        expect(
-          find.byKey(const Key('pickup_sender_wa_button')),
-          findsOneWidget,
-        );
 
         await tester.pumpWidget(const SizedBox.shrink());
       },

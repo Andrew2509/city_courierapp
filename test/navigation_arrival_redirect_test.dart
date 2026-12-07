@@ -10,7 +10,6 @@ import 'package:city_courierapp/models/shipping/route_model.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_at_delivery_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_delivery_flow_screen.dart';
 import 'package:city_courierapp/screens/courier/ci_word/delivery/driver_navigation_screen.dart';
-import 'package:city_courierapp/screens/maps/courier_navigation_screen.dart';
 import 'package:city_courierapp/services/shipping/routing_service.dart';
 import 'package:city_courierapp/widgets/map_arrow_marker.dart';
 import 'package:city_courierapp/widgets/maps/navigation_turn_banner.dart';
@@ -488,74 +487,6 @@ void main() {
     });
   });
 
-  group('CourierNavigationScreen auto-redirect saat tiba', () {
-    testWidgets('otomatis membuka DriverDeliveryFlowScreen saat tiba di pickup', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final order = buildOrder(status: 'picking_up');
-      final controller = createController(
-        phase: NavigationPhase.pickup,
-        order: order,
-      );
-      addTearDown(controller.dispose);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CourierNavigationScreen(
-            order: order,
-            initialPhase: NavigationPhase.pickup,
-            navigationController: controller,
-            initialTrafficEnabled: false,
-            autoStartController: false,
-          ),
-        ),
-      );
-      await tester.pump();
-
-      await driveToArrival(tester, controller, pickupLoc);
-      await tester.pump(const Duration(milliseconds: 1600));
-      await flushRouteTransition(tester);
-
-      expect(find.byType(CourierNavigationScreen), findsNothing);
-      expect(find.byType(DriverDeliveryFlowScreen), findsOneWidget);
-    });
-
-    testWidgets('otomatis membuka DriverAtDeliveryScreen saat tiba di delivery', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final order = buildOrder(status: 'delivering');
-      final controller = createController(
-        phase: NavigationPhase.delivery,
-        order: order,
-      );
-      addTearDown(controller.dispose);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CourierNavigationScreen(
-            order: order,
-            initialPhase: NavigationPhase.delivery,
-            navigationController: controller,
-            initialTrafficEnabled: false,
-            autoStartController: false,
-          ),
-        ),
-      );
-      await tester.pump();
-
-      await driveToArrival(tester, controller, dropoffLoc);
-      await tester.pump(const Duration(milliseconds: 1600));
-      await flushRouteTransition(tester);
-
-      expect(find.byType(CourierNavigationScreen), findsNothing);
-      expect(find.byType(DriverAtDeliveryScreen), findsOneWidget);
-    });
-  });
-
   group('Kontrol floating Lalu Lintas & Legenda dihapus dari halaman navigasi', () {
     testWidgets('DriverNavigationScreen tidak menampilkan TrafficMapFloatingControls meski traffic aktif', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
@@ -574,39 +505,6 @@ void main() {
           home: DriverNavigationScreen(
             order: order,
             phase: NavigationPhase.delivery,
-            navigationController: controller,
-            initialTrafficEnabled: true,
-            autoStartController: false,
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byType(TrafficMapFloatingControls), findsNothing);
-      expect(find.text('Lalu Lintas ON'), findsNothing);
-      expect(find.text('Lalu Lintas'), findsNothing);
-      expect(find.text('Legenda'), findsNothing);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('CourierNavigationScreen tidak menampilkan TrafficMapFloatingControls meski traffic aktif', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final order = buildOrder(status: 'delivering');
-      final controller = createController(
-        phase: NavigationPhase.delivery,
-        order: order,
-      );
-      addTearDown(controller.dispose);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CourierNavigationScreen(
-            order: order,
-            initialPhase: NavigationPhase.delivery,
             navigationController: controller,
             initialTrafficEnabled: true,
             autoStartController: false,

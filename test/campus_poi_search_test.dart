@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:city_courierapp/data/models/address_model.dart';
 import 'package:city_courierapp/providers/address_search_provider.dart';
-import 'package:city_courierapp/screens/maps/address_search_screen.dart';
 import 'package:city_courierapp/screens/maps/location_picker_screen.dart';
 import 'package:city_courierapp/services/maps/address_query_normalizer.dart';
 import 'package:city_courierapp/services/maps/geocoding_service.dart';
@@ -15,7 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:provider/provider.dart';
 
 class _EmptyService implements GeocodingService {
   @override
@@ -455,64 +453,6 @@ void main() {
   });
 
   group('UI POI-First Title, Stale Guard & Map Selection', () {
-    testWidgets(
-      'AddressSearchScreen menampilkan nama kampus di judul utama meski ada nama jalan',
-      (tester) async {
-        final mockPhoton = PhotonGeocodingService(
-          client: MockClient(
-            (_) async => http.Response(
-              jsonEncode({
-                'features': [
-                  {
-                    'geometry': {'coordinates': [112.767175, -7.298285]},
-                    'properties': {
-                      'osm_id': 41,
-                      'osm_type': 'W',
-                      'osm_key': 'amenity',
-                      'osm_value': 'university',
-                      'name': 'Universitas 17 Agustus 1945 Surabaya',
-                      'street': 'Jalan Semolowaru',
-                      'housenumber': '45',
-                      'district': 'Sukolilo',
-                      'city': 'Surabaya',
-                      'state': 'Jawa Timur',
-                      'country': 'Indonesia',
-                    },
-                  },
-                ],
-              }),
-              200,
-            ),
-          ),
-        );
-
-        final repo = LocationRepository(
-          photon: mockPhoton,
-          backend: _EmptyService(),
-          nominatim: _EmptyService(),
-        );
-
-        await tester.pumpWidget(
-          ChangeNotifierProvider(
-            create: (_) => AddressSearchProvider(locationRepository: repo),
-            child: const MaterialApp(home: AddressSearchScreen()),
-          ),
-        );
-
-        await tester.enterText(find.byType(TextField), 'UNTAG Surabaya');
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Universitas 17 Agustus 1945 Surabaya'),
-          findsOneWidget,
-        );
-        expect(find.text('KAMPUS / PENDIDIKAN'), findsOneWidget);
-        expect(find.textContaining('Jalan Semolowaru No. 45'), findsOneWidget);
-        expect(find.text('-7.29828, 112.76717'), findsOneWidget);
-      },
-    );
-
     testWidgets(
       'LocationPickerScreen menampilkan nama kampus sebagai judul hasil & bottom sheet dan memilih titik peta',
       (tester) async {

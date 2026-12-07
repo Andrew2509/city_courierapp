@@ -41,6 +41,10 @@ class VehicleCapacityLimit {
   String get dimensionsLabel =>
       '${maxLength.toInt()}×${maxWidth.toInt()}×${maxHeight.toInt()} cm';
 
+  /// Ringkasan dimensi maksimal berjarak `P × L × T cm` untuk tampilan dropdown.
+  String get dimensionsSpacedLabel =>
+      '${maxLength.toInt()} × ${maxWidth.toInt()} × ${maxHeight.toInt()} cm';
+
   /// Ringkasan berat maksimal terformat (`20 kg`, `2.000 kg`, dst.).
   String get maxWeightLabel {
     final int w = maxWeight.toInt();

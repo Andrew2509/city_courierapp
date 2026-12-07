@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Manajemen Shipment — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .ds-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+      padding: 15px;
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+    .ds-maps-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #DBEAFE;
+      color: #2563EB;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: none;
+    }
+    .ds-cta {
+      flex: 1;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      min-width: 0;
+    }
+    .ds-cta-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot" style="background:#F8FAFC;"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/driver-bottom-nav.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var TABS = ['Semua', 'Pesanan Baru', 'Ditugaskan', 'Dalam Proses', 'Selesai', 'Dibatalkan'];
+      var selectedTab = 0;
+      var viewState = CCState.getQueryParam('state') || 'list';
+
+      var ORDERS = [
+        {
+          id: 101,
+          resi: 'CC-20260409-1088',
+          status: 'pending',
+          vehicle: 'motor',
+          isScheduled: false,
+          sender: 'Bima Sakti',
+          senderPhone: '081234567891',
+          customer: 'Bima Sakti',
+          receiver: 'Toko Sinar',
+          receiverPhone: '081987654321',
+          pickup: 'Jl. Manyar Kertoarjo No. 12, Surabaya',
+          dropoff: 'Jl. Ahmad Yani No. 210, Surabaya',
+          packageDesc: 'Elektronik Kecil',
+          weight: '1.5',
+          createdText: '09 Apr 2026, 09:15',
+          fee: 16500
+        },
+        {
+          id: 103,
+          resi: 'CC-20260409-0014',
+          status: 'assigned',
+          vehicle: 'motor',
+          isScheduled: true,
+          isOverdue: false,
+          canPickup: true,
+          scheduleText: 'Hari Ini • 10:00 AM',
+          scheduleLabel: 'Siap Pickup',
+          sender: 'Klara Putri',
+          senderPhone: '085234567881',
+          customer: 'CV Nusantara',
+          receiver: 'Hendra Wijaya',
+          receiverPhone: '081331122334',
+          pickup: 'Jl. Embong Malang No. 8, Surabaya',
+          dropoff: 'Jl. Diponegoro No. 44, Surabaya',
+          packageDesc: 'Dokumen Penting',
+          weight: '0.8',
+          createdText: '09 Apr 2026, 08:40',
+          fee: 14000
+        },
+        {
+          id: 106,
+          resi: 'CC-20260409-0018',
+          status: 'picking_up',
+          vehicle: 'motor',
+          isScheduled: false,
+          sender: 'Andrew',
+          senderPhone: '085234567881',
+          customer: 'Andrew',
+          receiver: 'Fajar',
+          receiverPhone: '081234567890',
+          pickup: 'Real Estate Wisma Waru Indah, Sidoarjo',
+          dropoff: 'Jl. Semolowaru No. 45, Sukolilo, Surabaya',
+          packageDesc: 'Peralatan Rumah Tangga',
+          weight: '1.5',
+          createdText: '09 Apr 2026, 09:00',
+          fee: 15800
+        },
+        {
+          id: 107,
+          resi: 'CC-20260409-0019',
+          status: 'picked_up',
+          vehicle: 'mobil',
+          isScheduled: false,
+          sender: 'Dian Pertiwi',
+          senderPhone: '081555666777',
+          customer: 'PT Sumber Makmur',
+          receiver: 'Hadi Nugroho',
+          receiverPhone: '081777888999',
+          pickup: 'Jl. Raya Darmo No. 78, Surabaya',
+          dropoff: 'Jl. HR Muhammad No. 112, Surabaya',
+          packageDesc: 'Paket Box Besar',
+          weight: '12',
+          createdText: '09 Apr 2026, 08:15',
+          fee: 38000
+        },
+        {
+          id: 102,
+          resi: 'CC-20260409-0021',
+          status: 'delivering',
+          vehicle: 'motor',
+          isScheduled: false,
+          sender: 'Andrew Kusuma',
+          senderPhone: '081234567890',
+          customer: 'Andrew Kusuma',
+          receiver: 'Rina Wijaya',
+          receiverPhone: '085612345678',
+          pickup: 'Jl. Dharmawangsa No. 45, Surabaya',
+          dropoff: 'Jl. Raya Darmo No. 120, Surabaya',
+          packageDesc: 'Elektronik & Aksesoris',
+          weight: '2.0',
+          createdText: '09 Apr 2026, 08:05',
+          fee: 18500
+        },
+        {
+          id: 104,
+          resi: 'CC-20260408-9940',
+          status: 'delivered',
+          vehicle: 'motor',
+          isScheduled: false,
+          sender: 'Citra Dewi',
+          senderPhone: '081222333444',
+          customer: 'Citra Dewi',
+          receiver: 'Dani Kurniawan',
+          receiverPhone: '081444555666',
+          pickup: 'Jl. Tunjungan No. 1, Surabaya',
+          dropoff: 'Jl. Rungkut Madya, Surabaya',
+          packageDesc: 'Paket Standar',
+          weight: '1.2',
+          completedText: '08 Apr 2026, 15:42',
+          fee: 21000,
+          earning: 18900,
+          earningStatus: 'available'
+        },
+        {
+          id: 105,
+          resi: 'CC-20260407-8801',
+          status: 'cancelled',
+          vehicle: 'motor',
+          isScheduled: false,
+          sender: 'Nadia Laras',
+          senderPhone: '081999111222',
+          customer: 'Nadia Laras',
+          receiver: 'Bagus Saputra',
+          receiverPhone: '081888333444',
+          pickup: 'Jl. Kertajaya No. 10, Surabaya',
+          dropoff: 'Jl. Pahlawan No. 5, Surabaya',
+          packageDesc: 'Pakaian',
+          weight: '1.0',
+          createdText: '07 Apr 2026, 11:20',
+          fee: 12000
+        }
+      ];
+
+      function getBadgeMeta(status, isScheduled) {
+        if (status === 'assigned') return { text: isScheduled ? 'Terjadwal' : 'Ditugaskan', bg: '#E0F2FE', fg: '#0284C7' };
+        if (status === 'picking_up') return { text: 'Proses Pickup', bg: '#E0F2FE', fg: '#0284C7' };
+        if (status === 'picked_up') return { text: 'Paket Diambil', bg: '#E0F2FE', fg: '#0284C7' };
+        if (status === 'delivering' || status === 'in_transit') return { text: 'Dalam Pengiriman', bg: '#E0F2FE', fg: '#0284C7' };
+        if (status === 'delivered') return { text: 'Selesai', bg: '#DCFCE7', fg: '#15803D' };
+        if (status === 'cancelled') return { text: 'Dibatalkan', bg: '#FEE2E2', fg: '#DC2626' };
+        return { text: 'Menunggu', bg: '#FFF7ED', fg: '#EA580C' };
+      }
+
+      function openRejectSheet(order) {
+        var reasons = [
+          'Lokasi pickup terlalu jauh.',
+          'Tidak tersedia pada jadwal pickup.',
+          'Kendaraan tidak sesuai atau sedang bermasalah.',
+          'Kapasitas barang tidak sesuai.',
+          'Sedang menangani pesanan lain.',
+          'Alasan lainnya.'
+        ];
+        var selectedReason = null;
+        var wrap = document.createElement('div');
+        wrap.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">' +
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<span class="material-icons-round" style="color:#DC2626;font-size:22px;">highlight_off</span>' +
+              '<span style="font-size:16px;font-weight:800;color:#000000;">Tolak Pesanan?</span>' +
+            '</div>' +
+            '<button type="button" data-close-rej style="width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#000000;cursor:pointer;"><span class="material-icons-round" style="font-size:20px;">close</span></button>' +
+          '</div>' +
+          '<div style="font-size:12px;font-weight:600;color:rgba(0,0,0,0.87);line-height:1.4;margin-bottom:12px;">Apakah kamu yakin ingin menolak pesanan ini? Pesanan akan dikembalikan ke proses penugasan sesuai kebijakan sistem.</div>' +
+          '<div style="display:flex;flex-direction:column;gap:2px;">' +
+            reasons.map(function (r) {
+              return '<label style="display:flex;align-items:center;gap:10px;padding:7px 0;font-size:12px;font-weight:700;color:#000000;cursor:pointer;">' +
+                '<input type="radio" name="rejR" value="' + r + '" style="accent-color:#DC2626;width:16px;height:16px;" />' +
+                '<span>' + r + '</span>' +
+              '</label>';
+            }).join('') +
+          '</div>' +
+          '<div id="rejOtherWrap" style="display:none;margin-top:8px;">' +
+            '<div style="font-size:11.5px;font-weight:700;color:rgba(0,0,0,0.87);margin-bottom:4px;">Keterangan tambahan (wajib diisi)</div>' +
+            '<textarea id="rejOtherNotes" rows="2" placeholder="Tuliskan alasan penolakan pesanan secara jelas..." style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #CBD5E1;font-size:12px;color:#000000;outline:none;resize:none;"></textarea>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px;">' +
+            '<button type="button" data-close-rej style="padding:12px;border-radius:10px;border:1.2px solid rgba(0,0,0,0.26);background:#FFFFFF;color:#000000;font-size:12.5px;font-weight:800;cursor:pointer;">Kembali</button>' +
+            '<button type="button" id="btnConfirmRej" disabled style="padding:12px;border-radius:10px;border:none;background:rgba(0,0,0,0.12);color:rgba(0,0,0,0.38);font-size:12.5px;font-weight:800;cursor:not-allowed;">Konfirmasi Penolakan</button>' +
+          '</div>';
+
+        var sh = CCSheet.open({ content: wrap, hideHandle: true });
+        var otherWrap = wrap.querySelector('#rejOtherWrap');
+        var notesEl = wrap.querySelector('#rejOtherNotes');
+        var confirmBtn = wrap.querySelector('#btnConfirmRej');
+
+        function syncButton() {
+          var isOther = selectedReason === 'Alasan lainnya.';
+          otherWrap.style.display = isOther ? 'block' : 'none';
+          var ok = !!selectedReason && (!isOther || notesEl.value.trim().length > 0);
+          confirmBtn.disabled = !ok;
+          confirmBtn.style.background = ok ? '#DC2626' : 'rgba(0,0,0,0.12)';
+          confirmBtn.style.color = ok ? '#FFFFFF' : 'rgba(0,0,0,0.38)';
+          confirmBtn.style.cursor = ok ? 'pointer' : 'not-allowed';
+        }
+
+        wrap.querySelectorAll('[data-close-rej]').forEach(function (b) {
+          b.addEventListener('click', sh.close);
+        });
+        wrap.querySelectorAll('input[name="rejR"]').forEach(function (inp) {
+          inp.addEventListener('change', function () {
+            selectedReason = inp.value;
+            syncButton();
+          });
+        });
+        notesEl.addEventListener('input', syncButton);
+        confirmBtn.addEventListener('click', function () {
+          if (confirmBtn.disabled) return;
+          sh.close();
+          CCToast.show('Pesanan ' + order.resi + ' berhasil ditolak dan dikembalikan ke sistem penugasan.', 'dark');
+        });
+      }
+
+      function filtered() {
+        if (selectedTab === 0) return ORDERS;
+        if (selectedTab === 1) return ORDERS.filter(function (o) { return o.status === 'pending'; });
+        if (selectedTab === 2) return ORDERS.filter(function (o) { return o.status === 'assigned'; });
+        if (selectedTab === 3) {
+          return ORDERS.filter(function (o) {
+            return o.status === 'picking_up' || o.status === 'picked_up' || o.status === 'delivering' || o.status === 'in_transit';
+          });
+        }
+        if (selectedTab === 4) return ORDERS.filter(function (o) { return o.status === 'delivered'; });
+        return ORDERS.filter(function (o) { return o.status === 'cancelled'; });
+      }
+
+      function renderActions(o) {
+        if (o.status === 'pending') {
+          return (
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+              '<button type="button" data-rej="' + o.resi + '" class="ds-cta" style="border:1.2px solid #DC2626;background:#FFFFFF;color:#DC2626;"><span class="ds-cta-text">Tolak Pesanan</span></button>' +
+              '<button type="button" data-accept="' + o.resi + '" class="ds-cta" style="border:none;background:#FF5A00;color:#FFFFFF;"><span class="ds-cta-text">Terima Pesanan</span></button>' +
+            '</div>'
+          );
+        }
+        if (o.status === 'assigned') {
+          var canPk = o.canPickup !== false;
+          return (
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<button type="button" class="cc-wa-btn" data-wa="' + o.senderPhone + '" data-name="' + o.sender + '" data-resi="' + o.resi + '" title="Chat WA Pengirim"><i class="fa-brands fa-whatsapp" style="font-size:17px;"></i></button>' +
+              '<button type="button" class="ds-maps-btn" data-maps="' + o.pickup + '" title="Navigasi ke Pickup"><span class="material-icons-round" style="font-size:18px;">navigation</span></button>' +
+              '<button type="button" data-start-pickup="' + o.resi + '" class="ds-cta" style="margin-left:2px;border:none;background:' + (canPk ? '#FF5A00' : '#CBD5E1') + ';color:#FFFFFF;">' +
+                '<span class="material-icons-round" style="font-size:16px;">' + (canPk ? 'play_arrow' : 'lock_outline') + '</span>' +
+                '<span class="ds-cta-text">' + (canPk ? 'Mulai Pickup' : 'Mulai Pickup (Terkunci)') + '</span>' +
+              '</button>' +
+            '</div>'
+          );
+        }
+        if (o.status === 'picking_up') {
+          return (
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<button type="button" class="cc-wa-btn" data-wa="' + o.senderPhone + '" data-name="' + o.sender + '" data-resi="' + o.resi + '" title="Chat WA Pengirim"><i class="fa-brands fa-whatsapp" style="font-size:17px;"></i></button>' +
+              '<button type="button" class="ds-maps-btn" data-maps="' + o.pickup + '" title="Navigasi"><span class="material-icons-round" style="font-size:18px;">navigation</span></button>' +
+              '<button type="button" data-flow="' + o.resi + '" class="ds-cta" style="margin-left:2px;border:none;background:#16A34A;color:#FFFFFF;">' +
+                '<span class="material-icons-round" style="font-size:16px;">check_circle_outline</span>' +
+                '<span class="ds-cta-text">Konfirmasi Barang Diambil</span>' +
+              '</button>' +
+            '</div>'
+          );
+        }
+        if (o.status === 'picked_up') {
+          return (
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<button type="button" class="cc-wa-btn" style="width:38px;height:38px;" data-wa="' + o.receiverPhone + '" data-name="' + o.receiver + '" data-resi="' + o.resi + '" title="Chat WA Penerima"><i class="fa-brands fa-whatsapp" style="font-size:18px;"></i></button>' +
+              '<button type="button" data-flow="' + o.resi + '" class="ds-cta" style="border:none;background:#FF5A00;color:#FFFFFF;">' +
+                '<span class="material-icons-round" style="font-size:16px;">local_shipping</span>' +
+                '<span class="ds-cta-text">Mulai Antar ke Penerima</span>' +
+              '</button>' +
+            '</div>'
+          );
+        }
+        if (o.status === 'delivering' || o.status === 'in_transit') {
+          return (
+            '<div style="display:flex;align-items:center;gap:8px;">' +
+              '<button type="button" class="cc-wa-btn" style="width:38px;height:38px;" data-wa="' + o.receiverPhone + '" data-name="' + o.receiver + '" data-resi="' + o.resi + '" title="Chat WA Penerima"><i class="fa-brands fa-whatsapp" style="font-size:18px;"></i></button>' +
+              '<button type="button" data-flow="' + o.resi + '" class="ds-cta" style="border:none;background:#FF5A00;color:#FFFFFF;">' +
+                '<span class="material-icons-round" style="font-size:16px;">delivery_dining</span>' +
+                '<span class="ds-cta-text">Lanjutkan Pengantaran</span>' +
+              '</button>' +
+            '</div>'
+          );
+        }
+        return (
+          '<button type="button" data-open-detail="' + o.resi + '" class="ds-cta" style="width:100%;border:1px solid #E2E8F0;background:#FFFFFF;color:#64748B;">' +
+            '<span class="ds-cta-text">Lihat Rincian Pengiriman</span>' +
+          '</button>'
+        );
+      }
+
+      function renderCard(o) {
+        var isCar = o.vehicle === 'mobil';
+        var b = getBadgeMeta(o.status, o.isScheduled);
+        var hasDistinctCustomer = o.customer && o.customer.toLowerCase() !== o.sender.toLowerCase();
+        var rightMetric = '';
+        if (o.status === 'delivered' && o.earning > 0) {
+          var esLabel = o.earningStatus === 'paid' ? 'Sudah dicairkan' : (o.earningStatus === 'available' ? 'Siap ditarik' : 'Proses settlement');
+          rightMetric =
+            '<div style="font-size:9.5px;font-weight:600;color:#15803D;">Pendapatan</div>' +
+            '<div style="font-size:13px;font-weight:800;color:#15803D;">' + CCFormat.formatRupiah(o.earning) + '</div>' +
+            '<div style="font-size:9.5px;color:#64748B;">' + esLabel + '</div>';
+        } else if (o.status === 'cancelled') {
+          rightMetric =
+            '<div style="font-size:9.5px;color:#64748B;">Pendapatan</div>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#94A3B8;">Rp 0</div>';
+        } else {
+          rightMetric = '<div style="font-size:12.5px;font-weight:800;color:#FF5A00;">' + CCFormat.formatRupiah(o.fee) + '</div>';
+        }
+
+        return (
+          '<div class="ds-card" data-card-detail="' + o.resi + '">' +
+            '<div style="display:flex;align-items:center;gap:6px;">' +
+              '<div style="flex:1;min-width:0;font-size:13px;font-weight:800;font-family:var(--cc-font-mono),monospace;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + o.resi + '</div>' +
+              '<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;background:' + (isCar ? '#EFF6FF' : '#F0FDF4') + ';border:1px solid ' + (isCar ? '#BFDBFE' : '#BBF7D0') + ';color:' + (isCar ? '#1D4ED8' : '#15803D') + ';font-size:10px;font-weight:700;flex-shrink:0;">' +
+                '<span class="material-icons-round" style="font-size:13px;">' + (isCar ? 'directions_car' : 'two_wheeler') + '</span>' + (isCar ? 'Mobil' : 'Motor') +
+              '</span>' +
+              '<span style="padding:4px 9px;border-radius:20px;background:' + b.bg + ';color:' + b.fg + ';font-size:10px;font-weight:800;flex-shrink:0;">' + b.text + '</span>' +
+            '</div>' +
+
+            (o.isScheduled ? (
+              '<div style="margin-top:10px;margin-bottom:2px;padding:7px 10px;border-radius:8px;background:' + (o.isOverdue ? '#FEF2F2' : '#FFFBEB') + ';border:1px solid ' + (o.isOverdue ? '#FECACA' : '#FDE68A') + ';display:flex;align-items:center;gap:8px;">' +
+                '<span class="material-icons-round" style="font-size:16px;color:' + (o.isOverdue ? '#DC2626' : '#D97706') + ';flex-shrink:0;">schedule</span>' +
+                '<div style="flex:1;min-width:0;font-size:11px;font-weight:700;color:' + (o.isOverdue ? '#991B1B' : '#92400E') + ';">Jadwal Pickup: ' + (o.scheduleText || 'Fleksibel') + '</div>' +
+                '<span style="padding:2px 6px;border-radius:4px;background:' + (o.isOverdue ? '#EF4444' : (o.canPickup !== false ? '#16A34A' : '#F59E0B')) + ';color:#FFFFFF;font-size:9.5px;font-weight:700;flex-shrink:0;">' + (o.scheduleLabel || 'Siap Pickup') + '</span>' +
+              '</div>'
+            ) : '') +
+
+            '<div style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;">' +
+              '<div style="display:flex;flex-direction:column;align-items:center;padding-top:3px;flex-shrink:0;">' +
+                '<span style="width:10px;height:10px;border-radius:50%;background:#FF5A00;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #FF5A00;"></span>' +
+                '<span style="width:1.5px;height:24px;background:#CBD5E1;"></span>' +
+                '<span style="width:10px;height:10px;border-radius:50%;background:#16A34A;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #16A34A;"></span>' +
+              '</div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:11.5px;font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + o.sender + ' • ' + o.pickup + '</div>' +
+                '<div style="font-size:11.5px;font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:14px;">' + o.receiver + ' • ' + o.dropoff + '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div style="height:1px;background:#F1F5F9;margin:12px 0 10px;"></div>' +
+
+            '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;">' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:11px;font-weight:500;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + o.packageDesc + ' (' + o.weight + ' kg)</div>' +
+                (hasDistinctCustomer ? '<div style="font-size:10.5px;font-weight:600;color:#475569;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Customer: ' + o.customer + '</div>' : '') +
+                '<div style="font-size:10.5px;color:#64748B;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (o.completedText ? 'Selesai: ' + o.completedText : 'Dibuat: ' + o.createdText) + '</div>' +
+              '</div>' +
+              '<div style="text-align:right;flex-shrink:0;">' + rightMetric + '</div>' +
+            '</div>' +
+
+            '<div style="margin-top:12px;">' + renderActions(o) + '</div>' +
+          '</div>'
+        );
+      }
+
+      function render() {
+        var list = viewState === 'list' ? filtered() : [];
+
+        root.innerHTML =
+          '<header style="background:#FFFFFF;padding:24px 20px 14px;display:flex;align-items:center;justify-content:space-between;">' +
+            '<div style="font-size:18px;font-weight:800;color:#0F172A;">Manajemen Shipment</div>' +
+            '<button type="button" id="btnRefresh" class="cc-appbar-btn" title="Muat ulang data"><span class="material-icons-round" style="color:#FF5A00;font-size:22px;">refresh</span></button>' +
+          '</header>' +
+
+          '<div class="cc-hscroll" style="background:#FFFFFF;display:flex;padding:0 16px;border-bottom:1px solid #E2E8F0;flex-shrink:0;">' +
+            TABS.map(function (t, i) {
+              var on = selectedTab === i;
+              return '<button type="button" data-tab="' + i + '" style="flex-shrink:0;background:none;border:none;border-bottom:2.5px solid ' + (on ? '#FF5A00' : 'transparent') + ';padding:12px;font-size:12.5px;font-weight:' + (on ? '800' : '600') + ';color:' + (on ? '#FF5A00' : '#64748B') + ';cursor:pointer;">' + t + '</button>';
+            }).join('') +
+          '</div>' +
+
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:14px 16px 100px;">' +
+            (viewState === 'loading'
+              ? '<div class="cc-state-center"><div class="cc-spinner" style="border-top-color:#FF5A00;"></div></div>'
+              : (viewState === 'error'
+                ? '<div class="cc-state-center"><span class="material-icons-round" style="font-size:48px;color:#DC2626;">error_outline</span><div style="font-size:13px;color:#64748B;">Gagal memuat riwayat pengiriman kurir.</div><button type="button" id="btnRetry" class="cc-btn" style="background:#FF5A00;color:#FFF;width:auto;padding:0 20px;min-height:42px;border-radius:12px;">Coba Lagi</button></div>'
+                : (list.length === 0
+                  ? '<div class="cc-state-center" style="padding:48px 24px;">' +
+                      '<div style="padding:20px;border-radius:50%;background:#FFF7ED;color:#FF5A00;display:inline-flex;align-items:center;justify-content:center;">' +
+                        '<span class="material-icons-round" style="font-size:56px;">inventory_2</span>' +
+                      '</div>' +
+                      '<div style="font-size:15px;font-weight:700;color:#1E293B;margin-top:4px;">Tidak Ada Pesanan (' + TABS[selectedTab] + ')</div>' +
+                      '<div style="font-size:12px;font-weight:500;color:#64748B;">Belum ada penugasan pengiriman pada kategori ini.</div>' +
+                    '</div>'
+                  : list.map(renderCard).join('')))) +
+          '</div>' +
+
+          CCDriverNav.render(1);
+
+        CCDriverNav.bind(root, 1);
+
+        document.getElementById('btnRefresh').addEventListener('click', function () {
+          CCToast.show('[Demo UI] Daftar shipment diperbarui.', 'dark');
+        });
+        root.querySelectorAll('[data-tab]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            selectedTab = Number(el.getAttribute('data-tab'));
+            if (viewState === 'empty') viewState = 'list';
+            render();
+          });
+        });
+
+        root.querySelectorAll('[data-card-detail]').forEach(function (card) {
+          card.addEventListener('click', function (e) {
+            if (e.target.closest('button')) return;
+            CCNav.go('driver-detail-shipment.html?resi=' + encodeURIComponent(card.getAttribute('data-card-detail')));
+          });
+        });
+
+        root.querySelectorAll('[data-rej]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var resi = el.getAttribute('data-rej');
+            var ord = ORDERS.filter(function (x) { return x.resi === resi; })[0] || ORDERS[0];
+            openRejectSheet(ord);
+          });
+        });
+        root.querySelectorAll('[data-accept]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var resi = el.getAttribute('data-accept');
+            ORDERS.forEach(function (x) { if (x.resi === resi) { x.status = 'assigned'; x.isScheduled = true; x.scheduleText = 'Hari Ini • 10:00 AM'; x.scheduleLabel = 'Siap Pickup'; } });
+            CCToast.show('Pesanan berhasil diterima! Masuk ke Pickup Terjadwal.', 'success');
+            render();
+          });
+        });
+        root.querySelectorAll('[data-start-pickup]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            CCToast.show('Status diubah: Menuju lokasi pickup!', 'success');
+            CCNav.go('driver-delivery-flow.html?resi=' + encodeURIComponent(el.getAttribute('data-start-pickup')));
+          });
+        });
+        root.querySelectorAll('[data-flow]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            CCNav.go('driver-delivery-flow.html?resi=' + encodeURIComponent(el.getAttribute('data-flow')));
+          });
+        });
+        root.querySelectorAll('[data-open-detail]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            CCNav.go('driver-detail-shipment.html?resi=' + encodeURIComponent(el.getAttribute('data-open-detail')));
+          });
+        });
+        root.querySelectorAll('[data-wa]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            CCNav.openWhatsApp(el.getAttribute('data-wa'), 'Pelanggan', el.getAttribute('data-resi'), el.getAttribute('data-name'));
+          });
+        });
+        root.querySelectorAll('[data-maps]').forEach(function (el) {
+          el.addEventListener('click', function (e) {
+            e.stopPropagation();
+            CCToast.show('[Demo UI] Membuka Google Maps ke ' + el.getAttribute('data-maps'), 'dark');
+          });
+        });
+
+        var rt = document.getElementById('btnRetry');
+        if (rt) rt.addEventListener('click', function () { viewState = 'list'; render(); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverShipmentScreen',
+        currentState: viewState,
+        states: [
+          { id: 'list', label: 'Daftar Shipment (6 Tab)' },
+          { id: 'empty', label: 'Kosong' },
+          { id: 'loading', label: 'Loading' },
+          { id: 'error', label: 'Error Jaringan' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [
+          { label: 'Beranda Kurir', href: 'driver-home.html' },
+          { label: 'Detail Shipment', href: 'driver-detail-shipment.html' },
+          { label: 'Delivery Flow', href: 'driver-delivery-flow.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

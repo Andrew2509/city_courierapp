@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Verifikasi Wajah — Daftar Kurir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot" style="background:#FFFFFF;"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/daftar-kurir-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var viewState = CCState.getQueryParam('state') || 'ready';
+
+      function render() {
+        var captured = viewState === 'captured';
+
+        root.innerHTML =
+          CCDaftarKurirUI.renderHeader({
+            title: 'Verifikasi Wajah',
+            backHref: 'daftar-kurir-upload-dokumen.html',
+            noBorder: true
+          }) +
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:20px 16px 24px;display:flex;flex-direction:column;align-items:center;">' +
+            '<div style="width:100%;display:flex;justify-content:center;margin-bottom:20px;">' +
+              CCDaftarKurirUI.renderProgress(3, 4) +
+            '</div>' +
+
+            '<h1 style="margin:0 0 8px;font-size:20px;font-weight:700;color:#191B23;text-align:center;line-height:1.3;">Posisikan wajah Anda di dalam lingkaran</h1>' +
+            '<p style="margin:0;font-size:13.5px;color:#475569;text-align:center;line-height:1.45;max-width:310px;">Pastikan wajah terlihat jelas dan tidak memakai kacamata hitam atau masker.</p>' +
+
+            '<div style="position:relative;width:256px;height:256px;margin:32px 0 28px;display:flex;align-items:center;justify-content:center;">' +
+              '<div style="width:244px;height:244px;border-radius:50%;background:#F8FAFC;border:4px solid #FFFFFF;box-shadow:0 2px 10px rgba(15,23,42,0.06);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;">' +
+                '<div style="position:absolute;inset:6px;border-radius:50%;border:2px dashed rgba(250,136,15,0.8);pointer-events:none;"></div>' +
+                (captured
+                  ? '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;color:#16A34A;">' +
+                      '<span class="material-icons-round" style="font-size:64px;">check_circle</span>' +
+                      '<span style="font-size:13px;font-weight:600;color:#191B23;">Selfie Terverifikasi</span>' +
+                    '</div>'
+                  : '<span class="material-icons-round" style="font-size:120px;color:rgba(100,116,139,0.5);">face</span>') +
+              '</div>' +
+              '<svg style="position:absolute;inset:0;width:256px;height:256px;pointer-events:none;" viewBox="0 0 256 256" aria-hidden="true">' +
+                '<path d="M64 32 Q32 32 32 64" stroke="#FA880F" stroke-width="4" stroke-linecap="round" fill="none" />' +
+                '<path d="M192 32 Q224 32 224 64" stroke="#FA880F" stroke-width="4" stroke-linecap="round" fill="none" />' +
+                '<path d="M64 224 Q32 224 32 192" stroke="#FA880F" stroke-width="4" stroke-linecap="round" fill="none" />' +
+                '<path d="M192 224 Q224 224 224 192" stroke="#FA880F" stroke-width="4" stroke-linecap="round" fill="none" />' +
+              '</svg>' +
+            '</div>' +
+
+            '<div style="width:100%;background:#F2F4F6;border:1px solid #E8E8E8;border-radius:12px;padding:16px;text-align:left;">' +
+              '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
+                '<span class="material-icons-round" style="font-size:18px;color:#FA880F;">lightbulb</span>' +
+                '<span style="font-size:13px;font-weight:600;color:#191B23;">Tips Foto Wajah</span>' +
+              '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:#475569;">' +
+                '<div style="display:flex;align-items:center;gap:8px;"><span class="material-icons-outlined" style="font-size:16px;color:#FA880F;flex-shrink:0;">check_circle</span><span>Gunakan pencahayaan yang cukup.</span></div>' +
+                '<div style="display:flex;align-items:center;gap:8px;"><span class="material-icons-outlined" style="font-size:16px;color:#FA880F;flex-shrink:0;">check_circle</span><span>Lepas kacamata hitam atau masker.</span></div>' +
+                '<div style="display:flex;align-items:center;gap:8px;"><span class="material-icons-outlined" style="font-size:16px;color:#FA880F;flex-shrink:0;">check_circle</span><span>Posisikan wajah di tengah area.</span></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="background:#FFFFFF;border-top:1px solid #F1F5F9;padding:14px 16px;display:flex;justify-content:center;align-items:center;flex-shrink:0;">' +
+            '<button type="button" id="btnCaptureFace" aria-label="Ambil Foto Wajah" style="width:80px;height:80px;border-radius:50%;background:#E6E8EA;border:4px solid #E8E8E8;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
+              '<span style="width:56px;height:56px;border-radius:50%;background:#FA880F;display:flex;align-items:center;justify-content:center;color:#FFFFFF;">' +
+                '<span class="material-icons-round" style="font-size:30px;">camera_alt</span>' +
+              '</span>' +
+            '</button>' +
+          '</div>';
+
+        document.getElementById('btnCaptureFace').addEventListener('click', function () {
+          CCState.update(function (s) {
+            if (!s.daftarKurir) s.daftarKurir = {};
+            s.daftarKurir.faceVerified = true;
+          });
+          CCNav.go('daftar-kurir-review.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'FotoWajahScreen',
+        currentState: viewState,
+        states: [
+          { id: 'ready', label: 'Kamera Siap' },
+          { id: 'captured', label: 'Wajah Terverifikasi' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Review Pendaftaran', href: 'daftar-kurir-review.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

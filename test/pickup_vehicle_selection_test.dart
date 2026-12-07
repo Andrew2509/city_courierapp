@@ -90,21 +90,27 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Scroll ke bagian pilihan kendaraan
-      final motorOption = find.byKey(const Key('item_info_vehicle_motor'));
-      await tester.scrollUntilVisible(motorOption, 100, scrollable: find.byType(Scrollable).first);
+      // Scroll ke bagian pilihan kendaraan (dropdown tunggal)
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.scrollUntilVisible(dropdownBtn, 100, scrollable: find.byType(Scrollable).first);
 
       // Header bagian pilihan kendaraan di Informasi Barang
-      expect(find.text('PILIHAN KENDARAAN'), findsOneWidget);
+      expect(find.text('Pilihan Kendaraan'), findsOneWidget);
+      expect(find.text('Deteksi Otomatis'), findsOneWidget);
 
-      // Opsi Motor dan Mobil
+      // Tampilan dropdown default menampilkan Motor beserta maks. berat dan dimensi
       expect(find.text('Motor'), findsOneWidget);
       expect(find.textContaining('Maks. 20 kg'), findsOneWidget);
-      expect(find.text('Mobil'), findsOneWidget);
-      expect(find.textContaining('Maks. 100 kg'), findsOneWidget);
-
-      // Ikon kendaraan
+      expect(find.textContaining('Dimensi: 40 × 40 × 50 cm'), findsOneWidget);
       expect(find.byIcon(Icons.two_wheeler), findsOneWidget);
+
+      // Tekan dropdown untuk melihat opsi kendaraan
+      await tester.tap(dropdownBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('item_info_vehicle_motor')), findsOneWidget);
+      expect(find.byKey(const Key('item_info_vehicle_mobil')), findsOneWidget);
+      expect(find.textContaining('Maks. 100 kg'), findsOneWidget);
       expect(find.byIcon(Icons.directions_car), findsOneWidget);
     });
 
@@ -118,36 +124,31 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      final motorOption = find.byKey(const Key('item_info_vehicle_motor'));
-      final mobilOption = find.byKey(const Key('item_info_vehicle_mobil'));
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.scrollUntilVisible(dropdownBtn, 100, scrollable: find.byType(Scrollable).first);
 
-      await tester.scrollUntilVisible(motorOption, 100, scrollable: find.byType(Scrollable).first);
-
-      expect(motorOption, findsOneWidget);
-      expect(mobilOption, findsOneWidget);
-
-      // Motor awalnya terpilih (memiliki ikon check)
       expect(
-        find.descendant(of: motorOption, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.text('Motor')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: mobilOption, matching: find.byIcon(Icons.check)),
-        findsNothing,
-      );
 
-      // Tap opsi Mobil
+      // Buka dropdown lalu pilih Mobil
+      await tester.tap(dropdownBtn);
+      await tester.pumpAndSettle();
+
+      final mobilOption = find.byKey(const Key('item_info_vehicle_mobil'));
+      expect(mobilOption, findsOneWidget);
       await tester.tap(mobilOption);
       await tester.pumpAndSettle();
 
-      // Sekarang Mobil yang aktif
+      // Sekarang dropdown menampilkan Mobil
       expect(
-        find.descendant(of: mobilOption, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.text('Mobil')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: motorOption, matching: find.byIcon(Icons.check)),
-        findsNothing,
+        find.descendant(of: dropdownBtn, matching: find.textContaining('Maks. 100 kg')),
+        findsOneWidget,
       );
     });
 
@@ -178,9 +179,13 @@ void main() {
       await tester.tap(find.text('Buka Informasi Barang'));
       await tester.pumpAndSettle();
 
-      // Scroll ke opsi Mobil dan pilih
+      // Buka dropdown dan pilih Mobil
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.scrollUntilVisible(dropdownBtn, 100, scrollable: find.byType(Scrollable).first);
+      await tester.tap(dropdownBtn);
+      await tester.pumpAndSettle();
+
       final mobilOption = find.byKey(const Key('item_info_vehicle_mobil'));
-      await tester.scrollUntilVisible(mobilOption, 100, scrollable: find.byType(Scrollable).first);
       await tester.tap(mobilOption);
       await tester.pumpAndSettle();
 
@@ -216,36 +221,40 @@ void main() {
       receiverField.controller!.text = 'Siti (0856...)';
       await tester.pumpAndSettle();
 
-      // Scroll ke bagian Informasi Barang
+      // Scroll ke bagian Informasi Barang -> Pilihan Kendaraan (dropdown tunggal)
       final infoBarang = find.text('Informasi Barang');
       await tester.scrollUntilVisible(infoBarang, 100, scrollable: find.byType(Scrollable).first);
 
       expect(infoBarang, findsOneWidget);
-      expect(find.text('PILIHAN KENDARAAN'), findsOneWidget);
+      expect(find.text('Pilihan Kendaraan'), findsOneWidget);
+      expect(find.text('Deteksi Otomatis'), findsOneWidget);
 
-      final motorOption = find.byKey(const Key('vehicle_option_motor'));
-      final mobilOption = find.byKey(const Key('vehicle_option_mobil'));
+      final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
+      await tester.scrollUntilVisible(dropdownBtn, 100, scrollable: find.byType(Scrollable).first);
+      expect(dropdownBtn, findsOneWidget);
 
-      expect(motorOption, findsOneWidget);
-      expect(mobilOption, findsOneWidget);
-
-      // Default motor
+      // Default Motor
       expect(
-        find.descendant(of: motorOption, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.text('Motor')),
         findsOneWidget,
       );
 
-      // Switch ke mobil
+      // Buka dropdown dan switch ke Mobil
+      await tester.tap(dropdownBtn);
+      await tester.pumpAndSettle();
+
+      final mobilOption = find.byKey(const Key('item_info_vehicle_mobil'));
+      expect(mobilOption, findsOneWidget);
       await tester.tap(mobilOption);
       await tester.pumpAndSettle();
 
       expect(
-        find.descendant(of: mobilOption, matching: find.byIcon(Icons.check)),
+        find.descendant(of: dropdownBtn, matching: find.text('Mobil')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: motorOption, matching: find.byIcon(Icons.check)),
-        findsNothing,
+        find.descendant(of: dropdownBtn, matching: find.textContaining('Maks. 100 kg')),
+        findsOneWidget,
       );
     });
   });

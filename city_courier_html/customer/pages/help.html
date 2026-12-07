@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pusat Bantuan — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .help-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #FFFFFF;
+      border: none;
+      border-radius: 16px;
+      padding: 0 16px;
+      min-height: 48px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+      margin-bottom: 32px;
+    }
+    .help-search-wrap input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 14px;
+      color: #000000;
+    }
+    .help-search-wrap input::placeholder {
+      color: #9E9E9E;
+    }
+    .cc-expansion.open .cc-expansion-arrow {
+      color: #EC5B13 !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var faqs = [
+        ['Bagaimana cara melacak paket saya?', 'Anda dapat melacak paket dengan memasukkan nomor resi pada menu Tracking yang tersedia di halaman utama aplikasi.'],
+        ['Berapa lama waktu pengiriman paket?', 'Waktu pengiriman bervariasi tergantung pada jenis layanan yang Anda pilih. Layanan Sameday akan sampai di hari yang sama, sedangkan layanan Regular membutuhkan waktu 1-3 hari kerja.'],
+        ['Bagaimana jika paket saya rusak?', 'Silakan hubungi customer service kami melalui Live Chat dalam waktu maksimal 2x24 jam setelah paket diterima untuk proses klaim asuransi.'],
+        ['Apakah bisa mengubah alamat tujuan?', 'Alamat pengiriman hanya dapat diubah jika kurir belum mengambil paket Anda dari lokasi penjemputan.']
+      ];
+
+      root.innerHTML =
+        '<div class="cc-scroll" style="background:#F9FAFB;">' +
+          '<div style="height:220px;background:linear-gradient(135deg,#EC5B13 0%,rgba(236,91,19,0.8) 100%);position:relative;overflow:hidden;">' +
+            '<div style="position:absolute;top:-50px;right:-50px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,0.1);pointer-events:none;"></div>' +
+            '<img src="../../assets/images/Bantuan.png" alt="Pusat Bantuan" style="position:absolute;right:-130px;top:-100px;width:480px;height:480px;max-width:none;object-fit:contain;opacity:0.45;pointer-events:none;" />' +
+            '<button type="button" onclick="CCNav.back(\'profile.html\')" style="position:absolute;top:8px;left:4px;width:48px;height:48px;background:transparent;border:none;color:#FFF;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;" aria-label="Kembali"><span class="material-icons-round" style="font-size:20px;">arrow_back_ios_new</span></button>' +
+            '<div style="position:absolute;left:24px;bottom:40px;z-index:2;">' +
+              '<div style="font-size:28px;font-weight:900;color:#FFF;line-height:1.1;">Pusat<br/>Bantuan</div>' +
+              '<div style="font-size:14px;font-weight:500;color:rgba(255,255,255,0.9);margin-top:8px;">Ada yang bisa kami bantu?</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="padding:24px 20px 64px;">' +
+            '<div class="help-search-wrap">' +
+              '<span class="material-icons-round" style="color:#EC5B13;font-size:24px;">search</span>' +
+              '<input id="helpSearch" type="text" placeholder="Cari bantuan..." />' +
+            '</div>' +
+            '<div style="font-size:16px;font-weight:800;color:#000000;margin-bottom:16px;">Hubungi Kami</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:32px;">' +
+              '<div id="helpWa" style="background:#FFF;border-radius:24px;border:1.5px solid #F5F5F5;box-shadow:0 5px 15px rgba(0,0,0,0.02);padding:20px;cursor:pointer;">' +
+                '<div style="display:inline-flex;padding:10px;border-radius:14px;background:rgba(37,211,102,0.1);color:#25D366;margin-bottom:16px;"><span class="material-icons-round" style="font-size:24px;">chat_bubble</span></div>' +
+                '<div style="font-size:14px;font-weight:800;color:#000000;">WhatsApp</div>' +
+                '<div style="font-size:11px;color:#9E9E9E;margin-top:2px;">Respon Cepat</div>' +
+              '</div>' +
+              '<div id="helpEmail" style="background:#FFF;border-radius:24px;border:1.5px solid #F5F5F5;box-shadow:0 5px 15px rgba(0,0,0,0.02);padding:20px;cursor:pointer;">' +
+                '<div style="display:inline-flex;padding:10px;border-radius:14px;background:rgba(30,136,229,0.1);color:#1E88E5;margin-bottom:16px;"><span class="material-icons-round" style="font-size:24px;">alternate_email</span></div>' +
+                '<div style="font-size:14px;font-weight:800;color:#000000;">Email</div>' +
+                '<div style="font-size:11px;color:#9E9E9E;margin-top:2px;">Tunggu 1x24 jam</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="font-size:16px;font-weight:800;color:#000000;margin-bottom:16px;">Pertanyaan Populer</div>' +
+            faqs.map(function (f) {
+              return '<div class="cc-expansion" style="border-radius:20px;border:1.5px solid #F5F5F5;margin-bottom:12px;">' +
+                '<button type="button" class="cc-expansion-head" style="padding:16px 20px;font-size:16px;font-weight:700;color:#000000;">' +
+                  '<span>' + f[0] + '</span><span class="material-icons-round cc-expansion-arrow" style="color:#BDBDBD;">expand_more</span>' +
+                '</button>' +
+                '<div class="cc-expansion-body" style="padding:0 20px 20px;font-size:14px;line-height:1.6;color:#757575;">' + f[1] + '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+
+      root.querySelectorAll('.cc-expansion-head').forEach(function (h) {
+        h.addEventListener('click', function () { h.parentElement.classList.toggle('open'); });
+      });
+      document.getElementById('helpWa').addEventListener('click', function () { CCNav.openWhatsApp('6281234567890', 'Customer Support'); });
+      document.getElementById('helpEmail').addEventListener('click', function () { CCToast.show('[Demo UI] Membuka mailto:support@citycourier.id', 'dark'); });
+      document.getElementById('helpSearch').addEventListener('input', function (e) {
+        var q = (e.target.value || '').toLowerCase();
+        root.querySelectorAll('.cc-expansion').forEach(function (card) {
+          card.style.display = card.textContent.toLowerCase().indexOf(q) !== -1 ? 'block' : 'none';
+        });
+      });
+
+      CCShell.init({ role: 'Shared / Customer', screenName: 'HelpScreen' });
+    })();
+  </script>
+</body>
+</html>

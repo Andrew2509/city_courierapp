@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Siapkan Dokumen Anda — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/daftar-kurir-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var ITEMS = [
+        { iconCls: 'material-icons-outlined', icon: 'badge', title: 'KTP Aktif', sub: 'Kartu Tanda Penduduk yang masih berlaku (WNI).' },
+        { iconCls: 'material-icons-round', icon: 'smartphone', title: 'Nomor HP Aktif', sub: 'Nomor yang dapat dihubungi dan terhubung ke WhatsApp.' },
+        { iconCls: 'material-icons-round', icon: 'two_wheeler', title: 'Kendaraan Layak', sub: 'Motor atau mobil dalam kondisi prima untuk operasional.' },
+        { iconCls: 'material-icons-round', icon: 'badge', title: 'SIM Sesuai', sub: 'Surat Izin Mengemudi (C untuk motor, A untuk mobil) yang aktif.' },
+        { iconCls: 'material-icons-outlined', icon: 'description', title: 'STNK', sub: 'Surat Tanda Nomor Kendaraan yang masih berlaku.' },
+        { iconCls: 'material-icons-round', icon: 'face', title: 'Foto Diri', sub: 'Pas foto terbaru dengan wajah terlihat jelas (tidak memakai kacamata hitam/masker).' },
+        { iconCls: 'material-icons-round', icon: 'folder_open', title: 'Dokumen Pendukung', sub: 'SKCK atau surat keterangan domisili (jika diperlukan).' }
+      ];
+
+      root.innerHTML =
+        CCDaftarKurirUI.renderHeader({ title: 'Siapkan Dokumen Anda', backHref: 'daftar-kurir-informasi.html' }) +
+        '<div class="cc-scroll" style="background:#F8FAFC;padding:16px 16px 20px;">' +
+          '<h1 style="margin:0;font-size:20px;font-weight:700;color:#191B23;line-height:1.3;">Siapkan Dokumen Anda</h1>' +
+          '<p style="margin:8px 0 24px;font-size:13.5px;font-weight:400;color:#475569;line-height:1.5;">Pastikan Anda telah memenuhi kriteria dasar dan menyiapkan dokumen berikut sebelum melanjutkan pendaftaran.</p>' +
+          ITEMS.map(function (it) {
+            return '<div style="background:#FFFFFF;border-radius:12px;padding:14px;border:1px solid #E8E8E8;margin-bottom:10px;display:flex;align-items:flex-start;gap:14px;">' +
+              '<div style="width:38px;height:38px;padding:8px;border-radius:50%;background:rgba(250,136,15,0.1);color:#FA880F;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="' + it.iconCls + '" style="font-size:22px;">' + it.icon + '</span></div>' +
+              '<div style="flex:1;"><div style="font-size:15px;font-weight:600;color:#191B23;line-height:1.3;">' + it.title + '</div><div style="font-size:13.5px;color:#475569;line-height:1.45;margin-top:4px;">' + it.sub + '</div></div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        CCDaftarKurirUI.renderBottomCta('Lanjutkan Pendaftaran', { id: 'btnNext' });
+
+      document.getElementById('btnNext').addEventListener('click', function () {
+        CCNav.go('daftar-kurir-nomor-hp.html');
+      });
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'KriteriaPersyaratanScreen',
+        links: [{ label: 'Step 1: Nomor HP', href: 'daftar-kurir-nomor-hp.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

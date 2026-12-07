@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Delivery Confirmation — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var sw1 = false, sw2 = false;
+      var hasPhoto = CCState.getQueryParam('photoTaken') === '1';
+
+      function render() {
+        var canComplete = hasPhoto && sw1 && sw2;
+
+        root.innerHTML =
+          '<header class="cc-appbar" style="background:#FFFFFF;border-bottom:none;">' +
+            '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round" style="color:#000000;">arrow_back</span></button>' +
+            '<div class="cc-appbar__title" style="font-size:18px;font-weight:700;color:#000000;">Delivery Confirmation</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:12px 20px 180px;display:flex;flex-direction:column;">' +
+            /* Status Banner (#FA880F) */
+            '<div style="background:#FA880F;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px;">' +
+              '<div style="width:20px;height:20px;border-radius:50%;background:#FFFFFF;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                '<span class="material-icons-round" style="color:#FA880F;font-size:15px;">local_shipping</span>' +
+              '</div>' +
+              '<div>' +
+                '<div style="font-size:16px;font-weight:600;color:#FFFFFF;">Tiba di Lokasi Penerima</div>' +
+                '<div style="font-size:12px;color:rgba(255,255,255,0.9);margin-top:2px;">No. CC-20260103-001</div>' +
+              '</div>' +
+            '</div>' +
+
+            /* Receiver Section */
+            '<div style="margin-top:18px;background:#FFFFFF;border-radius:10px;padding:14px;border:1px solid #E8E8E8;box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
+              '<div style="display:flex;align-items:center;">' +
+                '<div style="padding:8px;border-radius:8px;background:rgba(250,136,15,0.1);display:flex;align-items:center;justify-content:center;">' +
+                  '<span class="material-icons-round" style="color:#FA880F;font-size:20px;">person</span>' +
+                '</div>' +
+                '<div style="flex:1;margin-left:12px;min-width:0;">' +
+                  '<div style="font-size:12px;color:rgba(0,0,0,0.4);">Penerima</div>' +
+                  '<div style="font-size:18px;font-weight:700;color:#000000;">Siti Aminah</div>' +
+                '</div>' +
+                '<button type="button" id="btnWa" class="cc-wa-btn" style="width:38px;height:38px;margin-left:8px;" aria-label="Chat WA Penerima"><i class="fa-brands fa-whatsapp" style="font-size:19px;"></i></button>' +
+              '</div>' +
+              '<div style="height:1px;background:#E8E8E8;margin:12px 0;"></div>' +
+              '<div style="display:flex;align-items:flex-start;gap:8px;">' +
+                '<span class="material-icons-round" style="font-size:18px;color:rgba(0,0,0,0.4);flex-shrink:0;">location_on</span>' +
+                '<div style="font-size:14px;color:rgba(0,0,0,0.8);line-height:1.4;">Komplek Griya Indah, Blok C4 No. 15, Jl. Raya Pasar Minggu, Pejaten Timur, Pasar Minggu</div>' +
+              '</div>' +
+            '</div>' +
+
+            /* Verifikasi Penyerahan */
+            '<div style="margin-top:16px;background:#F8F8F8;border-radius:12px;padding:14px;border:1px solid #E8E8E8;box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
+              '<div style="font-size:15px;font-weight:700;color:#000000;margin-bottom:12px;">Verifikasi Penyerahan</div>' +
+              '<div style="display:flex;align-items:center;padding:4px 0;">' +
+                '<div style="width:22px;height:22px;border-radius:50%;background:' + (sw1 ? '#4CAF50' : '#E8E8E8') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round" style="color:#FFFFFF;font-size:14px;">check</span></div>' +
+                '<span style="flex:1;margin:0 12px;font-size:15px;color:#000000;">Identitas penerima sudah dikonfirmasi</span>' +
+                '<label class="cc-switch"><input id="cSw1" type="checkbox"' + (sw1 ? ' checked' : '') + ' /><span class="cc-switch__track" style="' + (sw1 ? 'background:#FA880F;' : 'background:#E8E8E8;') + '"></span></label>' +
+              '</div>' +
+              '<div style="display:flex;align-items:center;padding:4px 0;margin-top:4px;">' +
+                '<div style="width:22px;height:22px;border-radius:50%;background:' + (sw2 ? '#4CAF50' : '#E8E8E8') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round" style="color:#FFFFFF;font-size:14px;">check</span></div>' +
+                '<span style="flex:1;margin:0 12px;font-size:15px;color:#000000;">Paket sudah diserahkan ke penerima</span>' +
+                '<label class="cc-switch"><input id="cSw2" type="checkbox"' + (sw2 ? ' checked' : '') + ' /><span class="cc-switch__track" style="' + (sw2 ? 'background:#FA880F;' : 'background:#E8E8E8;') + '"></span></label>' +
+              '</div>' +
+            '</div>' +
+
+            /* Bukti Pengantaran (Photo) */
+            '<div style="margin-top:16px;background:#FFFFFF;border-radius:12px;padding:16px;border:1px solid #E8E8E8;box-shadow:0 2px 8px rgba(0,0,0,0.04);">' +
+              '<div style="font-size:18px;font-weight:700;color:#000000;">Bukti Pengantaran</div>' +
+              '<div style="font-size:12px;color:rgba(0,0,0,0.4);margin-top:4px;margin-bottom:16px;">Ambil foto paket bersama penerima</div>' +
+              (hasPhoto
+                ? '<div style="position:relative;border-radius:10px;overflow:hidden;">' +
+                    '<img src="../../assets/images/Single_Order.png" alt="Bukti" style="width:100%;height:160px;object-fit:cover;display:block;" />' +
+                    '<div style="position:absolute;top:8px;right:8px;padding:6px 10px;border-radius:20px;background:#4CAF50;color:#FFFFFF;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;">' +
+                      '<span class="material-icons-round" style="font-size:14px;">check_circle</span><span>Foto Berhasil</span>' +
+                    '</div>' +
+                    '<button type="button" id="btnTakePhoto" style="position:absolute;bottom:8px;right:8px;padding:6px 12px;border-radius:20px;background:#FFFFFF;color:#FA880F;box-shadow:0 2px 4px rgba(0,0,0,0.2);display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;">' +
+                      '<span class="material-icons-round" style="font-size:14px;">refresh</span><span>Ganti</span>' +
+                    '</button>' +
+                  '</div>'
+                : '<button type="button" id="btnTakePhoto" style="width:100%;height:52px;border-radius:10px;border:1px solid #FA880F;background:#FFFFFF;color:#FA880F;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600;">' +
+                    '<span class="material-icons-outlined" style="font-size:20px;">camera_alt</span><span>Ambil Foto Bukti</span>' +
+                  '</button>') +
+            '</div>' +
+
+            /* Detail Barang */
+            '<div style="margin-top:16px;background:#F8F8F8;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px;">' +
+              '<div style="padding:10px;background:#FFFFFF;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                '<span class="material-icons-outlined" style="font-size:20px;color:rgba(0,0,0,0.4);">inventory_2</span>' +
+              '</div>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:16px;font-weight:600;color:#000000;">1x Paket Dokumen Penting</div>' +
+                '<div style="font-size:12px;color:rgba(0,0,0,0.4);margin-top:2px;">Berat: 0.5 kg • 30x21x2 cm</div>' +
+              '</div>' +
+            '</div>' +
+
+            /* Instruksi Khusus */
+            '<div style="margin-top:16px;background:rgba(250,136,15,0.05);border:1px solid rgba(250,136,15,0.3);border-radius:12px;padding:16px;display:flex;align-items:flex-start;gap:12px;">' +
+              '<span class="material-icons-outlined" style="color:#FA880F;font-size:20px;flex-shrink:0;">info</span>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:14px;font-weight:700;color:#FA880F;">Instruksi Khusus</div>' +
+                '<div style="font-size:14px;color:rgba(0,0,0,0.8);line-height:1.4;margin-top:4px;">Tolong ketuk pintu pagar, jangan dibunyikan bel. Letakkan di teras jika tidak ada orang.</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          /* Sticky Bottom Sheet */
+          '<div style="position:absolute;bottom:0;left:0;right:0;background:#FFFFFF;padding:12px 20px 16px;box-shadow:0 -4px 16px rgba(0,0,0,0.08);z-index:20;">' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">' +
+              '<button type="button" id="btnWaBottom" class="cc-wa-pill" style="width:100%;padding:12px 8px;border-radius:10px;font-size:12px;font-weight:700;"><i class="fa-brands fa-whatsapp" style="font-size:18px;"></i><span>Chat WA Penerima</span></button>' +
+              '<button type="button" id="btnIssue" style="width:100%;padding:12px 8px;border-radius:10px;border:1px solid #E8E8E8;background:#FFFFFF;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;color:#000000;"><span class="material-icons-outlined" style="font-size:18px;">warning_amber</span><span>Laporkan Masalah</span></button>' +
+            '</div>' +
+            '<div style="height:12px;"></div>' +
+            (!canComplete
+              ? '<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;font-size:12px;color:rgba(0,0,0,0.4);">' +
+                  '<span class="material-icons-outlined" style="font-size:14px;">info</span>' +
+                  '<span>Lengkapi verifikasi dan foto untuk melanjutkan</span>' +
+                '</div>'
+              : '') +
+            '<button type="button" id="btnFinish" class="cc-btn" ' + (canComplete ? '' : 'disabled ') + 'style="height:52px;border-radius:12px;font-size:17px;font-weight:700;background:' + (canComplete ? '#FA880F' : '#E8E8E8') + ';color:' + (canComplete ? '#FFFFFF' : '#94A3B8') + ';' + (canComplete ? 'box-shadow:0 4px 12px rgba(250,136,15,0.4);' : '') + '">' +
+              (canComplete ? '<span class="material-icons-round" style="font-size:20px;">check_circle_outline</span>' : '') +
+              '<span>Selesaikan Pengiriman</span>' +
+            '</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('driver-confirm.html'); });
+        document.getElementById('btnWa').addEventListener('click', function () { CCNav.openWhatsApp('081398765432', 'Penerima', 'CC-20260103-001', 'Siti Aminah'); });
+        document.getElementById('btnWaBottom').addEventListener('click', function () { CCNav.openWhatsApp('081398765432', 'Penerima', 'CC-20260103-001', 'Siti Aminah'); });
+        document.getElementById('cSw1').addEventListener('change', function (e) { sw1 = e.target.checked; render(); });
+        document.getElementById('cSw2').addEventListener('change', function (e) { sw2 = e.target.checked; render(); });
+        document.getElementById('btnTakePhoto').addEventListener('click', function () {
+          if (!hasPhoto) {
+            hasPhoto = true;
+            CCToast.show('[Demo UI] Foto bukti pengantaran diambil.', 'success');
+            render();
+          } else {
+            CCNav.go('driver-photo-capture.html');
+          }
+        });
+        document.getElementById('btnIssue').addEventListener('click', function () { CCToast.show('Fitur lapor masalah akan segera hadir!', 'warning'); });
+        document.getElementById('btnFinish').addEventListener('click', function () {
+          if (!canComplete) return;
+          CCNav.go('driver-delivery-complete.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverDeliveryConfirmationScreen',
+        currentState: (hasPhoto && sw1 && sw2) ? 'ready' : 'incomplete',
+        states: [
+          { id: 'incomplete', label: 'Belum Lengkap' },
+          { id: 'ready', label: 'Siap Selesai' }
+        ],
+        onStateChange: function (next) {
+          var ready = next === 'ready';
+          sw1 = ready;
+          sw2 = ready;
+          hasPhoto = ready;
+          render();
+        },
+        links: [{ label: 'Selesai Pengantaran', href: 'driver-delivery-complete.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Penarikan Berhasil — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot" style="background:#FFFFFF;"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || 250000;
+
+      function sumRow(label, value, color) {
+        return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">' +
+          '<span style="font-size:13px;font-weight:700;color:#94A3B8;flex:0 0 40%;">' + label + '</span>' +
+          '<span style="font-size:13px;font-weight:800;color:' + (color || '#0F172A') + ';text-align:right;flex:1;">' + value + '</span>' +
+        '</div>';
+      }
+
+      root.innerHTML =
+        '<div class="cc-scroll" style="background:#FFFFFF;padding:32px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">' +
+          '<div style="width:80px;height:80px;border-radius:50%;background:#ECFDF5;border:2px solid #FFFFFF;box-shadow:0 8px 20px rgba(16,185,129,0.20);display:flex;align-items:center;justify-content:center;margin-bottom:24px;">' +
+            '<span class="material-icons-round" style="font-size:38px;color:#10B981;">check_circle</span>' +
+          '</div>' +
+
+          '<h1 style="margin:0;font-size:20px;font-weight:900;color:#0F172A;">Permintaan Penarikan Dikirim</h1>' +
+          '<p style="margin:8px 0 32px;font-size:13px;color:#64748B;line-height:1.5;">Dana penarikan saldo Anda sedang diproses. Rekening BCA tujuan akan menerima dana dalam 1-2 hari kerja.</p>' +
+
+          '<div style="width:100%;background:#F8FAFC;border-radius:24px;border:1.5px solid #F1F5F9;padding:20px;display:flex;flex-direction:column;gap:12px;text-align:left;">' +
+            sumRow('Nominal Penarikan', CCFormat.formatRupiah(amount), '#EC5B13') +
+            sumRow('Bank Penerima', 'BCA (8220412890)') +
+            sumRow('Atas Nama', 'ANDREW KUSUMA') +
+            sumRow('Biaya Admin', 'Rp 5.000 (Dipotong Otomatis)') +
+          '</div>' +
+
+          '<button type="button" id="btnBackWallet" style="margin-top:40px;width:100%;height:56px;border-radius:16px;border:none;background:#EC5B13;color:#FFFFFF;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;">' +
+            '<span>Kembali ke Dompet</span>' +
+            '<span class="material-icons-round" style="font-size:18px;">account_balance_wallet</span>' +
+          '</button>' +
+        '</div>';
+
+      document.getElementById('btnBackWallet').addEventListener('click', function () { CCNav.replace('courier-dompet.html'); });
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DriverWithdrawSuccessScreen',
+        links: [{ label: 'Kembali ke Dompet', href: 'courier-dompet.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

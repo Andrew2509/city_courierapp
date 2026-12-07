@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Upload Dokumen — Daftar Kurir</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-btn--app-orange:disabled { background-color: #F1F5F9; color: #64748B; }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../components/daftar-kurir-ui.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var docs = CCState.load().daftarKurir.docs || { KTP: true, SIM: true, STNK: false, SKCK: false };
+      if (CCState.getQueryParam('ktpDone') === '1') docs.KTP = true;
+
+      var DOC_META = [
+        { id: 'KTP', title: 'Kartu Tanda Penduduk (KTP)', icon: 'badge', cta: 'Ambil Foto', ctaIcon: 'camera_alt' },
+        { id: 'SIM', title: 'Surat Izin Mengemudi (SIM)', icon: 'directions_car', cta: 'Unggah SIM', ctaIcon: 'upload' },
+        { id: 'STNK', title: 'Surat Tanda Nomor Kendaraan (STNK)', icon: 'description', cta: 'Unggah STNK', ctaIcon: 'upload' },
+        { id: 'SKCK', title: 'Surat Keterangan Catatan Kepolisian (SKCK)', icon: 'policy', cta: 'Unggah SKCK', ctaIcon: 'upload' }
+      ];
+
+      function render() {
+        var allUploaded = docs.KTP && docs.SIM && docs.STNK && docs.SKCK;
+
+        root.innerHTML =
+          CCDaftarKurirUI.renderHeader({ title: 'Upload Dokumen', backHref: 'daftar-kurir-data-kendaraan.html', currentStep: 3, totalSteps: 4 }) +
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:32px 16px 24px;">' +
+            '<h1 style="margin:0;font-size:20px;font-weight:700;color:#191B23;line-height:1.3;">Lengkapi Dokumen Anda</h1>' +
+            '<p style="margin:8px 0 24px;font-size:13.5px;color:#475569;line-height:1.5;">Unggah dokumen asli yang jelas dan terbaca untuk verifikasi akun kurir Anda.</p>' +
+            DOC_META.map(function (d) {
+              var ok = Boolean(docs[d.id]);
+              return ok ? (
+                '<div style="margin-bottom:16px;background:#FFFFFF;border-radius:8px;padding:16px;border:1px solid #E8E8E8;box-shadow:0 4px 12px rgba(0,0,0,0.02);display:flex;align-items:center;gap:16px;">' +
+                  '<div style="width:48px;height:48px;border-radius:50%;background:#F8FAFC;color:#FA880F;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-outlined">' + d.icon + '</span></div>' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div style="font-size:14px;font-weight:600;color:#191B23;">' + d.title + '</div>' +
+                    '<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#FA880F;margin-top:4px;"><span class="material-icons-round" style="font-size:14px;">check_circle</span><span>Berhasil diunggah</span></div>' +
+                  '</div>' +
+                  '<button type="button" data-del-doc="' + d.id + '" style="background:none;border:none;color:#EF4444;cursor:pointer;padding:6px;"><span class="material-icons-outlined">delete</span></button>' +
+                '</div>'
+              ) : (
+                '<div data-up-doc="' + d.id + '" style="margin-bottom:16px;background:#FFFFFF;border-radius:8px;padding:16px;border:2px dashed #FA880F;box-shadow:0 4px 12px rgba(0,0,0,0.05);cursor:pointer;">' +
+                  '<div style="display:flex;align-items:center;gap:16px;">' +
+                    '<div style="width:48px;height:48px;border-radius:50%;background:rgba(250,136,15,0.1);color:#FA880F;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-outlined">' + d.icon + '</span></div>' +
+                    '<div style="flex:1;min-width:0;">' +
+                      '<div style="font-size:14px;font-weight:600;color:#191B23;">' + d.title + '</div>' +
+                      '<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:#DC2626;margin-top:4px;"><span class="material-icons-round" style="font-size:14px;">error</span><span>Belum diunggah</span></div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="margin-top:16px;width:100%;padding:10px 12px;border-radius:10px;background:#FA880F;color:#FFFFFF;font-size:13.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;">' +
+                    '<span class="material-icons-round" style="font-size:18px;">' + d.ctaIcon + '</span><span>' + d.cta + '</span>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>' +
+          CCDaftarKurirUI.renderBottomCta('Lanjutkan', { id: 'btnNext', disabled: !allUploaded });
+
+        root.querySelectorAll('[data-up-doc]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var id = el.getAttribute('data-up-doc');
+            if (id === 'KTP') {
+              CCState.update(function (s) { s.daftarKurir.docs = docs; });
+              CCNav.go('daftar-kurir-verifikasi-ktp.html');
+            } else {
+              docs[id] = true;
+              CCState.update(function (s) { s.daftarKurir.docs = docs; });
+              CCToast.show('[Demo UI] Dokumen ' + id + ' berhasil diunggah.', 'success');
+              render();
+            }
+          });
+        });
+        root.querySelectorAll('[data-del-doc]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            docs[el.getAttribute('data-del-doc')] = false;
+            CCState.update(function (s) { s.daftarKurir.docs = docs; });
+            render();
+          });
+        });
+        document.getElementById('btnNext').addEventListener('click', function () {
+          if (!allUploaded) return;
+          CCState.update(function (s) { s.daftarKurir.docs = docs; });
+          CCNav.go('daftar-kurir-foto-wajah.html');
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'UploadDokumenScreen',
+        links: [
+          { label: 'Verifikasi KTP', href: 'daftar-kurir-verifikasi-ktp.html' },
+          { label: 'Foto Wajah', href: 'daftar-kurir-foto-wajah.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

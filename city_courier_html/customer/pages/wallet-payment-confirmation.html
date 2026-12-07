@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pembayaran City Wallet — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var checkout = st.checkoutDraft || { totalAmount: 18500, trackingNumber: st.activeOrder.resi, isDropoff: false };
+      var viewState = CCState.getQueryParam('state') || (checkout.isDropoff ? 'dropoff' : 'pickup');
+
+      function detailRow(label, value, valueColor) {
+        return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:11px;font-size:12.5px;">' +
+          '<span style="color:#64748B;">' + label + '</span>' +
+          '<span style="color:' + (valueColor || '#0F172A') + ';font-weight:600;text-align:right;max-width:60%;word-break:break-word;">' + value + '</span>' +
+        '</div>';
+      }
+
+      function copyRow(id, label, value) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:11px;font-size:12.5px;">' +
+          '<span style="color:#64748B;">' + label + '</span>' +
+          '<button type="button" id="' + id + '" style="border:none;background:none;padding:0;display:inline-flex;align-items:center;gap:5px;color:#0F172A;font-weight:700;font-size:12.5px;cursor:pointer;">' +
+            '<span>' + value + '</span>' +
+            '<span class="material-icons-round" style="font-size:15px;color:#EC5B13;">content_copy</span>' +
+          '</button>' +
+        '</div>';
+      }
+
+      function render() {
+        var isDrop = viewState === 'dropoff';
+        var remaining = (st.wallet && st.wallet.availableBalance !== undefined) ? st.wallet.availableBalance : 466500;
+        var resi = checkout.trackingNumber || st.activeOrder.resi || 'CC261204A324';
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Pembayaran City Wallet</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 24px;">' +
+            '<div style="background:#FFFFFF;border-radius:16px;padding:24px 20px 20px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);">' +
+              '<div style="width:56px;height:56px;border-radius:50%;background:#DCFCE7;border:5px solid #BBF7D0;color:#059669;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">' +
+                '<span class="material-icons-round" style="font-size:28px;">check</span>' +
+              '</div>' +
+              '<div style="font-size:18px;font-weight:700;color:#0F172A;text-align:center;">Pembayaran Berhasil</div>' +
+              '<div style="font-size:12.5px;color:#64748B;text-align:center;margin-top:4px;">Saldo City Wallet telah terpotong</div>' +
+              '<div style="font-size:28px;font-weight:700;color:#0F172A;text-align:center;letter-spacing:-0.5px;margin-top:16px;">' + CCFormat.formatRupiah(checkout.totalAmount) + '</div>' +
+
+              '<div style="height:1px;background:#E2E8F0;margin:20px 0 3px;"></div>' +
+
+              detailRow('Status', 'Lunas', '#15803D') +
+              (isDrop ? detailRow('Status Pengiriman', 'Menunggu Diantar ke Drop Point', '#F59E0B') : '') +
+              detailRow('Metode', 'City Wallet') +
+              copyRow('copyRef', 'Referensi', 'WLT-9981204') +
+              copyRow('copyResi', 'No. Resi', resi) +
+              (isDrop
+                ? detailRow('Drop Point', 'Drop Point City Courier Waru') +
+                  detailRow('Alamat Drop Point', 'Jl. Brigjend Katamso No. 12, Wedoro, Waru, Sidoarjo') +
+                  detailRow('Penerima', 'Fajar (081234567890)') +
+                  detailRow('Alamat Tujuan', 'Jl. Semolowaru No. 45, Sukolilo, Surabaya') +
+                  detailRow('Paket', 'Dokumen Kontrak & Elektronik • 2 kg')
+                : '') +
+              detailRow('Rute', 'Sidoarjo \u2192 Surabaya') +
+              detailRow(isDrop ? 'Layanan' : 'Armada', isDrop ? 'City Courier - Reguler' : 'Sepeda Motor • Reguler') +
+
+              '<div style="height:1px;background:#E2E8F0;margin:14px 0;"></div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+                '<span style="font-size:13px;font-weight:500;color:#64748B;">Sisa Saldo</span>' +
+                '<span style="font-size:14.5px;font-weight:700;color:#0F172A;">' + CCFormat.formatRupiah(remaining) + '</span>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<button type="button" id="btnTrack" class="cc-btn cc-btn--outline" style="min-height:46px;height:46px;border-radius:12px;padding:0 10px;">Lacak Pesanan</button>' +
+            '<button type="button" id="btnHome" class="cc-btn cc-btn--primary" style="min-height:46px;height:46px;border-radius:12px;padding:0 10px;">Kembali ke Beranda</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.replace('home.html'); });
+        document.getElementById('copyRef').addEventListener('click', function () { CCNav.copyText('WLT-9981204', 'Referensi'); });
+        document.getElementById('copyResi').addEventListener('click', function () { CCNav.copyText(resi, 'Nomor Resi'); });
+        document.getElementById('btnTrack').addEventListener('click', function () { CCNav.go('tracking-detail.html?resi=' + encodeURIComponent(resi)); });
+        document.getElementById('btnHome').addEventListener('click', function () { CCNav.replace('home.html'); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'WalletPaymentConfirmationScreen',
+        currentState: viewState,
+        states: [
+          { id: 'pickup', label: 'Struk Pickup' },
+          { id: 'dropoff', label: 'Struk Dropoff' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Live Tracking', href: 'tracking-detail.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

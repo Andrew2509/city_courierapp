@@ -368,6 +368,7 @@ class CustomDropdownField<T> extends StatelessWidget {
           initialValue: value,
           isExpanded: true,
           isDense: false,
+          dropdownColor: Colors.white,
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
             color: DaftarKurirColors.textSub,

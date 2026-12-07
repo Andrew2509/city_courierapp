@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tambah Rekening Bank — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .ab-field-label {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .ab-dropdown-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .ab-status-chip {
+      padding: 3px 8px;
+      border-radius: 8px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .ab-status-chip.verified {
+      background: #DCFCE7;
+      color: #166534;
+    }
+    .ab-status-chip.unverified {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+    .ab-default-card {
+      padding: 8px 14px;
+      background: #FFFFFF;
+      border-radius: 10px;
+      border: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var BANKS = [
+        { code: 'ID_BCA', name: 'Bank BCA' },
+        { code: 'ID_BRI', name: 'Bank BRI' },
+        { code: 'ID_BNI', name: 'Bank BNI' },
+        { code: 'ID_MANDIRI', name: 'Bank Mandiri' },
+        { code: 'ID_PERMATA', name: 'Bank Permata' },
+        { code: 'ID_CIMB', name: 'Bank CIMB Niaga' },
+        { code: 'ID_BSI', name: 'Bank Syariah Indonesia (BSI)' }
+      ];
+
+      var selectedCode = 'ID_BCA';
+      var accNo = '8220412890';
+      var holder = 'PRINCENTON ANDREW B MASRIKAT';
+      var setAsDefault = true;
+
+      function currentBank() {
+        for (var i = 0; i < BANKS.length; i++) {
+          if (BANKS[i].code === selectedCode) return BANKS[i];
+        }
+        return BANKS[0];
+      }
+
+      function openBankDropdown() {
+        var html =
+          '<div>' +
+            '<div style="font-size:15.5px;font-weight:700;color:#0F172A;margin-bottom:10px;">Pilih Bank</div>' +
+            BANKS.map(function (b) {
+              var active = b.code === selectedCode;
+              return (
+                '<button type="button" data-pick-bank="' + b.code + '" style="width:100%;padding:10px 4px;border:none;border-bottom:1px solid #F1F5F9;background:transparent;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;">' +
+                  CCIcons.paymentLogo(b.name, { width: 40, size: 26, borderRadius: 6, assetBase: '../../assets' }) +
+                  '<span style="flex:1;font-size:13.5px;font-weight:600;color:#0F172A;">' + b.name + '</span>' +
+                  (active ? '<span class="material-icons-round" style="font-size:19px;color:#EC5B13;">check</span>' : '') +
+                '</button>'
+              );
+            }).join('') +
+          '</div>';
+        var sh = CCSheet.open({ content: html });
+        sh.body.querySelectorAll('[data-pick-bank]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            selectedCode = btn.getAttribute('data-pick-bank');
+            sh.close();
+            render();
+          });
+        });
+      }
+
+      function render() {
+        var bank = currentBank();
+        var isVerified = accNo.replace(/\D/g, '').length >= 6 && holder.trim().length > 0;
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span></button>' +
+            '<div class="cc-appbar__title" style="color:#0F172A;">Tambah Rekening Bank</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#FFFFFF;padding:12px 16px 24px;display:flex;flex-direction:column;">' +
+            '<div class="ab-field-label">Pilih Bank</div>' +
+            '<div style="height:8px;"></div>' +
+            '<button type="button" id="btnBankSelect" class="ab-dropdown-btn">' +
+              CCIcons.paymentLogo(bank.name, { width: 40, size: 26, borderRadius: 6, assetBase: '../../assets' }) +
+              '<span style="flex:1;font-size:13.5px;font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + bank.name + '</span>' +
+              '<span class="material-icons-round" style="font-size:20px;color:#64748B;">keyboard_arrow_down</span>' +
+            '</button>' +
+
+            '<div style="height:18px;"></div>' +
+            '<div class="ab-field-label">Nomor Rekening Bank</div>' +
+            '<div style="height:8px;"></div>' +
+            '<div class="cc-input-wrap"><input id="inpNo" type="tel" inputmode="numeric" value="' + accNo + '" placeholder="Contoh: 1234567890" style="font-size:15px;font-weight:600;color:#0F172A;" /></div>' +
+
+            (isVerified
+              ? '<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#ECFDF5;border:1px solid #BBF7D0;display:flex;align-items:center;gap:8px;">' +
+                  '<span class="material-icons-round" style="font-size:18px;color:#15803D;">verified</span>' +
+                  '<div>' +
+                    '<div style="font-size:10.5px;font-weight:700;color:#15803D;">Terverifikasi otomatis</div>' +
+                    '<div style="font-size:12.5px;font-weight:700;color:#166534;">' + holder + '</div>' +
+                  '</div>' +
+                '</div>'
+              : '<div style="margin-top:8px;padding:10px 12px;border-radius:12px;background:#FFFBEB;border:1px solid #FDE68A;display:flex;align-items:flex-start;gap:8px;">' +
+                  '<span class="material-icons-round" style="font-size:17px;color:#B45309;margin-top:1px;">edit_note</span>' +
+                  '<div>' +
+                    '<div style="font-size:11.5px;font-weight:700;color:#92400E;">Belum terverifikasi</div>' +
+                    '<div style="font-size:11.5px;color:#78350F;line-height:1.35;margin-top:2px;">Masukkan minimal 6 digit nomor rekening atau isi nama pemilik rekening secara manual.</div>' +
+                  '</div>' +
+                '</div>') +
+
+            '<div style="margin-top:6px;font-size:11.5px;color:#94A3B8;">Pastikan nomor rekening aktif; nama pemilik diisi otomatis bila tersedia.</div>' +
+
+            '<div style="height:18px;"></div>' +
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<span class="ab-field-label">Nama Pemilik Rekening</span>' +
+              '<span class="ab-status-chip ' + (isVerified ? 'verified' : 'unverified') + '">' + (isVerified ? 'TERVERIFIKASI' : 'BELUM TERVERIFIKASI') + '</span>' +
+            '</div>' +
+            '<div style="height:8px;"></div>' +
+            '<div class="cc-input-wrap"><input id="inpHolder" type="text" value="' + holder + '" placeholder="Nama pemilik sesuai buku tabungan" style="font-size:14px;font-weight:600;color:#0F172A;text-transform:uppercase;" /></div>' +
+
+            '<div style="height:18px;"></div>' +
+            '<div class="ab-default-card">' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:13px;font-weight:600;color:#0F172A;">Jadikan Rekening Utama</div>' +
+                '<div style="font-size:11.5px;color:#64748B;margin-top:2px;">Dipilih otomatis saat tarik saldo</div>' +
+              '</div>' +
+              '<label class="cc-switch"><input id="swPrimary" type="checkbox"' + (setAsDefault ? ' checked' : '') + ' /><span class="cc-switch__track"></span></label>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom">' +
+            '<button type="button" id="btnSave" class="cc-btn cc-btn--primary" style="font-size:13.5px;">Simpan Rekening Bank</button>' +
+            '<div class="cc-security-note">' +
+              '<span class="material-icons-round" style="font-size:14px;">verified_user</span>' +
+              '<span>Data rekening tersimpan aman untuk penarikan saldo kurir.</span>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('courier-withdrawal-v1.html'); });
+        document.getElementById('btnBankSelect').addEventListener('click', openBankDropdown);
+        document.getElementById('inpNo').addEventListener('input', function (e) {
+          accNo = e.target.value.replace(/\D/g, '');
+          e.target.value = accNo;
+          if (accNo.length >= 6 && !holder) {
+            holder = 'PRINCENTON ANDREW B MASRIKAT';
+            render();
+          }
+        });
+        document.getElementById('inpHolder').addEventListener('input', function (e) {
+          holder = e.target.value.toUpperCase();
+        });
+        document.getElementById('swPrimary').addEventListener('change', function (e) {
+          setAsDefault = e.target.checked;
+        });
+        document.getElementById('btnSave').addEventListener('click', function () {
+          if (accNo.trim().length < 6 || !holder.trim()) {
+            CCToast.show('Masukkan nomor rekening dan nama pemilik dengan benar.', 'error');
+            return;
+          }
+          CCToast.show('[Demo UI] ' + bank.name + ' disimpan sebagai rekening penarikan.', 'success');
+          setTimeout(function () { CCNav.back('courier-withdrawal-v1.html'); }, 450);
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'AddBankAccountScreen',
+        links: [{ label: 'Kembali Tarik Saldo', href: 'courier-withdrawal-v1.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -469,6 +469,7 @@ class _HostedPaymentScreenState extends State<HostedPaymentScreen> {
           if (_canEmbedWebView && _controller != null)
             PopupMenuButton<String>(
               color: cardColor,
+              surfaceTintColor: Colors.transparent,
               icon: Icon(Icons.more_vert, color: inkColor, size: 20),
               onSelected: (value) {
                 if (value == 'reload') _controller?.reload();

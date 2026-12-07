@@ -92,14 +92,17 @@ void main() {
     tester.widget<TextField>(textFields.at(1)).controller!.text = 'Siti (0856...)';
     await tester.pumpAndSettle();
 
-    final mobilLabel = find.text('Mobil (Kapasitas Besar)');
+    final dropdownBtn = find.byKey(const Key('vehicle_dropdown_button'));
     await tester.scrollUntilVisible(
-      mobilLabel,
+      dropdownBtn,
       120,
       scrollable: find.byType(Scrollable).first,
     );
 
-    expect(mobilLabel, findsOneWidget);
+    expect(
+      find.descendant(of: dropdownBtn, matching: find.text('Mobil')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tombol Ci-Food dan Ci-Ride membuka halaman Dalam Pengembangan',

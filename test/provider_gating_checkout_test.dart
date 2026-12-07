@@ -4,7 +4,6 @@ import 'package:city_courierapp/models/payment/payment_method.dart';
 import 'package:city_courierapp/models/wallet/wallet_models.dart';
 import 'package:city_courierapp/screens/home/shipping/payment_method_screen.dart';
 import 'package:city_courierapp/screens/wallet/customer_wallet_dashboard_screen.dart';
-import 'package:city_courierapp/screens/wallet/topup_method_screen.dart';
 import 'package:city_courierapp/services/maps/location_repository.dart';
 import 'package:city_courierapp/services/payment/payment_service.dart';
 import 'package:city_courierapp/services/provider_availability_service.dart';
@@ -237,26 +236,6 @@ void main() {
       expect(find.text('VIRTUAL ACCOUNT'), findsNothing);
       expect(find.text('E-WALLET'), findsNothing);
       expect(find.textContaining('COD'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'TopupMethodScreen disables submission & explains when gateway is OFF',
-    (tester) async {
-      final walletService = buildMockWalletService(topupEnabled: false);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: TopupMethodScreen(amount: 50000, service: walletService),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Metode Top-Up Tidak Tersedia'), findsOneWidget);
-      expect(find.textContaining('dinonaktifkan oleh Admin'), findsOneWidget);
-
-      final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
-      expect(button.onPressed, isNull);
     },
   );
 

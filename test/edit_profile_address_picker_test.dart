@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:city_courierapp/data/models/address_model.dart';
-import 'package:city_courierapp/screens/location/drop_point_picker_screen.dart';
 import 'package:city_courierapp/screens/maps/location_picker_screen.dart';
 import 'package:city_courierapp/screens/profile/edit_profile_screen.dart';
 import 'package:city_courierapp/services/maps/geocoding_service.dart';
@@ -132,9 +131,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // 3. Tampilan yang muncul sama dengan Pilih dari Peta pada Tambah Alamat
-      //    (LocationPickerScreen, bukan DropPointPickerScreen / Pilih Titik Antar).
+      //    (LocationPickerScreen, bukan Pilih Titik Antar).
       expect(find.byType(LocationPickerScreen), findsOneWidget);
-      expect(find.byType(DropPointPickerScreen), findsNothing);
       expect(find.text('Pilih Titik Antar'), findsNothing);
       expect(find.text('Set lokasi pengiriman'), findsOneWidget);
 

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Rekening &amp; E-Wallet — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var BANK_CHANNELS = [
+        { code: 'BCA', name: 'Bank BCA' },
+        { code: 'BRI', name: 'Bank BRI' },
+        { code: 'BNI', name: 'Bank BNI' },
+        { code: 'MANDIRI', name: 'Bank Mandiri' },
+        { code: 'PERMATA', name: 'Bank Permata' },
+        { code: 'CIMB', name: 'CIMB Niaga' },
+        { code: 'BSI', name: 'Bank Syariah Indonesia' }
+      ];
+      var EWALLET_CHANNELS = [
+        { code: 'DANA', name: 'DANA' },
+        { code: 'GOPAY', name: 'GoPay' },
+        { code: 'OVO', name: 'OVO' },
+        { code: 'SHOPEEPAY', name: 'ShopeePay' },
+        { code: 'LINKAJA', name: 'LinkAja' }
+      ];
+      var items = [
+        { id: 1, type: 'bank', code: 'BCA', bank: 'Bank BCA', number: '•••• •••• 2890', holder: 'ANDREW KUSUMA', isDefault: true, verified: true },
+        { id: 2, type: 'ewallet', code: 'GOPAY', bank: 'GoPay', number: '0812••••7890', holder: 'ANDREW KUSUMA', isDefault: false, verified: true }
+      ];
+      var viewState = CCState.getQueryParam('state') || 'list';
+
+      function openAddSheet(initialType) {
+        var destType = initialType || 'bank';
+        var selectedCode = destType === 'bank' ? BANK_CHANNELS[0].code : EWALLET_CHANNELS[0].code;
+        var numVal = '';
+        var holderVal = 'ANDREW KUSUMA';
+
+        function drawSheet(sh) {
+          var channels = destType === 'bank' ? BANK_CHANNELS : EWALLET_CHANNELS;
+          var pill = function (typeKey, label, icon) {
+            var on = destType === typeKey;
+            return '<button type="button" data-sht-type="' + typeKey + '" style="flex:1;padding:11px 12px;border-radius:14px;border:' + (on ? '1.5px solid #EC5B13' : '1px solid #E2E8F0') + ';background:' + (on ? 'rgba(236,91,19,0.08)' : '#FFFFFF') + ';display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;">' +
+              '<span class="material-icons-outlined" style="font-size:16px;color:' + (on ? '#EC5B13' : '#64748B') + ';">' + icon + '</span>' +
+              '<span style="font-size:12.5px;font-weight:600;color:' + (on ? '#EC5B13' : '#0F172A') + ';">' + label + '</span>' +
+            '</button>';
+          };
+
+          sh.body.innerHTML =
+            '<div style="padding:4px 0 8px;">' +
+              '<div style="font-size:16px;font-weight:700;color:#0F172A;margin-bottom:14px;">Tambah Rekening / E-Wallet</div>' +
+              '<div style="display:flex;gap:10px;margin-bottom:16px;">' +
+                pill('bank', 'Rekening Bank', 'account_balance') +
+                pill('ewallet', 'E-Wallet', 'account_balance_wallet') +
+              '</div>' +
+
+              '<div style="font-size:12px;font-weight:700;color:#0F172A;margin-bottom:8px;">' + (destType === 'bank' ? 'Pilih Bank' : 'Pilih E-Wallet') + '</div>' +
+              '<select id="addCode" style="width:100%;height:46px;border-radius:12px;border:1px solid #E2E8F0;padding:0 12px;font-size:13.5px;font-weight:600;background:#FFFFFF;margin-bottom:14px;">' +
+                channels.map(function (c) {
+                  return '<option value="' + c.code + '"' + (c.code === selectedCode ? ' selected' : '') + '>' + c.name + '</option>';
+                }).join('') +
+              '</select>' +
+
+              '<div style="font-size:12px;font-weight:700;color:#0F172A;margin-bottom:8px;">' + (destType === 'bank' ? 'Nomor Rekening' : 'Nomor HP E-Wallet') + '</div>' +
+              '<input id="addNum" type="text" inputmode="numeric" value="' + numVal + '" placeholder="' + (destType === 'bank' ? 'Contoh: 1234567890' : '08xxxxxxxxxx') + '" style="width:100%;height:46px;border-radius:12px;border:1px solid #E2E8F0;padding:0 12px;font-size:15px;font-weight:600;margin-bottom:10px;" />' +
+
+              '<div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-bottom:14px;">' +
+                '<span class="material-icons-round" style="font-size:17px;color:#16A34A;">verified</span>' +
+                '<span style="font-size:12px;color:#065F46;">Name Inquiry [Demo UI]: Terdeteksi <b>' + holderVal + '</b></span>' +
+              '</div>' +
+
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+                '<span style="font-size:12px;font-weight:700;color:#0F172A;">Nama Pemilik Rekening</span>' +
+                '<span style="padding:3px 8px;border-radius:20px;background:#DCFCE7;color:#15803D;font-size:10px;font-weight:700;">TERVERIFIKASI</span>' +
+              '</div>' +
+              '<input id="addHolder" type="text" value="' + holderVal + '" placeholder="Nama pemilik sesuai akun" style="width:100%;height:46px;border-radius:12px;border:1px solid #E2E8F0;padding:0 12px;font-size:14px;font-weight:600;text-transform:uppercase;margin-bottom:18px;" />' +
+
+              '<button type="button" id="btnSaveDest" class="cc-btn cc-btn--primary" style="min-height:46px;height:46px;border-radius:12px;">Simpan Rekening Tujuan</button>' +
+            '</div>';
+
+          sh.body.querySelectorAll('[data-sht-type]').forEach(function (el) {
+            el.addEventListener('click', function () {
+              destType = el.getAttribute('data-sht-type');
+              selectedCode = destType === 'bank' ? BANK_CHANNELS[0].code : EWALLET_CHANNELS[0].code;
+              drawSheet(sh);
+            });
+          });
+          sh.body.querySelector('#addCode').addEventListener('change', function (e) { selectedCode = e.target.value; });
+          sh.body.querySelector('#addNum').addEventListener('input', function (e) { numVal = e.target.value; });
+          sh.body.querySelector('#addHolder').addEventListener('input', function (e) { holderVal = e.target.value; });
+          sh.body.querySelector('#btnSaveDest').addEventListener('click', function () {
+            var numClean = numVal.trim() || '14200991823';
+            var masked = numClean.length > 4 ? '•••• ' + numClean.slice(-4) : numClean;
+            var chObj = (destType === 'bank' ? BANK_CHANNELS : EWALLET_CHANNELS).find(function (c) { return c.code === selectedCode; });
+            items.push({ id: Date.now(), type: destType, code: selectedCode, bank: chObj ? chObj.name : selectedCode, number: masked, holder: holderVal.trim() || 'ANDREW KUSUMA', isDefault: false, verified: true });
+            sh.close();
+            viewState = 'list';
+            CCToast.show('[Demo UI] Rekening tujuan ditambahkan.', 'success');
+            render();
+          });
+        }
+
+        var sheet = CCSheet.open({ content: '' });
+        drawSheet(sheet);
+      }
+
+      function render() {
+        var list = viewState === 'list' ? items : [];
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Rekening &amp; E-Wallet</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 24px;">' +
+            (viewState === 'error'
+              ? '<div class="cc-state-center">' +
+                  '<span class="material-icons-round" style="font-size:44px;color:#DC2626;">error_outline</span>' +
+                  '<div style="font-size:13px;color:#64748B;">Gagal memuat rekening tersimpan</div>' +
+                  '<button type="button" id="btnRetry" class="cc-btn cc-btn--primary" style="width:auto;min-width:150px;min-height:46px;height:46px;">Coba Lagi</button>' +
+                '</div>'
+              : '<div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;margin-bottom:16px;">' +
+                  '<span class="material-icons-round" style="font-size:20px;color:#EC5B13;flex-shrink:0;">verified_user</span>' +
+                  '<div style="font-size:12.5px;color:#0F172A;line-height:1.4;">Pilih akun utama atau tambahkan rekening bank / e-wallet untuk penarikan dana.</div>' +
+                '</div>' +
+                (list.length === 0
+                  ? '<div style="background:#FFFFFF;border-radius:16px;padding:36px 20px;border:1px solid #E2E8F0;text-align:center;">' +
+                      '<span class="material-icons-outlined" style="font-size:40px;color:#94A3B8;">account_balance_wallet</span>' +
+                      '<div style="font-size:14.5px;font-weight:700;color:#0F172A;margin-top:10px;">Belum ada rekening bank atau e-wallet terdaftar</div>' +
+                      '<div style="font-size:12px;color:#64748B;margin-top:4px;">Tekan tombol di bawah untuk menambahkan rekening tujuan baru.</div>' +
+                    '</div>'
+                  : list.map(function (it) {
+                      var isBank = it.type === 'bank';
+                      return '<div style="background:#FFFFFF;border-radius:14px;padding:14px;border:' + (it.isDefault ? '1.5px solid #EC5B13' : '1px solid #E2E8F0') + ';box-shadow:0 4px 10px rgba(0,0,0,0.03);display:flex;align-items:center;gap:12px;margin-bottom:10px;">' +
+                        '<div style="width:42px;height:42px;border-radius:12px;background:' + (isBank ? 'rgba(236,91,19,0.10)' : '#ECFDF5') + ';color:' + (isBank ? '#EC5B13' : '#15803D') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                          '<span class="material-icons-outlined" style="font-size:20px;">' + (isBank ? 'account_balance' : 'account_balance_wallet') + '</span>' +
+                        '</div>' +
+                        '<div style="flex:1;min-width:0;">' +
+                          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                            '<span style="font-size:13.5px;font-weight:700;color:#0F172A;">' + it.bank + '</span>' +
+                            (it.isDefault ? '<span style="padding:2px 8px;border-radius:20px;background:#FFF7ED;color:#EC5B13;font-size:10px;font-weight:700;">Default</span>' : '') +
+                            '<span style="padding:2px 8px;border-radius:20px;background:#DCFCE7;color:#15803D;font-size:10px;font-weight:700;">Terverifikasi</span>' +
+                          '</div>' +
+                          '<div style="font-size:12px;color:#64748B;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + it.number + ' • ' + it.holder + '</div>' +
+                        '</div>' +
+                        (it.isDefault
+                          ? '<span class="material-icons-round" style="font-size:22px;color:#16A34A;flex-shrink:0;">check_circle</span>'
+                          : '<button type="button" data-def="' + it.id + '" style="border:1px solid rgba(236,91,19,0.45);background:transparent;color:#EC5B13;border-radius:10px;padding:6px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">Jadikan Default</button>') +
+                      '</div>';
+                    }).join(''))) +
+          '</div>' +
+
+          (viewState !== 'error'
+            ? '<div class="cc-sticky-bottom" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+                '<button type="button" id="btnAddBank" class="cc-btn cc-btn--outline-orange" style="min-height:46px;height:46px;border-radius:12px;border-color:rgba(236,91,19,0.45);padding:0 10px;">' +
+                  '<span class="material-icons-outlined" style="font-size:18px;">account_balance</span>' +
+                  '<span>+ Rekening Bank</span>' +
+                '</button>' +
+                '<button type="button" id="btnAddEwallet" class="cc-btn cc-btn--primary" style="min-height:46px;height:46px;border-radius:12px;padding:0 10px;">' +
+                  '<span class="material-icons-outlined" style="font-size:18px;">account_balance_wallet</span>' +
+                  '<span>+ E-Wallet</span>' +
+                '</button>' +
+              '</div>'
+            : '');
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-withdrawal.html'); });
+        var ab = document.getElementById('btnAddBank');
+        if (ab) ab.addEventListener('click', function () { openAddSheet('bank'); });
+        var ae = document.getElementById('btnAddEwallet');
+        if (ae) ae.addEventListener('click', function () { openAddSheet('ewallet'); });
+        var rt = document.getElementById('btnRetry');
+        if (rt) rt.addEventListener('click', function () { viewState = 'list'; render(); });
+        root.querySelectorAll('[data-def]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            var id = Number(el.getAttribute('data-def'));
+            items.forEach(function (x) { x.isDefault = x.id === id; });
+            CCToast.show('Rekening default diperbarui.', 'success');
+            render();
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'PayoutDestinationsScreen',
+        currentState: viewState,
+        states: [
+          { id: 'list', label: 'Daftar Rekening' },
+          { id: 'empty', label: 'Kosong' },
+          { id: 'error', label: 'Error Jaringan' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kembali ke Tarik Dana', href: 'wallet-withdrawal.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

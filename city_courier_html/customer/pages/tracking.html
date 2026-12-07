@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lacak Paket — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .trk-header {
+      background: #EC5B13;
+      padding: 40px 16px 40px;
+      border-radius: 0 0 24px 24px;
+      flex-shrink: 0;
+    }
+    .trk-back-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.10);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .trk-guide-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.10);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .trk-search-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 8px 15px rgba(0, 0, 0, 0.08);
+      transform: translateY(-20px);
+    }
+    .trk-search-bar {
+      display: flex;
+      align-items: stretch;
+      height: 56px;
+    }
+    .trk-search-input-wrap {
+      flex: 1;
+      min-width: 0;
+      height: 56px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-right: none;
+      border-radius: 12px 0 0 12px;
+      display: flex;
+      align-items: center;
+      padding-left: 12px;
+      gap: 8px;
+    }
+    .trk-search-input-wrap:focus-within {
+      border-color: #EC5B13;
+    }
+    .trk-search-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 15px;
+      color: #0F172A;
+    }
+    .trk-search-input::placeholder {
+      color: #94A3B8;
+      font-size: 14px;
+    }
+    .trk-qr-btn {
+      width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .trk-search-cap {
+      height: 56px;
+      padding: 0 24px;
+      background: #EC5B13;
+      color: #FFFFFF;
+      border-radius: 0 12px 12px 0;
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .trk-history-card {
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 16px;
+      border: 1px solid #E2E8F0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    .trk-history-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var defaultHistory = [
+        { resi: st.activeOrder.resi, status: 'Dalam Perjalanan', type: 'active' },
+        { resi: 'CC26120427D2', status: 'Selesai - Diterima', type: 'completed' },
+        { resi: 'CC2604014409', status: 'Selesai - Diterima', type: 'completed' }
+      ];
+      var historyList = (st.trackingHistory && st.trackingHistory.length)
+        ? st.trackingHistory.map(function (h) {
+            var isDone = h.type === 'completed' || h.status === 'delivered' || h.status === 'Selesai - Diterima';
+            return {
+              resi: h.resi,
+              status: isDone ? 'Selesai - Diterima' : (h.status === 'picking_up' ? 'Dalam Perjalanan' : (h.status === 'confirmed' ? 'Status: confirmed' : (h.status || 'Dalam Perjalanan'))),
+              type: isDone ? 'completed' : 'active'
+            };
+          })
+        : defaultHistory;
+      var query = '';
+      var viewState = CCState.getQueryParam('state') || 'normal';
+
+      function searchResi(rawVal) {
+        var trimmed = String(rawVal || '').trim();
+        if (!trimmed) {
+          CCToast.show('Nomor resi wajib diisi.', 'error');
+          return;
+        }
+        historyList = [{ resi: trimmed, status: 'Dalam Perjalanan', type: 'active' }].concat(
+          historyList.filter(function (x) { return x.resi !== trimmed; })
+        ).slice(0, 5);
+        CCState.update(function (s) {
+          s.trackingHistory = historyList.slice();
+        });
+        CCNav.go('tracking-detail.html?resi=' + encodeURIComponent(trimmed));
+      }
+
+      function render() {
+        var list = viewState === 'empty' ? [] : historyList;
+
+        root.innerHTML =
+          '<div class="cc-scroll" style="background:#F8F6F6;display:flex;flex-direction:column;">' +
+            '<header class="trk-header">' +
+              '<div style="display:flex;align-items:center;">' +
+                '<button type="button" id="btnBack" class="trk-back-btn" aria-label="Kembali">' +
+                  '<span class="material-icons-round" style="font-size:22px;">arrow_back</span>' +
+                '</button>' +
+                '<div style="width:8px;"></div>' +
+                '<div style="font-size:20px;font-weight:700;color:#FFFFFF;letter-spacing:-0.5px;">Lacak Paket</div>' +
+                '<div style="flex:1;"></div>' +
+                '<a href="scanner-guide.html" class="trk-guide-pill">' +
+                  '<span class="material-icons-round" style="font-size:14px;">help_outline</span>' +
+                  '<span>Panduan</span>' +
+                '</a>' +
+              '</div>' +
+              '<div style="padding-left:56px;margin-top:4px;font-size:13px;color:rgba(255,255,255,0.8);">Pantau keberadaan kiriman Anda secara real-time</div>' +
+            '</header>' +
+
+            '<div style="padding:0 16px;">' +
+              /* Floating Search Card */
+              '<div class="trk-search-card">' +
+                '<div style="font-size:14px;font-weight:600;color:#334155;margin-bottom:12px;">Nomor Resi</div>' +
+                '<div class="trk-search-bar">' +
+                  '<div class="trk-search-input-wrap">' +
+                    '<span class="material-icons-round" style="color:#94A3B8;font-size:20px;">search</span>' +
+                    '<input id="inpResi" class="trk-search-input" type="text" placeholder="Masukkan nomor resi Anda" value="' + query.replace(/"/g, '&quot;') + '" />' +
+                    '<button type="button" id="btnScanQr" class="trk-qr-btn" aria-label="Scan QR">' +
+                      '<span class="material-icons-round" style="font-size:20px;">qr_code_scanner</span>' +
+                    '</button>' +
+                  '</div>' +
+                  '<button type="button" id="btnTrackNow" class="trk-search-cap">Cari</button>' +
+                '</div>' +
+                '<div style="margin-top:12px;display:flex;align-items:center;gap:6px;">' +
+                  '<span class="material-icons-round" style="font-size:14px;color:#94A3B8;">info_outline</span>' +
+                  '<span style="font-size:12px;font-style:italic;color:#94A3B8;">Contoh: CC-123456789</span>' +
+                '</div>' +
+              '</div>' +
+
+              /* History Section (32px spacer matching Dart) */
+              '<div style="margin-top:12px;padding-bottom:32px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+                  '<div style="font-size:18px;font-weight:700;color:#0F172A;">Riwayat Pencarian</div>' +
+                  '<button type="button" id="btnClearHist" style="color:#EC5B13;font-size:13px;font-weight:600;padding:4px 6px;">Hapus Semua</button>' +
+                '</div>' +
+
+                (list.length > 0
+                  ? list.map(function (h) {
+                      var isCompleted = h.type === 'completed';
+                      return (
+                        '<div data-resi="' + h.resi + '" class="trk-history-card">' +
+                          '<div class="trk-history-icon" style="background:' + (isCompleted ? 'rgba(76,175,80,0.10)' : 'rgba(236,91,19,0.10)') + ';color:' + (isCompleted ? '#16A34A' : '#EC5B13') + ';">' +
+                            (isCompleted
+                              ? '<span class="material-icons-round" style="font-size:22px;">check_circle_outline</span>'
+                              : '<span class="material-icons-outlined" style="font-size:22px;">inventory_2</span>') +
+                          '</div>' +
+                          '<div style="flex:1;min-width:0;">' +
+                            '<div style="font-size:15px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + h.resi + '</div>' +
+                            '<div style="font-size:12px;color:#64748B;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + h.status + '</div>' +
+                          '</div>' +
+                          '<span class="material-icons-round" style="font-size:24px;color:#94A3B8;">chevron_right</span>' +
+                        '</div>'
+                      );
+                    }).join('')
+                  : '') +
+              '</div>' +
+            '</div>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('home.html'); });
+        var inp = document.getElementById('inpResi');
+        inp.addEventListener('input', function (e) { query = e.target.value; });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') searchResi(inp.value);
+        });
+        document.getElementById('btnScanQr').addEventListener('click', function () { CCNav.go('barcode-scanner.html'); });
+        document.getElementById('btnTrackNow').addEventListener('click', function () {
+          searchResi(query || st.activeOrder.resi);
+        });
+        document.getElementById('btnClearHist').addEventListener('click', function () {
+          historyList = [];
+          viewState = 'empty';
+          CCState.update(function (s) { s.trackingHistory = []; });
+          render();
+          CCToast.show('Riwayat pencarian dihapus.', 'dark');
+        });
+        root.querySelectorAll('[data-resi]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            CCNav.go('tracking-detail.html?resi=' + encodeURIComponent(el.getAttribute('data-resi')));
+          });
+        });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'TrackingScreen',
+        currentState: viewState,
+        states: [
+          { id: 'normal', label: 'Ada Riwayat' },
+          { id: 'empty', label: 'Riwayat Kosong' }
+        ],
+        onStateChange: function (next) {
+          if (next === 'normal' && historyList.length === 0) {
+            historyList = defaultHistory.slice();
+          }
+          viewState = next;
+          render();
+        },
+        links: [
+          { label: 'Scan QR Resi', href: 'barcode-scanner.html' },
+          { label: 'Live Tracking Detail', href: 'tracking-detail.html' },
+          { label: 'Panduan Scan', href: 'scanner-guide.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>

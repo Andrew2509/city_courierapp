@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hubungkan DANA — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var viewState = CCState.getQueryParam('state') || 'confirm'; // confirm | waiting | error | success
+
+      function render() {
+        var bodyHtml = '';
+        if (viewState === 'confirm') {
+          bodyHtml =
+            '<div style="flex:1;padding:24px;display:flex;flex-direction:column;align-items:center;text-align:center;">' +
+              '<div style="flex:1;"></div>' +
+              '<div style="width:80px;height:80px;border-radius:50%;background:rgba(0,106,97,0.1);display:flex;align-items:center;justify-content:center;">' +
+                '<span class="material-icons-round" style="font-size:40px;color:#006A61;">account_balance_wallet</span>' +
+              '</div>' +
+              '<div style="font-size:24px;font-weight:600;color:#191B23;margin-top:24px;">Hubungkan DANA</div>' +
+              '<div style="font-size:14px;color:#64748B;line-height:1.6;margin-top:12px;">Anda akan diarahkan ke aplikasi DANA untuk<br/>menghubungkan akun Anda.<br/><br/>Setelah selesai, Anda akan kembali ke CityCourier.</div>' +
+              '<div style="flex:1;"></div>' +
+              '<div style="padding:6px 12px;border-radius:999px;background:#F1F5F9;color:#475569;font-size:11px;font-weight:600;margin-bottom:16px;">Seamless Binding — nomor HP terverifikasi</div>' +
+              '<button type="button" id="btnAuthDana" style="width:100%;padding:16px;border:none;border-radius:12px;background:#FA880F;color:#FFFFFF;font-size:16px;font-weight:700;cursor:pointer;">Lanjutkan ke DANA</button>' +
+              '<button type="button" id="btnCancel" style="width:100%;padding:12px;margin-top:12px;margin-bottom:16px;border:none;background:transparent;color:#64748B;font-size:14px;font-weight:600;cursor:pointer;">Batal</button>' +
+            '</div>';
+        } else if (viewState === 'waiting') {
+          bodyHtml =
+            '<div style="flex:1;padding:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">' +
+              '<div class="cc-spin" style="width:48px;height:48px;border:3px solid rgba(250,136,15,0.2);border-top-color:#FA880F;border-radius:50%;"></div>' +
+              '<div style="font-size:18px;font-weight:600;color:#191B23;margin-top:24px;">Menunggu Otorisasi DANA...</div>' +
+              '<div style="font-size:14px;color:#64748B;line-height:1.5;margin-top:8px;">Selesaikan otorisasi di halaman DANA,<br/>lalu kembali ke aplikasi CityCourier.<br/>Kami mengecek status secara otomatis...</div>' +
+              '<button type="button" id="btnSimOk" style="width:100%;margin-top:24px;padding:14px;border-radius:12px;border:1px solid #FA880F;background:transparent;color:#FA880F;font-size:15px;font-weight:700;cursor:pointer;">Saya Sudah Selesai</button>' +
+            '</div>';
+        } else if (viewState === 'error') {
+          bodyHtml =
+            '<div style="flex:1;padding:24px;display:flex;flex-direction:column;align-items:center;text-align:center;">' +
+              '<div style="flex:1;"></div>' +
+              '<span class="material-icons-round" style="font-size:64px;color:#EF4444;">error_outline</span>' +
+              '<div style="font-size:20px;font-weight:600;color:#191B23;margin-top:24px;">Gagal Menghubungkan DANA</div>' +
+              '<div style="font-size:14px;color:#64748B;line-height:1.5;margin-top:12px;">Sesi otorisasi DANA berakhir atau dibatalkan oleh pengguna.</div>' +
+              '<div style="flex:1;"></div>' +
+              '<button type="button" id="btnRetry" style="width:100%;padding:16px;border:none;border-radius:12px;background:#FA880F;color:#FFFFFF;font-size:16px;font-weight:700;cursor:pointer;">Coba Lagi</button>' +
+              '<button type="button" id="btnErrBack" style="width:100%;padding:12px;margin-top:12px;margin-bottom:16px;border:none;background:transparent;color:#64748B;font-size:14px;font-weight:600;cursor:pointer;">Kembali</button>' +
+            '</div>';
+        } else {
+          bodyHtml =
+            '<div style="flex:1;padding:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">' +
+              '<div style="width:72px;height:72px;border-radius:50%;background:#ECFDF5;box-shadow:0 8px 20px rgba(16,185,129,0.2);display:flex;align-items:center;justify-content:center;">' +
+                '<span class="material-icons-round" style="font-size:36px;color:#10B981;">check_circle</span>' +
+              '</div>' +
+              '<div style="font-size:20px;font-weight:600;color:#191B23;margin-top:24px;">✓ DANA Berhasil Terhubung</div>' +
+              '<div style="margin-top:12px;padding:12px 24px;border-radius:12px;background:#F8FAFC;border:1px solid #E8E8E8;text-align:center;">' +
+                '<div style="font-size:12px;color:#64748B;">DANA</div>' +
+                '<div style="font-size:18px;font-weight:700;color:#191B23;margin-top:4px;">0852••••7881</div>' +
+                '<div style="font-size:12px;font-weight:500;color:#22C55E;margin-top:4px;">Status: Aktif</div>' +
+              '</div>' +
+              '<div style="font-size:14px;color:#64748B;margin-top:24px;">Anda akan dialihkan kembali.</div>' +
+            '</div>';
+        }
+
+        root.innerHTML =
+          '<header style="background:#FFFFFF;padding:20px 16px 16px;display:flex;align-items:center;flex-shrink:0;">' +
+            '<button type="button" id="btnBack" style="width:24px;height:24px;border:none;background:transparent;color:#191B23;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;"><span class="material-icons-round" style="font-size:24px;">arrow_back</span></button>' +
+            '<div style="flex:1;text-align:center;font-size:20px;font-weight:600;color:#191B23;">Hubungkan DANA</div>' +
+            '<div style="width:24px;"></div>' +
+          '</header>' +
+          '<div class="cc-scroll" style="background:#FFFFFF;display:flex;flex-direction:column;">' +
+            bodyHtml +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('courier-kelola-dana.html'); });
+        var cxl = document.getElementById('btnCancel');
+        if (cxl) cxl.addEventListener('click', function () { CCNav.back('courier-kelola-dana.html'); });
+        var eb = document.getElementById('btnErrBack');
+        if (eb) eb.addEventListener('click', function () { CCNav.back('courier-kelola-dana.html'); });
+        var a = document.getElementById('btnAuthDana');
+        if (a) a.addEventListener('click', function () { viewState = 'waiting'; render(); });
+        var s = document.getElementById('btnSimOk');
+        if (s) s.addEventListener('click', function () { viewState = 'success'; render(); });
+        var r = document.getElementById('btnRetry');
+        if (r) r.addEventListener('click', function () { viewState = 'confirm'; render(); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'DanaLinkingScreen',
+        currentState: viewState,
+        states: [
+          { id: 'confirm', label: 'Konfirmasi Linking' },
+          { id: 'waiting', label: 'Menunggu Otorisasi' },
+          { id: 'error', label: 'Error' },
+          { id: 'success', label: 'Sukses Terhubung' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Kelola DANA', href: 'courier-kelola-dana.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

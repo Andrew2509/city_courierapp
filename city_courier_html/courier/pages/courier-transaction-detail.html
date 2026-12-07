@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Detail Transaksi Kurir — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .txd-card {
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #E2E8F0;
+      padding: 16px;
+    }
+    .txd-card-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 12px;
+    }
+    .txd-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .txd-row:last-child {
+      margin-bottom: 0;
+    }
+    .txd-label {
+      width: 124px;
+      font-size: 12.5px;
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .txd-value {
+      flex: 1;
+      text-align: right;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #111827;
+      word-break: break-word;
+    }
+    .txd-highlight {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      margin-top: 10px;
+      border-top: 1px solid #E2E8F0;
+    }
+    .txd-bottom-actions {
+      background: #FFFFFF;
+      border-top: 0.8px solid #E2E8F0;
+      padding: 12px 16px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex-shrink: 0;
+      z-index: 25;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var viewState = CCState.getQueryParam('state') || 'income';
+      var syncing = false;
+
+      var DATA = {
+        income: {
+          isWithdrawal: false,
+          appBarTitle: 'Detail Pendapatan',
+          bannerBg: '#ECFDF5',
+          bannerAccent: '#16A34A',
+          bannerIcon: 'check_circle',
+          heading: 'Pendapatan Diterima',
+          subtitle: 'Pendapatan dari order #CC-20260409-0021 tercatat pada saldo dompet Anda.',
+          amountText: '+Rp 18.500',
+          amountColor: '#16A34A',
+          txId: 'EARN-20260409-0021',
+          orderId: '#CC-20260409-0021',
+          createdAt: '09 Apr 2026, 14:35 WIB',
+          processedAt: null,
+          statusLabel: 'Berhasil',
+          statusBg: '#DCFCE7',
+          statusFg: '#16A34A',
+          shipping: {
+            sender: 'Andrew Pratama',
+            receiver: 'Siti Nurhaliza',
+            pickup: 'Jl. Dharmawangsa No. 45, Gubeng, Surabaya',
+            delivery: 'Jl. Ahmad Yani No. 142, Wonokromo, Surabaya'
+          },
+          gross: 23125,
+          commissionRate: 20,
+          commission: 4625,
+          payoutMethod: 'Available Balance',
+          net: 18500
+        },
+        payout: {
+          isWithdrawal: true,
+          appBarTitle: 'Detail Penarikan',
+          bannerBg: '#ECFDF5',
+          bannerAccent: '#16A34A',
+          bannerIcon: 'check_circle',
+          heading: 'Penarikan Berhasil',
+          subtitle: 'Penarikan dana ke BCA.',
+          amountText: '-Rp 300.000',
+          amountColor: '#111827',
+          txId: 'PO-9901-8220',
+          orderId: null,
+          createdAt: '08 Apr 2026, 18:10 WIB',
+          processedAt: '08 Apr 2026, 18:11 WIB',
+          statusLabel: 'Berhasil',
+          statusBg: '#DCFCE7',
+          statusFg: '#16A34A',
+          provider: 'BCA',
+          destination: '8220412890',
+          accountName: 'Princenton Andrew B Masrikat',
+          requested: 300000,
+          fee: 0,
+          net: 300000,
+          canSync: false
+        },
+        payout_pending: {
+          isWithdrawal: true,
+          appBarTitle: 'Detail Penarikan',
+          bannerBg: '#FFFBEB',
+          bannerAccent: '#D97706',
+          bannerIcon: 'schedule',
+          heading: 'Penarikan Diproses',
+          subtitle: 'Penarikan dana ke DANA.',
+          amountText: '-Rp 150.000',
+          amountColor: '#111827',
+          txId: 'WD-DANA-20260407-04',
+          orderId: null,
+          createdAt: '07 Apr 2026, 19:05 WIB',
+          processedAt: null,
+          statusLabel: 'Diproses',
+          statusBg: '#FEF3C7',
+          statusFg: '#D97706',
+          provider: 'DANA',
+          destination: '085234567881',
+          accountName: 'Princenton Andrew B Masrikat',
+          requested: 150000,
+          fee: 0,
+          net: 150000,
+          canSync: true
+        }
+      };
+
+      function row(label, val, valColor) {
+        return (
+          '<div class="txd-row">' +
+            '<span class="txd-label">' + label + '</span>' +
+            '<span class="txd-value"' + (valColor ? ' style="color:' + valColor + ';"' : '') + '>' + val + '</span>' +
+          '</div>'
+        );
+      }
+
+      function render() {
+        var d = DATA[viewState] || DATA.income;
+
+        var infoRows = row('ID Transaksi', d.txId) +
+          (d.orderId ? row('ID Order', d.orderId) : '') +
+          row('Tanggal & Waktu', d.createdAt) +
+          (d.processedAt ? row('Waktu Diproses', d.processedAt) : '') +
+          '<div class="txd-row" style="align-items:center;">' +
+            '<span class="txd-label">Status</span>' +
+            '<span style="margin-left:auto;padding:3px 10px;border-radius:10px;background:' + d.statusBg + ';color:' + d.statusFg + ';font-size:11.5px;font-weight:700;">' + d.statusLabel + '</span>' +
+          '</div>';
+
+        var shippingCard = d.shipping
+          ? '<div class="txd-card">' +
+              '<div class="txd-card-title">Detail Pengiriman</div>' +
+              row('Pengirim', d.shipping.sender) +
+              row('Penerima', d.shipping.receiver) +
+              row('Penjemputan', d.shipping.pickup) +
+              row('Tujuan', d.shipping.delivery) +
+            '</div>'
+          : '';
+
+        var breakdownCard = d.isWithdrawal
+          ? '<div class="txd-card">' +
+              '<div class="txd-card-title">Rincian Penarikan</div>' +
+              row('Metode Pencairan', d.provider) +
+              row('Nomor Tujuan', d.destination) +
+              row('Nama Penerima', d.accountName) +
+              row('Nominal Diminta', CCFormat.formatRupiah(d.requested)) +
+              row('Biaya Admin', CCFormat.formatRupiah(d.fee)) +
+              '<div class="txd-highlight">' +
+                '<span style="font-size:14px;font-weight:800;color:#111827;">Dana Diterima</span>' +
+                '<span style="font-size:15px;font-weight:800;color:#111827;">' + CCFormat.formatRupiah(d.net) + '</span>' +
+              '</div>' +
+            '</div>'
+          : '<div class="txd-card">' +
+              '<div class="txd-card-title">Rincian Pendapatan</div>' +
+              row('Total Ongkos Kirim', CCFormat.formatRupiah(d.gross)) +
+              row('Komisi Platform (' + d.commissionRate + '%)', '-' + CCFormat.formatRupiah(d.commission), '#DC2626') +
+              row('Status Pencairan', d.payoutMethod) +
+              '<div class="txd-highlight">' +
+                '<span style="font-size:14px;font-weight:800;color:#111827;">Pendapatan Courier</span>' +
+                '<span style="font-size:15px;font-weight:800;color:#16A34A;">' + CCFormat.formatRupiah(d.net) + '</span>' +
+              '</div>' +
+            '</div>';
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar__back"><span class="material-icons-round" style="color:#111827;">arrow_back</span></button>' +
+            '<div class="cc-appbar__title" style="font-weight:800;color:#111827;">' + d.appBarTitle + '</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F8FAFC;padding:16px;display:flex;flex-direction:column;gap:14px;">' +
+            '<div style="background:' + d.bannerBg + ';border:1px solid ' + d.bannerAccent + '40;border-radius:16px;padding:16px;">' +
+              '<div style="display:flex;align-items:flex-start;gap:12px;">' +
+                '<span class="material-icons-round" style="font-size:28px;color:' + d.bannerAccent + ';">' + d.bannerIcon + '</span>' +
+                '<div style="flex:1;min-width:0;">' +
+                  '<div style="font-size:15px;font-weight:800;color:#111827;">' + d.heading + '</div>' +
+                  '<div style="font-size:12.5px;color:#334155;line-height:1.35;margin-top:3px;">' + d.subtitle + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div style="font-size:26px;font-weight:800;color:' + d.amountColor + ';margin-top:12px;">' + d.amountText + '</div>' +
+            '</div>' +
+
+            '<div class="txd-card">' +
+              '<div class="txd-card-title">Informasi Transaksi</div>' +
+              infoRows +
+            '</div>' +
+
+            shippingCard +
+            breakdownCard +
+
+            (d.canSync
+              ? '<button type="button" id="btnSync" class="cc-btn cc-btn--outline" style="height:46px;border-radius:12px;color:#FF5A00;" ' + (syncing ? 'disabled' : '') + '>' +
+                  (syncing ? '<span class="cc-spinner cc-spinner--sm"></span>' : '<span class="material-icons-round" style="font-size:18px;">sync</span>') +
+                  '<span>' + (syncing ? 'Memeriksa...' : 'Perbarui Status dari ' + d.provider) + '</span>' +
+                '</button>'
+              : '') +
+          '</div>' +
+
+          '<div class="txd-bottom-actions">' +
+            '<button type="button" id="btnShare" class="cc-btn cc-btn--outline-orange" style="border-radius:12px;font-size:14.5px;">' +
+              '<span class="material-icons-round" style="font-size:19px;">share</span>' +
+              '<span>Bagikan</span>' +
+            '</button>' +
+            '<button type="button" id="btnDone" class="cc-btn cc-btn--primary" style="border-radius:12px;font-size:14.5px;">' +
+              '<span class="material-icons-round" style="font-size:19px;">check_circle</span>' +
+              '<span>Selesai</span>' +
+            '</button>' +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('courier-riwayat-transaksi.html'); });
+        document.getElementById('btnDone').addEventListener('click', function () { CCNav.back('courier-riwayat-transaksi.html'); });
+        document.getElementById('btnShare').addEventListener('click', function () {
+          var summary = (d.isWithdrawal ? 'Bukti Penarikan City Courier' : 'Rincian Pendapatan City Courier') +
+            '\nID Transaksi: ' + d.txId + '\nStatus: ' + d.statusLabel + '\nNominal: ' + d.amountText;
+          CCNav.copyText(summary, 'Rincian transaksi');
+        });
+        var sy = document.getElementById('btnSync');
+        if (sy) {
+          sy.addEventListener('click', function () {
+            syncing = true;
+            render();
+            setTimeout(function () {
+              syncing = false;
+              viewState = 'payout';
+              render();
+              CCToast.show('Status terbaru: Berhasil', 'success');
+            }, 600);
+          });
+        }
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Courier',
+        screenName: 'TransactionDetailScreen',
+        currentState: viewState,
+        states: [
+          { id: 'income', label: 'Detail Pendapatan' },
+          { id: 'payout', label: 'Penarikan Berhasil' },
+          { id: 'payout_pending', label: 'Penarikan Diproses' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Riwayat Pendapatan', href: 'courier-riwayat-transaksi.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

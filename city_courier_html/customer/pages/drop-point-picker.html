@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pilih Titik Antar — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app cc-app--white" id="appRoot">
+      <header class="cc-appbar" style="background:#FFFFFF;">
+        <button type="button" class="cc-appbar-btn" onclick="CCNav.back('dropoff.html')"><span class="material-icons-round">arrow_back</span></button>
+        <div class="cc-appbar-title cc-appbar-title--left" style="font-size:18px;font-weight:700;">Pilih Titik Antar</div>
+        <button type="button" id="dpGpsBtn" class="cc-appbar-btn"><span id="dpGpsIcon" class="material-icons-round" style="color:#9CA3AF;">my_location</span></button>
+      </header>
+      <div style="flex:1;position:relative;">
+        <div id="dpPickerMap" style="position:absolute;inset:0;z-index:1;"></div>
+        <div style="position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding-bottom:36px;pointer-events:none;">
+          <span class="material-icons-round" style="font-size:48px;color:#EC5B13;">location_on</span>
+        </div>
+        <div style="position:absolute;left:16px;right:16px;bottom:24px;z-index:20;background:#FFFFFF;border-radius:16px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.14);">
+          <div style="display:flex;align-items:flex-start;gap:12px;">
+            <span class="material-icons-round" style="color:#EC5B13;font-size:24px;flex-shrink:0;">location_searching</span>
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:12px;font-weight:500;color:#9E9E9E;margin-bottom:4px;">Lokasi Terpilih (MapLibre)</div>
+              <div id="dpPickerAddr" style="font-size:14px;font-weight:600;color:#0F172A;line-height:1.4;">Jl. Brigjend Katamso No. 12, Wedoro, Waru, Sidoarjo</div>
+            </div>
+          </div>
+          <button type="button" id="dpConfirmBtn" class="cc-btn cc-btn--primary" style="margin-top:20px;border-radius:12px;">Konfirmasi Alamat</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/maps-helper.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var mapCtrl = CCMaps.createMap('dpPickerMap', { center: CCMaps.SIDOARJO_PICKUP, zoom: 15, hideRoute: true, onMoveEnd: function (p) {
+        document.getElementById('dpPickerAddr').textContent = 'Titik Peta: ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ' (Surabaya - Sidoarjo)';
+      }});
+      document.getElementById('dpGpsBtn').addEventListener('click', function () {
+        var ic = document.getElementById('dpGpsIcon');
+        if (ic) ic.style.color = '#EC5B13';
+        mapCtrl.setView(CCMaps.SIDOARJO_PICKUP, 15);
+        CCToast.show('[Demo UI] Lokasi GPS diperbarui', 'dark');
+        setTimeout(function () { if (ic) ic.style.color = '#9CA3AF'; }, 900);
+      });
+      document.getElementById('dpConfirmBtn').addEventListener('click', function () {
+        CCToast.show('[Demo UI] Titik antar dikonfirmasi!', 'success');
+        setTimeout(function () { CCNav.back('dropoff.html'); }, 400);
+      });
+      CCShell.init({ role: 'Customer', screenName: 'DropPointPickerScreen' });
+    })();
+  </script>
+</body>
+</html>

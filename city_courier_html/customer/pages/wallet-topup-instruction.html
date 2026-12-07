@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Instruksi Top-Up — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .cc-wallet-status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .cc-env-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/icons.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var amount = Number(CCState.getQueryParam('amount')) || 100000;
+      var channel = (CCState.getQueryParam('channel') || 'QRIS').toUpperCase();
+      var viewState = CCState.getQueryParam('state') || (channel === 'QRIS' ? 'qris' : 'va');
+      var vaCode = '8801 0812 9981 2241';
+      var reference = 'TOPUP-20260409-018';
+
+      function qrisSvg() {
+        return '<svg width="185" height="185" viewBox="0 0 21 21" style="background:#FFF;display:block;margin:0 auto;">' +
+          '<rect width="21" height="21" fill="#FFF"/>' +
+          '<path fill="#0F172A" d="M1 1h6v6H1zm1 1v4h4V2zm1 1h2v2H3zm11-2h6v6h-6zm1 1v4h4V2zm1 1h2v2h-2zM1 14h6v6H1zm1 1v4h4v-4zm1 1h2v2H3zm6-13h2v2H9zm0 4h1v2H9zm2-2h2v3h-2zm-3 5h3v1H8zm4-1h2v2h-2zm-3 3h2v2H9zm4 0h3v1h-3zm2 2h3v2h-3zm-5 3h2v3h-2zm4-1h2v2h-2zm2 3h2v2h-2z"/>' +
+        '</svg>';
+      }
+
+      function render() {
+        var isQris = viewState === 'qris';
+        var isProd = viewState === 'production';
+        var activeChannel = isQris ? 'QRIS' : (channel === 'QRIS' ? 'BCA' : channel);
+        var instructions = isQris
+          ? [
+              'Buka aplikasi mobile banking atau e-wallet (GoPay, DANA, OVO, ShopeePay, BCA Mobile, dll).',
+              'Pilih menu Scan / Bayar QRIS lalu arahkan kamera ke kode QR di atas.',
+              'Periksa nominal pembayaran sebesar ' + CCFormat.formatRupiah(amount) + ' dan konfirmasi transaksi.'
+            ]
+          : [
+              'Buka aplikasi m-Banking ' + activeChannel + ' atau kunjungi ATM terdekat.',
+              'Pilih menu Transfer > Virtual Account ' + activeChannel + ' dan masukkan nomor VA di atas.',
+              'Pastikan detail tagihan sebesar ' + CCFormat.formatRupiah(amount) + ' sesuai lalu selesaikan pembayaran.'
+            ];
+
+        root.innerHTML =
+          '<header class="cc-appbar cc-appbar--bordered">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:22px;color:#0F172A;">arrow_back</span>' +
+            '</button>' +
+            '<div class="cc-appbar-title">Instruksi Top-Up</div>' +
+            '<div class="cc-appbar-spacer"></div>' +
+          '</header>' +
+
+          '<div class="cc-scroll" style="background:#F9FAFB;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px;">' +
+            '<div style="background:#FFFFFF;border-radius:16px;padding:18px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);text-align:center;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">' +
+                '<span class="cc-wallet-status-chip" style="background:#FEF3C7;color:#B45309;">Menunggu Pembayaran</span>' +
+                '<span class="cc-env-badge" style="' + (isProd ? 'background:#DCFCE7;color:#166534;border:1px solid rgba(22,101,52,0.25);' : 'background:#FFF7ED;color:#C2410C;border:1px solid #FED7AA;') + '">' + (isProd ? 'LIVE PRODUCTION' : 'SIMULASI') + '</span>' +
+              '</div>' +
+
+              '<div style="font-size:12px;color:#64748B;">Nominal Pembayaran</div>' +
+              '<div style="font-size:28px;font-weight:700;color:#0F172A;letter-spacing:-0.5px;margin-top:4px;">' + CCFormat.formatRupiah(amount) + '</div>' +
+              '<div style="display:flex;justify-content:center;margin-top:10px;">' +
+                CCIcons.paymentLogo(activeChannel, { width: 64, size: 36, borderRadius: 8, assetBase: '../../assets' }) +
+              '</div>' +
+              '<div style="font-size:12px;color:#64748B;margin-top:8px;">' + activeChannel + ' • ' + reference + '</div>' +
+
+              (isQris
+                ? '<div style="margin-top:18px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:12px;">' + qrisSvg() + '</div>'
+                : '<div style="margin-top:18px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:14px;display:flex;align-items:center;gap:10px;text-align:left;">' +
+                    '<div style="flex:1;min-width:0;">' +
+                      '<div style="font-size:11.5px;color:#64748B;">Nomor Virtual Account</div>' +
+                      '<div style="font-size:17px;font-weight:700;letter-spacing:0.6px;color:#0F172A;margin-top:4px;">' + vaCode + '</div>' +
+                    '</div>' +
+                    '<button type="button" id="btnCopyVa" style="border:none;background:transparent;color:#EC5B13;padding:6px 8px;display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;cursor:pointer;">' +
+                      '<span class="material-icons-round" style="font-size:16px;">content_copy</span>' +
+                      '<span>Salin</span>' +
+                    '</button>' +
+                  '</div>') +
+            '</div>' +
+
+            '<div style="background:#FFFFFF;border-radius:16px;padding:16px;border:1px solid #E2E8F0;box-shadow:0 4px 10px rgba(0,0,0,0.03);">' +
+              '<div style="font-size:14.5px;font-weight:700;color:#0F172A;margin-bottom:12px;">Cara Pembayaran</div>' +
+              '<div style="display:flex;flex-direction:column;gap:10px;">' +
+                instructions.map(function (step, idx) {
+                  return '<div style="display:flex;align-items:flex-start;gap:10px;">' +
+                    '<span style="width:22px;height:22px;border-radius:11px;background:rgba(236,91,19,0.12);color:#EC5B13;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">' + (idx + 1) + '</span>' +
+                    '<span style="font-size:12.5px;color:#475569;line-height:1.45;">' + step + '</span>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="cc-sticky-bottom" style="display:flex;flex-direction:column;gap:10px;">' +
+            '<button type="button" id="btnCheckStatus" class="cc-btn cc-btn--primary" style="min-height:48px;height:48px;border-radius:12px;">' +
+              '<span class="material-icons-round" style="font-size:18px;">sync</span>' +
+              '<span>Periksa Status Pembayaran</span>' +
+            '</button>' +
+            (!isProd
+              ? '<button type="button" id="btnSimSuccess" class="cc-btn cc-btn--outline-orange" style="min-height:46px;height:46px;border-radius:12px;border-color:rgba(236,91,19,0.45);">' +
+                  '<span class="material-icons-round" style="font-size:18px;">bolt</span>' +
+                  '<span>Simulasikan Pembayaran Berhasil</span>' +
+                '</button>'
+              : '') +
+          '</div>';
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('wallet-topup-amount.html'); });
+        var cva = document.getElementById('btnCopyVa');
+        if (cva) cva.addEventListener('click', function () { CCNav.copyText(vaCode.replace(/\s+/g, ''), 'Nomor VA disalin'); });
+        document.getElementById('btnCheckStatus').addEventListener('click', function () {
+          CCNav.go('wallet-topup-status.html?state=pending&amount=' + amount + '&channel=' + encodeURIComponent(activeChannel));
+        });
+        var simBtn = document.getElementById('btnSimSuccess');
+        if (simBtn) {
+          simBtn.addEventListener('click', function () {
+            CCState.update(function (s) {
+              s.wallet.availableBalance += amount;
+              s.wallet.balance += amount;
+            });
+            CCNav.go('wallet-topup-status.html?state=paid&amount=' + amount + '&channel=' + encodeURIComponent(activeChannel));
+          });
+        }
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'TopupInstructionScreen',
+        currentState: viewState,
+        states: [
+          { id: 'qris', label: 'Mode QRIS (185px)' },
+          { id: 'va', label: 'Mode Virtual Account' },
+          { id: 'production', label: 'Mode Live Production' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [{ label: 'Status Top-Up', href: 'wallet-topup-status.html' }]
+      });
+    })();
+  </script>
+</body>
+</html>

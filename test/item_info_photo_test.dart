@@ -100,12 +100,12 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final fotoSection = find.text('FOTO BARANG');
+      final fotoSection = find.text('Foto Barang');
       await tester.scrollUntilVisible(fotoSection, 100, scrollable: find.byType(Scrollable).first);
 
       expect(fotoSection, findsOneWidget);
       expect(find.text('0/3 Foto'), findsOneWidget);
-      expect(find.text('TAMBAH'), findsOneWidget);
+      expect(find.text('Tambah Foto'), findsOneWidget);
       expect(find.byIcon(Icons.add_a_photo), findsOneWidget);
     });
 
@@ -118,7 +118,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      final tambahButton = find.text('TAMBAH');
+      final tambahButton = find.text('Tambah Foto');
       await tester.scrollUntilVisible(tambahButton, 100, scrollable: find.byType(Scrollable).first);
       await tester.tap(tambahButton);
       await tester.pumpAndSettle();

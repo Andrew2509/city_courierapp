@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>City Courier — HTML5 Complete App Directory (115 Screens)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Roboto, system-ui, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+    .hero {
+      background: linear-gradient(135deg, #FF7A26 0%, #EC5B13 60%, #D9480F 100%);
+      color: #FFFFFF; border-radius: 24px; padding: 28px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;
+      box-shadow: 0 16px 36px rgba(236, 91, 19, 0.25);
+    }
+    .hero h1 { margin: 0; font-size: 26px; font-weight: 900; }
+    .hero p { margin: 6px 0 0; font-size: 14px; opacity: 0.92; max-width: 600px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px;
+      border-radius: 12px; font-weight: 800; font-size: 13.5px; text-decoration: none;
+      transition: transform 0.12s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-white { background: #FFFFFF; color: #EC5B13; }
+    .btn-dark { background: #0F172A; color: #FFFFFF; }
+    .toolbar { margin: 22px 0 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .search {
+      flex: 1; min-width: 240px; height: 46px; border-radius: 12px; border: 1px solid #CBD5E1;
+      padding: 0 14px; font-size: 14px; background: #FFFFFF; outline: none;
+    }
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; }
+    .pill { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 999px; padding: 8px 14px; }
+    .group-title { font-size: 16px; font-weight: 900; margin: 26px 0 12px; display: flex; align-items: center; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .card {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px; padding: 12px 14px;
+      text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 4px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .card:hover { border-color: #EC5B13; box-shadow: 0 6px 16px rgba(236, 91, 19, 0.1); }
+    .card b { font-size: 13.5px; color: #0F172A; }
+    .card span { font-size: 11px; color: #64748B; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <h1>City Courier — HTML5 Complete App</h1>
+        <p>Replika visual &amp; interaktif 1:1 seluruh 115 layar aplikasi Flutter City Courier (71 Customer/Auth/Registrasi + 44 Courier) dalam viewport standar mobile 390px.</p>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-white" href="customer/pages/home.html"><span class="material-icons-round">person</span>Buka Customer App</a>
+        <a class="btn btn-dark" href="courier/pages/driver-home.html"><span class="material-icons-round">local_shipping</span>Buka Courier App</a>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <input id="qInput" class="search" type="text" placeholder="Cari layar (mis: tracking, wallet, daftar-kurir, driver-navigation)..." />
+      <div class="stats">
+        <span class="pill">Customer: 71 Halaman</span>
+        <span class="pill">Courier: 44 Halaman</span>
+        <span class="pill">Total: 115 Layar</span>
+      </div>
+    </div>
+
+    <div id="catalogHost"></div>
+  </div>
+
+  <script>
+    (function () {
+      var GROUPS = [
+        {
+          title: 'Customer — Entry, Auth, Shared & Maps (8)',
+          base: 'customer/pages/',
+          items: [
+            ['HomeScreen', 'home.html'],
+            ['LandingScreen', 'landing.html'],
+            ['CompleteProfileScreen', 'complete-profile.html'],
+            ['HelpScreen', 'help.html'],
+            ['FeatureUnderDevelopmentScreen', 'feature-under-development.html'],
+            ['AddressSearchScreen', 'address-search.html'],
+            ['LocationPickerScreen', 'location-picker.html'],
+            ['DropPointPickerScreen', 'drop-point-picker.html']
+          ]
+        },
+        {
+          title: 'Customer — Cek Ongkir, Dropoff & Drop Point (6)',
+          base: 'customer/pages/',
+          items: [
+            ['CekOngkirScreen', 'cek-ongkir.html'],
+            ['EstimationResultScreen', 'estimation-result.html'],
+            ['DropoffScreen', 'dropoff.html'],
+            ['DropoffServiceSelectionScreen', 'dropoff-service-selection.html'],
+            ['DropPointScreen', 'drop-point.html'],
+            ['DropPointDetailScreen', 'drop-point-detail.html']
+          ]
+        },
+        {
+          title: 'Customer — Shipping & Checkout Payment (17)',
+          base: 'customer/pages/',
+          items: [
+            ['PickupScreen', 'pickup.html'],
+            ['SelectSenderScreen', 'select-sender.html'],
+            ['AddSenderScreen', 'add-sender.html'],
+            ['SelectRegionScreen (1/4)', 'select-region.html'],
+            ['SelectRegencyScreen (2/4)', 'select-regency.html'],
+            ['SelectDistrictScreen (3/4)', 'select-district.html'],
+            ['SelectSubDistrictScreen (4/4)', 'select-subdistrict.html'],
+            ['ItemInfoScreen', 'item-info.html'],
+            ['SelectServiceScreen (Legacy)', 'select-service.html'],
+            ['SelectCourierScreen (Legacy)', 'select-courier.html'],
+            ['ConfirmationScreen', 'confirmation.html'],
+            ['PaymentMethodScreen', 'payment-method.html'],
+            ['DirectPaymentConfirmationScreen', 'payment-direct-confirmation.html'],
+            ['VirtualAccountConfirmationScreen', 'payment-va-confirmation.html'],
+            ['EWalletConfirmationScreen', 'payment-ewallet-confirmation.html'],
+            ['HostedPaymentScreen', 'payment-hosted.html'],
+            ['CreditCardConfirmationScreen (Stub)', 'payment-credit-card-confirmation.html']
+          ]
+        },
+        {
+          title: 'Customer — Tracking & History (7)',
+          base: 'customer/pages/',
+          items: [
+            ['TrackingScreen', 'tracking.html'],
+            ['TrackingDetailScreen', 'tracking-detail.html'],
+            ['BarcodeScannerScreen', 'barcode-scanner.html'],
+            ['ScannerGuideScreen', 'scanner-guide.html'],
+            ['ShippingHistoryScreen', 'shipping-history.html'],
+            ['ShipmentStatusListScreen', 'shipment-status-list.html'],
+            ['UnpaidListScreen', 'unpaid-list.html']
+          ]
+        },
+        {
+          title: 'Customer — Profile & Keamanan Akun (7)',
+          base: 'customer/pages/',
+          items: [
+            ['ProfileScreen', 'profile.html'],
+            ['EditProfileScreen', 'edit-profile.html'],
+            ['FavoriteAddressScreen', 'favorite-address.html'],
+            ['AccountSecurityScreen', 'account-security.html'],
+            ['SecurityPinScreen', 'security-pin.html'],
+            ['SecurityPhoneScreen', 'security-phone.html'],
+            ['SecurityDevicesScreen', 'security-devices.html']
+          ]
+        },
+        {
+          title: 'Customer — Pendaftaran Mitra Kurir (14)',
+          base: 'customer/pages/',
+          items: [
+            ['InformasiPendaftaranScreen', 'daftar-kurir-informasi.html'],
+            ['KriteriaPersyaratanScreen', 'daftar-kurir-kriteria.html'],
+            ['NomorHpScreen', 'daftar-kurir-nomor-hp.html'],
+            ['VerifikasiOtpScreen', 'daftar-kurir-verifikasi-otp.html'],
+            ['PilihAreaScreen', 'daftar-kurir-pilih-area.html'],
+            ['PilihKendaraanScreen', 'daftar-kurir-pilih-kendaraan.html'],
+            ['DataDiriScreen', 'daftar-kurir-data-diri.html'],
+            ['DataKendaraanScreen', 'daftar-kurir-data-kendaraan.html'],
+            ['UploadDokumenScreen', 'daftar-kurir-upload-dokumen.html'],
+            ['VerifikasiKtpScreen', 'daftar-kurir-verifikasi-ktp.html'],
+            ['FotoWajahScreen', 'daftar-kurir-foto-wajah.html'],
+            ['ReviewPendaftaranScreen', 'daftar-kurir-review.html'],
+            ['PersetujuanScreen', 'daftar-kurir-persetujuan.html'],
+            ['StatusPendaftaranScreen', 'daftar-kurir-status.html']
+          ]
+        },
+        {
+          title: 'Customer — Wallet (12)',
+          base: 'customer/pages/',
+          items: [
+            ['CustomerWalletDashboardScreen', 'wallet-dashboard.html'],
+            ['TopupAmountScreen', 'wallet-topup-amount.html'],
+            ['TopupMethodScreen', 'wallet-topup-method.html'],
+            ['TopupInstructionScreen', 'wallet-topup-instruction.html'],
+            ['TopupStatusScreen', 'wallet-topup-status.html'],
+            ['WalletPaymentConfirmationScreen', 'wallet-payment-confirmation.html'],
+            ['WalletTransactionsScreen', 'wallet-transactions.html'],
+            ['WalletTransactionDetailScreen', 'wallet-transaction-detail.html'],
+            ['CustomerWithdrawalScreen', 'wallet-withdrawal.html'],
+            ['CustomerWithdrawalStatusScreen', 'wallet-withdrawal-status.html'],
+            ['PayoutDestinationsScreen', 'wallet-payout-destinations.html'],
+            ['CustomerRefundScreen', 'wallet-refund.html']
+          ]
+        },
+        {
+          title: 'Courier — Home, Shipment, Delivery & Navigation (18)',
+          base: 'courier/pages/',
+          items: [
+            ['DriverHomeScreen', 'driver-home.html'],
+            ['DriverShipmentScreen', 'driver-shipment.html'],
+            ['DriverDetailShipmentScreen', 'driver-detail-shipment.html'],
+            ['DriverOrderDetailScreen (Legacy)', 'driver-order-detail.html'],
+            ['DriverStartPickupScreen', 'driver-start-pickup.html'],
+            ['DriverDeliveryFlowScreen', 'driver-delivery-flow.html'],
+            ['DriverNavigationScreen', 'driver-navigation.html'],
+            ['DriverNavigationPickupScreen', 'driver-navigation-pickup.html'],
+            ['DriverNavigationDeliveryScreen', 'driver-navigation-delivery.html'],
+            ['CourierNavigationScreen (OSM)', 'courier-navigation.html'],
+            ['DriverAtDeliveryScreen', 'driver-at-delivery.html'],
+            ['DriverPhotoCaptureScreen', 'driver-photo-capture.html'],
+            ['DriverConfirmScreen', 'driver-confirm.html'],
+            ['DriverDeliveryConfirmationScreen', 'driver-delivery-confirmation.html'],
+            ['DriverDeliveryInProgressScreen', 'driver-delivery-in-progress.html'],
+            ['DriverCompleteScreen', 'driver-complete.html'],
+            ['DriverDeliveryCompleteScreen', 'driver-delivery-complete.html'],
+            ['DriverDeliverySummaryScreen', 'driver-delivery-summary.html']
+          ]
+        },
+        {
+          title: 'Courier — Profile, Earnings & Wallet (26)',
+          base: 'courier/pages/',
+          items: [
+            ['DriverProfileScreen', 'driver-profile.html'],
+            ['DriverAccountInfoScreen', 'driver-account-info.html'],
+            ['DriverReviewsScreen', 'driver-reviews.html'],
+            ['DriverSettingsScreen', 'driver-settings.html'],
+            ['DriverHelpScreen', 'driver-help.html'],
+            ['DriverEarningsScreen', 'driver-earnings.html'],
+            ['DriverTransactionHistoryScreen', 'driver-transaction-history.html'],
+            ['DriverWithdrawScreen', 'driver-withdraw.html'],
+            ['DriverWithdrawConfirmationScreen', 'driver-withdraw-confirmation.html'],
+            ['DriverWithdrawSuccessScreen', 'driver-withdraw-success.html'],
+            ['DompetScreen', 'courier-dompet.html'],
+            ['RiwayatTransaksiScreen', 'courier-riwayat-transaksi.html'],
+            ['TransactionDetailScreen', 'courier-transaction-detail.html'],
+            ['CourierWithdrawalV1Screen', 'courier-withdrawal-v1.html'],
+            ['AddBankAccountScreen', 'courier-add-bank-account.html'],
+            ['AddEwalletAccountScreen', 'courier-add-ewallet-account.html'],
+            ['TarikDanaScreen (DANA)', 'courier-tarik-dana.html'],
+            ['StatusPenarikanScreen (DANA)', 'courier-status-penarikan.html'],
+            ['DanaLinkingScreen', 'courier-dana-linking.html'],
+            ['KelolaDanaScreen', 'courier-kelola-dana.html'],
+            ['CourierEarningsOverviewScreen', 'courier-earnings-overview.html'],
+            ['CourierAvailableEarningsScreen', 'courier-available-earnings.html'],
+            ['CourierPendingEarningsScreen', 'courier-pending-earnings.html'],
+            ['CourierPayoutHistoryScreen', 'courier-payout-history.html'],
+            ['CourierPayoutDetailScreen', 'courier-payout-detail.html'],
+            ['AutoPayoutStatusScreen', 'courier-auto-payout-status.html']
+          ]
+        }
+      ];
+
+      var host = document.getElementById('catalogHost');
+      var qInput = document.getElementById('qInput');
+
+      function draw(q) {
+        var term = (q || '').trim().toLowerCase();
+        host.innerHTML = GROUPS.map(function (g) {
+          var filtered = g.items.filter(function (it) {
+            return !term || it[0].toLowerCase().indexOf(term) >= 0 || it[1].toLowerCase().indexOf(term) >= 0;
+          });
+          if (!filtered.length) return '';
+          return '<section><h2 class="group-title">' + g.title + '</h2><div class="grid">' +
+            filtered.map(function (it) {
+              return '<a class="card" href="' + g.base + it[1] + '"><b>' + it[0] + '</b><span>' + g.base + it[1] + '</span></a>';
+            }).join('') +
+          '</div></section>';
+        }).join('');
+      }
+
+      qInput.addEventListener('input', function (e) { draw(e.target.value); });
+      draw('');
+    })();
+  </script>
+</body>
+</html>

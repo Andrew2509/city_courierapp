@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Live Delivery Tracking — City Courier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="../../shared/styles/design-tokens.css" />
+  <link rel="stylesheet" href="../../shared/styles/base.css" />
+  <link rel="stylesheet" href="../../shared/styles/overlays.css" />
+  <style>
+    .td-appbar {
+      height: 56px;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 0 6px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      flex-shrink: 0;
+      z-index: 30;
+    }
+    .td-live-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .td-map-stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: #F1F5F9;
+    }
+    .td-top-pill {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      z-index: 15;
+      background: #FFFFFF;
+      border-radius: 20px;
+      border: 1px solid #E2E8F0;
+      padding: 8px 14px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .td-recenter-btn {
+      padding: 6px 10px;
+      border-radius: 16px;
+      background: #FFF7ED;
+      border: 1px solid #FED7AA;
+      color: #EA580C;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .td-zoom-col {
+      position: absolute;
+      top: 68px;
+      right: 16px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .td-zoom-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #475569;
+      cursor: pointer;
+    }
+    .td-sheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 25;
+      background: #FFFFFF;
+      border-radius: 24px 24px 0 0;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      transition: height 0.22s ease;
+    }
+    .td-sheet.dragging {
+      transition: none;
+    }
+    .td-sheet-grab {
+      padding: 10px 16px 8px;
+      cursor: grab;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .td-sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 2px;
+      background: #CBD5E1;
+      margin: 0 auto;
+    }
+    .td-section-card {
+      padding: 14px;
+      background: #FFFFFF;
+      border-radius: 16px;
+      border: 1px solid #F1F5F9;
+      margin-bottom: 14px;
+    }
+    .td-wa-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #E8F7EE;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+      color: #16A34A;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .td-specs-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .td-spec-box {
+      padding: 8px 4px;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      text-align: center;
+      min-width: 0;
+    }
+    .td-spec-box--hl {
+      background: #FFF7ED;
+      border-color: #FED7AA;
+    }
+    .td-qr-box {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      border: 1.5px solid #EA580C;
+      background: #FFFFFF;
+      padding: 4px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .td-cancel-radio {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      margin-bottom: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #0F172A;
+    }
+    .td-cancel-radio.selected {
+      border-color: #EA580C;
+      background: #FFF7ED;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="cc-stage">
+    <main class="cc-app" id="appRoot"></main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="../../shared/scripts/formatters.js"></script>
+  <script src="../../shared/scripts/mock-state.js"></script>
+  <script src="../../shared/scripts/navigation.js"></script>
+  <script src="../../shared/components/overlays.js"></script>
+  <script src="../../shared/components/timeline.js"></script>
+  <script src="../../shared/components/shipping-card.js"></script>
+  <script src="../../shared/components/maps-helper.js"></script>
+  <script src="../../shared/components/app-shell.js"></script>
+  <script>
+    (function () {
+      var root = document.getElementById('appRoot');
+      var st = CCState.load();
+      var F = CCFormat;
+      var resi = CCState.getQueryParam('resi') || st.activeOrder.resi;
+      var viewState = CCState.getQueryParam('state') || 'delivering';
+      var sheetPct = 62; // draggable between 22 and 90 (toggled/dragged smoothly)
+      var cancelReasonSaved = 'Ingin mengubah alamat pengiriman';
+
+      var STATUS_CFG = {
+        pending: {
+          label: 'Menunggu Kurir',
+          pillBg: '#FFF7ED', pillBorder: '#FED7AA', pillColor: '#EA580C', pillIcon: 'schedule',
+          bannerBg: '#FFFBEB', bannerBorder: '#FEF3C7', bannerColor: '#EA580C',
+          bannerTitle: 'Menunggu kurir menerima pesanan.',
+          bannerSub: 'Lokasi kurir akan muncul secara live setelah kurir mengambil tugas ini.',
+          hasCourier: false, eta: '07 Des 2026, 15:10'
+        },
+        assigned: {
+          label: 'Kurir Menuju Lokasi',
+          pillBg: '#FFF7ED', pillBorder: '#FED7AA', pillColor: '#EA580C', pillIcon: 'schedule',
+          bannerBg: '#FFFBEB', bannerBorder: '#FEF3C7', bannerColor: '#EA580C',
+          bannerTitle: 'Kurir Ditugaskan: ' + st.activeOrder.courier_name,
+          bannerSub: st.activeOrder.courier_vehicle + ' • Menuju lokasi',
+          hasCourier: true, eta: '07 Des 2026, 14:55'
+        },
+        delivering: {
+          label: 'Dalam Pengiriman',
+          pillBg: '#FFF7ED', pillBorder: '#FED7AA', pillColor: '#EA580C', pillIcon: 'schedule',
+          bannerBg: '#FFFBEB', bannerBorder: '#FEF3C7', bannerColor: '#EA580C',
+          bannerTitle: 'Kurir Ditugaskan: ' + st.activeOrder.courier_name,
+          bannerSub: st.activeOrder.courier_vehicle + ' • Menuju lokasi',
+          hasCourier: true, eta: '07 Des 2026, 14:45'
+        },
+        delivered: {
+          label: 'Paket Diterima',
+          pillBg: '#ECFDF5', pillBorder: '#A7F3D0', pillColor: '#059669', pillIcon: 'check_circle_outline',
+          bannerBg: '#ECFDF5', bannerBorder: '#A7F3D0', bannerColor: '#10B981',
+          bannerTitle: 'Paket Berhasil Diterima',
+          bannerSub: 'Paket telah berhasil diserahkan kepada penerima.',
+          hasCourier: true, eta: null
+        },
+        cancelled: {
+          label: 'Dibatalkan',
+          pillBg: '#FEF2F2', pillBorder: '#FECACA', pillColor: '#DC2626', pillIcon: 'cancel',
+          bannerBg: '#FEF2F2', bannerBorder: '#FECACA', bannerColor: '#DC2626',
+          bannerTitle: 'Pengiriman Dibatalkan',
+          bannerSub: 'Pesanan ini telah dibatalkan. Tidak ada kurir yang aktif.',
+          hasCourier: false, eta: null
+        }
+      };
+
+      function buildProofCardHtml(title, desc, proofType, dateStr) {
+        return (
+          '<div data-proof-open style="margin-top:10px;padding:10px;border-radius:12px;background:#F0FDF4;border:1px solid #BBF7D0;display:flex;align-items:center;gap:10px;cursor:pointer;">' +
+            '<img src="../../assets/images/Single_Order.png" alt="' + title + '" style="width:72px;height:72px;border-radius:8px;object-fit:cover;flex-shrink:0;" />' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:12px;font-weight:700;color:#111827;">' + title + '</div>' +
+              '<div style="font-size:10.5px;color:#475569;margin-top:3px;">' + desc + '</div>' +
+              '<div style="font-size:10px;font-weight:700;color:#15803D;margin-top:3px;">' + proofType + '</div>' +
+              '<div style="font-size:10px;color:#64748B;margin-top:3px;">' + dateStr + '</div>' +
+              '<div style="display:flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#16A34A;margin-top:5px;">' +
+                '<span class="material-icons-round" style="font-size:14px;">zoom_in</span>Ketuk untuk memperbesar' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function buildTimelineItems(state) {
+        var pickupProof = buildProofCardHtml('Foto Bukti Penjemputan', 'Kurir telah menjemput paket di lokasi pengirim.', 'Bukti Penjemputan', '7 Des 2026, 13:42');
+        var deliveryProof = buildProofCardHtml('Foto Bukti Penerimaan', 'Paket telah diterima oleh Fajar di Sukolilo.', 'Bukti Pengantaran', '7 Des 2026, 14:40');
+
+        if (state === 'pending') {
+          return [
+            { state: 'active', title: 'Pesanan Dibuat', description: 'Pesanan telah dibuat dan menunggu konfirmasi kurir terdekat.', time: '7 Des 2026, 13:15' },
+            { state: 'upcoming', title: 'Kurir Ditugaskan', description: 'Sistem akan menugaskan kurir terdekat untuk menjemput paket.' },
+            { state: 'upcoming', title: 'Paket Telah Dijemput', description: 'Paket akan dijemput dan didokumentasikan oleh kurir.' },
+            { state: 'upcoming', title: 'Paket Dalam Perjalanan', description: 'Paket akan diantar langsung menuju alamat tujuan.' },
+            { state: 'upcoming', title: 'Paket Telah Diterima', description: 'Paket akan diserahkan kepada penerima di lokasi tujuan.' }
+          ];
+        }
+        if (state === 'assigned') {
+          return [
+            { state: 'completed', title: 'Pesanan Dikonfirmasi', description: 'Resi dibuat dan pesanan telah terkonfirmasi sistem.', time: '7 Des 2026, 13:15' },
+            { state: 'active', title: 'Kurir Menuju Lokasi Pickup', description: st.activeOrder.courier_name + ' sedang menuju alamat pengirim.', time: '7 Des 2026, 13:24' },
+            { state: 'upcoming', title: 'Paket Telah Dijemput', description: 'Paket akan dijemput dan didokumentasikan oleh kurir.' },
+            { state: 'upcoming', title: 'Paket Dalam Perjalanan', description: 'Paket akan diantar langsung menuju alamat tujuan.' },
+            { state: 'upcoming', title: 'Paket Telah Diterima', description: 'Paket akan diserahkan kepada penerima di lokasi tujuan.' }
+          ];
+        }
+        if (state === 'delivered') {
+          return [
+            { state: 'completed', title: 'Pesanan Dikonfirmasi', description: 'Resi dibuat dan mitra kurir ditugaskan.', time: '7 Des 2026, 13:15' },
+            { state: 'completed', title: 'Paket Telah Dijemput', description: 'Paket diambil dari Andrew di Waru, Sidoarjo.', time: '7 Des 2026, 13:42', photoHtml: pickupProof },
+            { state: 'completed', title: 'Paket Dalam Perjalanan', description: 'Kurir membawa paket menuju Sukolilo, Surabaya.', time: '7 Des 2026, 14:15' },
+            { state: 'completed', title: 'Paket Telah Diterima', description: 'Diserahkan langsung kepada Fajar.', time: '7 Des 2026, 14:40', photoHtml: deliveryProof }
+          ];
+        }
+        if (state === 'cancelled') {
+          return [
+            { state: 'completed', title: 'Pesanan Dikonfirmasi', description: 'Resi dibuat dan menunggu penjemputan kurir.', time: '7 Des 2026, 13:15' },
+            { state: 'cancelled', title: 'Pesanan Dibatalkan', description: 'Alasan: ' + cancelReasonSaved, time: '7 Des 2026, 13:22' }
+          ];
+        }
+        return [
+          { state: 'completed', title: 'Pesanan Dikonfirmasi', description: 'Resi dibuat dan mitra kurir ditugaskan.', time: '7 Des 2026, 13:15' },
+          { state: 'completed', title: 'Paket Telah Dijemput', description: 'Diambil dari Andrew di Waru, Sidoarjo.', time: '7 Des 2026, 13:42', photoHtml: pickupProof },
+          { state: 'active', title: 'Paket Dalam Perjalanan', description: 'Kurir sedang mengantarkan paket menuju Sukolilo, Surabaya.', time: '7 Des 2026, 14:20' },
+          { state: 'upcoming', title: 'Paket Telah Diterima', description: 'Paket akan diserahkan kepada penerima di lokasi tujuan.' }
+        ];
+      }
+
+      function renderQrSvg() {
+        var pat = [
+          [1,1,1,0,1,0,1,1,1],
+          [1,0,1,0,0,1,1,0,1],
+          [1,1,1,0,1,0,1,1,1],
+          [0,0,0,1,0,1,0,0,0],
+          [1,0,1,1,1,0,1,1,0],
+          [0,1,0,0,1,1,0,0,1],
+          [1,1,1,0,1,0,1,0,1],
+          [1,0,1,0,0,1,0,1,0],
+          [1,1,1,0,1,1,1,0,1]
+        ];
+        var cells = '';
+        for (var r = 0; r < 9; r++) {
+          for (var c = 0; c < 9; c++) {
+            if (pat[r][c]) cells += '<rect x="' + (c * 6 + 3) + '" y="' + (r * 6 + 3) + '" width="5.2" height="5.2" fill="#0F172A"/>';
+          }
+        }
+        return '<svg viewBox="0 0 60 60" width="60" height="60" aria-label="QR Code Resi">' + cells + '</svg>';
+      }
+
+      function buildMarkersForState(state) {
+        var courierHtml =
+          '<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-85%);">' +
+            '<span style="background:#1976D2;color:#FFF;font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;margin-bottom:3px;white-space:nowrap;box-shadow:0 2px 4px rgba(0,0,0,0.25);">Kurir</span>' +
+            '<div style="width:42px;height:42px;border-radius:50%;background:#1976D2;border:3px solid #FFF;box-shadow:0 2px 6px rgba(0,0,0,0.3);overflow:hidden;display:flex;align-items:center;justify-content:center;">' +
+              '<img src="../../assets/icons/Kurir.png" alt="Kurir" style="width:36px;height:36px;object-fit:cover;" onerror="this.style.display=\'none\';" />' +
+            '</div>' +
+          '</div>';
+        var mOrigin = { lat: -7.3502, lng: 112.7420, x: '22%', y: '74%', color: '#388E3C', labelBg: '#388E3C', icon: 'inventory_2', label: 'Pengiriman' };
+        var mCourier = { lat: -7.3210, lng: 112.7660, x: '52%', y: '50%', html: courierHtml, label: 'Kurir', labelBg: '#1976D2', color: '#1976D2', icon: 'two_wheeler' };
+        var mDest = { lat: -7.2985, lng: 112.7852, x: '78%', y: '26%', color: '#E53935', labelBg: '#E53935', icon: 'location_on', label: 'Penerima' };
+        var mDone = { lat: -7.2985, lng: 112.7852, x: '78%', y: '26%', color: '#388E3C', labelBg: '#388E3C', icon: 'check_circle', label: 'Diterima' };
+
+        if (state === 'pending') return [mOrigin];
+        if (state === 'assigned') return [mOrigin, mCourier];
+        if (state === 'delivering') return [mCourier, mDest];
+        if (state === 'delivered') return [mDone];
+        return [mOrigin, mCourier, mDest];
+      }
+
+      function openCancelFlow(canSelfCancel) {
+        if (!canSelfCancel) {
+          CCDialog.confirm({
+            title: 'Pembatalan Mandiri Terkunci',
+            message: 'Pembatalan mandiri tidak dapat dilakukan jika waktu pickup tersisa <= 2 jam atau kurir sudah dalam proses pickup. Silakan hubungi admin City Courier.',
+            hideCancel: true,
+            confirmLabel: 'Mengerti'
+          });
+          return;
+        }
+        var reasons = [
+          'Ingin mengubah alamat pengiriman',
+          'Salah memasukkan informasi paket',
+          'Ingin mengubah jadwal penjemputan',
+          'Ingin mengganti metode pembayaran',
+          'Lainnya'
+        ];
+        var chosen = reasons[0];
+        var wrap = document.createElement('div');
+        function drawSheet() {
+          wrap.innerHTML =
+            '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
+              '<div style="width:42px;height:42px;border-radius:50%;background:#FEE2E2;color:#DC2626;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><span class="material-icons-round">warning_amber</span></div>' +
+              '<div><div style="font-size:16px;font-weight:700;color:#0F172A;">Batalkan Pesanan?</div><div style="font-size:12px;color:#64748B;">Apakah kamu yakin ingin membatalkan pesanan ini?</div></div>' +
+            '</div>' +
+            '<div style="padding:10px 12px;border-radius:10px;background:#FFF7ED;border:1px solid #FED7AA;display:flex;align-items:center;gap:8px;margin-bottom:14px;">' +
+              '<span class="material-icons-round" style="font-size:17px;color:#EA580C;">schedule</span>' +
+              '<div><div style="font-size:10.5px;font-weight:600;color:#9A3412;">Jadwal Pickup Pesanan</div><div style="font-size:12.5px;font-weight:700;color:#0F172A;">Hari Ini, 07 Des 2026 • 16:00 WIB</div></div>' +
+            '</div>' +
+            '<div style="font-size:13px;font-weight:600;color:#1E293B;margin-bottom:8px;">Pilih alasan pembatalan:</div>' +
+            reasons.map(function (r) {
+              var sel = chosen === r;
+              return '<div data-reason="' + r + '" class="td-cancel-radio' + (sel ? ' selected' : '') + '">' +
+                '<span class="material-icons-round" style="font-size:18px;color:' + (sel ? '#EA580C' : '#94A3B8') + ';">' + (sel ? 'radio_button_checked' : 'radio_button_unchecked') + '</span>' +
+                '<span>' + r + '</span>' +
+              '</div>';
+            }).join('') +
+            (chosen === 'Lainnya' ? '<textarea id="txtCustomReason" rows="2" placeholder="Tulis alasan pembatalan Anda..." style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #CBD5E1;font-size:12.5px;outline:none;margin-bottom:10px;"></textarea>' : '') +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;">' +
+              '<button type="button" id="btnKeepOrder" class="cc-btn cc-btn--outline">Tutup</button>' +
+              '<button type="button" id="btnDoCancel" class="cc-btn cc-btn--danger">Ya, Batalkan</button>' +
+            '</div>';
+
+          wrap.querySelectorAll('[data-reason]').forEach(function (row) {
+            row.addEventListener('click', function () {
+              chosen = row.getAttribute('data-reason');
+              drawSheet();
+            });
+          });
+          wrap.querySelector('#btnKeepOrder').addEventListener('click', sh.close);
+          wrap.querySelector('#btnDoCancel').addEventListener('click', function () {
+            var finalReason = chosen === 'Lainnya'
+              ? ((wrap.querySelector('#txtCustomReason').value || '').trim() || 'Dibatalkan oleh pelanggan')
+              : chosen;
+            cancelReasonSaved = finalReason;
+            sh.close();
+            viewState = 'cancelled';
+            CCToast.show('Pesanan berhasil dibatalkan.', 'error');
+            render();
+          });
+        }
+        var sh = CCSheet.open({ content: wrap });
+        drawSheet();
+      }
+
+      function render() {
+        var cfg = STATUS_CFG[viewState] || STATUS_CFG.delivering;
+        var isCancelled = viewState === 'cancelled';
+        var isDelivered = viewState === 'delivered';
+        var canCancelOrder = viewState === 'pending' || viewState === 'assigned';
+        var canSelfCancelByTime = viewState === 'pending';
+        var nowStr = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+        root.innerHTML =
+          '<header class="td-appbar">' +
+            '<button type="button" id="btnBack" class="cc-appbar-btn" style="color:#0F172A;" aria-label="Kembali">' +
+              '<span class="material-icons-round" style="font-size:18px;">arrow_back_ios_new</span>' +
+            '</button>' +
+            '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">' +
+              '<img src="../../assets/images/Logo%20City%20Courie.png" alt="City Courier" style="height:26px;object-fit:contain;" />' +
+              '<span style="font-size:10.5px;font-weight:500;color:#64748B;margin-top:2px;line-height:1.1;">Live Delivery Tracking</span>' +
+            '</div>' +
+            '<div class="td-live-badge">' +
+              '<span style="color:#10B981;font-size:9px;line-height:1;">●</span>' +
+              '<span style="color:#059669;font-size:11.5px;font-weight:700;">Live</span>' +
+            '</div>' +
+          '</header>' +
+
+          '<div class="td-map-stage">' +
+            /* Full-bleed Map */
+            '<div id="trackMap" style="position:absolute;inset:0;width:100%;height:100%;"></div>' +
+
+            /* Top Info Pill + Pusatkan */
+            '<div class="td-top-pill">' +
+              '<div style="min-width:0;">' +
+                '<div style="display:flex;align-items:center;gap:5px;">' +
+                  '<span style="color:#EA580C;font-size:9px;line-height:1;">●</span>' +
+                  '<span style="font-size:12.5px;font-weight:700;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Peta Rute & Posisi Kurir</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:3px;margin-top:2px;">' +
+                  '<span class="material-icons-round" style="font-size:11px;color:#94A3B8;">schedule</span>' +
+                  '<span id="lblUpdatedTime" style="font-size:10px;font-weight:500;color:#64748B;">Diperbarui: ' + nowStr + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<button type="button" id="btnRecenter" class="td-recenter-btn">' +
+                '<span class="material-icons-round" style="font-size:13px;">near_me</span>Pusatkan' +
+              '</button>' +
+            '</div>' +
+
+            /* Zoom +/- Controls */
+            '<div class="td-zoom-col">' +
+              '<button type="button" id="btnZoomIn" class="td-zoom-btn" aria-label="Perbesar Peta"><span class="material-icons-round" style="font-size:16px;">add</span></button>' +
+              '<button type="button" id="btnZoomOut" class="td-zoom-btn" aria-label="Perkecil Peta"><span class="material-icons-round" style="font-size:16px;">remove</span></button>' +
+            '</div>' +
+
+            /* DraggableScrollableSheet */
+            '<section id="tdSheet" class="td-sheet" style="height:' + sheetPct + '%;">' +
+              '<div id="tdGrab" class="td-sheet-grab" title="Ketuk atau seret untuk memperbesar/memperkecil">' +
+                '<div class="td-sheet-handle"></div>' +
+              '</div>' +
+              '<div class="cc-scroll" style="padding:2px 16px 24px;">' +
+
+                /* SEKSI 1: Resi & Status */
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+                  '<div style="min-width:0;">' +
+                    '<div style="font-size:11px;color:#64748B;font-weight:500;">Nomor Resi</div>' +
+                    '<div style="display:flex;align-items:center;gap:6px;margin-top:2px;">' +
+                      '<span style="font-size:17px;font-weight:700;color:#0F172A;letter-spacing:0.5px;">' + resi + '</span>' +
+                      '<button type="button" id="btnCopyResi" style="padding:2px;color:#64748B;" aria-label="Salin resi"><span class="material-icons-round" style="font-size:15px;">content_copy</span></button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="padding:5px 10px;border-radius:20px;background:' + cfg.pillBg + ';border:1px solid ' + cfg.pillBorder + ';display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">' +
+                    '<span class="' + (cfg.pillIcon === 'cancel' ? 'material-icons-outlined' : 'material-icons-round') + '" style="font-size:13px;color:' + cfg.pillColor + ';">' + cfg.pillIcon + '</span>' +
+                    '<span style="font-size:11.5px;font-weight:700;color:' + cfg.pillColor + ';">' + cfg.label + '</span>' +
+                  '</div>' +
+                '</div>' +
+                (cfg.eta ? '<div style="margin-top:6px;font-size:11.5px;font-weight:600;color:#EA580C;">Estimasi tiba: ' + cfg.eta + '</div>' : '') +
+
+                /* Notice Banner Kurir */
+                '<div style="margin-top:10px;padding:8px 12px;border-radius:10px;background:' + cfg.bannerBg + ';border:1px solid ' + cfg.bannerBorder + ';display:flex;align-items:center;gap:8px;">' +
+                  '<div style="width:30px;height:30px;border-radius:50%;background:' + cfg.bannerColor + ';overflow:hidden;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
+                    (isCancelled
+                      ? '<span class="material-icons-round" style="font-size:16px;color:#FFFFFF;">close</span>'
+                      : (isDelivered
+                        ? '<span class="material-icons-round" style="font-size:16px;color:#FFFFFF;">check</span>'
+                        : (cfg.hasCourier
+                          ? '<img src="../../assets/images/kurir_avatar_default.png" alt="Kurir" style="width:30px;height:30px;object-fit:cover;" />'
+                          : '<span class="material-icons-round" style="font-size:16px;color:#FFFFFF;">hourglass_top</span>'))) +
+                  '</div>' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div style="font-size:12px;font-weight:700;color:' + (isCancelled ? '#991B1B' : '#0F172A') + ';">' + cfg.bannerTitle + '</div>' +
+                    '<div style="font-size:11px;color:' + (isCancelled ? '#B91C1C' : '#64748B') + ';margin-top:1px;">' + cfg.bannerSub + '</div>' +
+                  '</div>' +
+                  (cfg.hasCourier && !isCancelled && !isDelivered
+                    ? '<button type="button" id="btnWaCourier" class="cc-wa-btn" title="Chat WA Kurir"><i class="fa-brands fa-whatsapp" style="font-size:17px;"></i></button>'
+                    : '') +
+                '</div>' +
+
+                '<div id="btnExpandHint" style="margin:12px 0;display:flex;align-items:center;justify-content:center;gap:4px;color:#94A3B8;font-size:11px;font-weight:500;cursor:pointer;">' +
+                  '<span class="material-icons-round" style="font-size:16px;">keyboard_arrow_up</span>' +
+                  '<span>Geser ke atas untuk detail pengiriman & QR</span>' +
+                '</div>' +
+                '<div style="height:1px;background:#F1F5F9;margin-bottom:14px;"></div>' +
+
+                /* SEKSI 2: Informasi Pengiriman */
+                '<div class="td-section-card">' +
+                  '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">' +
+                    '<div style="padding:6px;border-radius:8px;background:#FFF7ED;color:#EA580C;display:flex;"><span class="material-icons-outlined" style="font-size:15px;">local_shipping</span></div>' +
+                    '<div style="font-size:13.5px;font-weight:700;color:#0F172A;">Informasi Pengiriman</div>' +
+                  '</div>' +
+                  '<div style="display:flex;align-items:flex-start;gap:12px;">' +
+                    '<div style="display:flex;flex-direction:column;align-items:center;">' +
+                      '<div style="width:22px;height:22px;border-radius:50%;background:#ECFDF5;border:1.5px solid #A7F3D0;display:flex;align-items:center;justify-content:center;"><span style="width:7px;height:7px;border-radius:50%;background:#10B981;"></span></div>' +
+                      '<div style="width:1.5px;height:52px;background:#E2E8F0;"></div>' +
+                      '<div style="width:22px;height:22px;border-radius:50%;background:#FEF2F2;border:1.5px solid #FECACA;display:flex;align-items:center;justify-content:center;"><span class="material-icons-round" style="font-size:12px;color:#EF4444;">location_on</span></div>' +
+                    '</div>' +
+                    '<div style="flex:1;min-width:0;">' +
+                      '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                        '<span style="font-size:11px;font-weight:700;color:#059669;">Lokasi Pickup</span>' +
+                        '<span style="padding:2px 6px;border-radius:4px;background:#F1F5F9;display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:600;color:#475569;"><span class="material-icons-round" style="font-size:10px;color:#64748B;">schedule</span>Jadwal: Sekarang</span>' +
+                      '</div>' +
+                      '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap;">' +
+                        '<span style="font-size:12.5px;font-weight:700;color:#0F172A;">' + st.activeOrder.sender_name + '</span>' +
+                        '<button type="button" id="btnWaSender" class="td-wa-chip"><i class="fa-brands fa-whatsapp" style="font-size:11px;"></i><span>' + st.activeOrder.sender_phone + '</span></button>' +
+                      '</div>' +
+                      '<div style="font-size:11px;color:#64748B;line-height:1.3;margin-top:2px;">' + st.activeOrder.sender_address + '</div>' +
+                      '<div style="height:16px;"></div>' +
+                      '<div style="font-size:11px;font-weight:700;color:#DC2626;">Lokasi Tujuan</div>' +
+                      '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap;">' +
+                        '<span style="font-size:12.5px;font-weight:700;color:#0F172A;">' + st.activeOrder.recipient_name + '</span>' +
+                        '<button type="button" id="btnWaReceiver" class="td-wa-chip"><i class="fa-brands fa-whatsapp" style="font-size:11px;"></i><span>' + st.activeOrder.recipient_phone + '</span></button>' +
+                      '</div>' +
+                      '<div style="font-size:11px;color:#64748B;line-height:1.3;margin-top:2px;">' + st.activeOrder.destination + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="height:1px;background:#F1F5F9;margin:14px 0 12px;"></div>' +
+                  '<div class="td-specs-grid">' +
+                    '<div class="td-spec-box">' +
+                      '<div style="display:flex;align-items:center;justify-content:center;gap:3px;color:#64748B;font-size:9.5px;font-weight:600;"><span class="material-icons-round" style="font-size:13px;">two_wheeler</span><span>Kendaraan</span></div>' +
+                      '<div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Motor</div>' +
+                    '</div>' +
+                    '<div class="td-spec-box">' +
+                      '<div style="display:flex;align-items:center;justify-content:center;gap:3px;color:#64748B;font-size:9.5px;font-weight:600;"><span class="material-icons-round" style="font-size:13px;">scale</span><span>Berat</span></div>' +
+                      '<div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:4px;">' + st.activeOrder.weight + ' kg</div>' +
+                    '</div>' +
+                    '<div class="td-spec-box">' +
+                      '<div style="display:flex;align-items:center;justify-content:center;gap:3px;color:#64748B;font-size:9.5px;font-weight:600;"><span class="material-icons-outlined" style="font-size:13px;">account_balance_wallet</span><span>Bayar</span></div>' +
+                      '<div style="font-size:11px;font-weight:700;color:#0F172A;margin-top:4px;">' + st.activeOrder.payment_method + '</div>' +
+                    '</div>' +
+                    '<div class="td-spec-box td-spec-box--hl">' +
+                      '<div style="display:flex;align-items:center;justify-content:center;gap:3px;color:#EA580C;font-size:9.5px;font-weight:600;"><span class="material-icons-outlined" style="font-size:13px;">payments</span><span>Total</span></div>' +
+                      '<div style="font-size:11px;font-weight:700;color:#EA580C;margin-top:4px;">' + F.formatRupiahCompact(st.activeOrder.price) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+
+                /* SEKSI 3: Riwayat Perjalanan + 4-dot Legend */
+                '<div class="td-section-card">' +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+                    '<div style="font-size:13.5px;font-weight:700;color:#0F172A;">Riwayat Perjalanan</div>' +
+                    '<span class="material-icons-round" style="font-size:18px;color:#FF5A00;">timeline</span>' +
+                  '</div>' +
+                  '<div style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 12px;">' +
+                    '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#475569;"><span style="width:8px;height:8px;border-radius:50%;background:#16A34A;"></span>Selesai</span>' +
+                    '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#475569;"><span style="width:8px;height:8px;border-radius:50%;background:#FF5A00;"></span>Berlangsung</span>' +
+                    '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#475569;"><span style="width:8px;height:8px;border-radius:50%;background:#0095FC;"></span>Berikutnya</span>' +
+                    (isCancelled ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:#475569;"><span style="width:8px;height:8px;border-radius:50%;background:#DC2626;"></span>Dibatalkan</span>' : '') +
+                  '</div>' +
+                  '<div id="timelineHost">' + CCTimeline.render(buildTimelineItems(viewState)) + '</div>' +
+                '</div>' +
+
+                /* SEKSI 4: QR Code Pesanan & Action Buttons */
+                '<div class="td-section-card" style="margin-bottom:16px;">' +
+                  '<div style="display:flex;align-items:center;gap:12px;">' +
+                    '<div class="td-qr-box">' + renderQrSvg() + '</div>' +
+                    '<div style="flex:1;min-width:0;">' +
+                      '<div style="font-size:13px;font-weight:700;color:#0F172A;">QR Code Pesanan</div>' +
+                      '<div style="font-size:10.5px;color:#64748B;line-height:1.3;margin-top:3px;">Tunjukkan QR Code ini kepada kurir saat proses pickup.</div>' +
+                      '<div style="display:inline-block;margin-top:5px;padding:2.5px 7px;border-radius:6px;background:#F8FAFC;border:1px solid #E2E8F0;font-size:10.5px;font-weight:700;letter-spacing:0.5px;color:#0F172A;">' + resi + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div style="height:1px;background:#F1F5F9;margin:12px 0 10px;"></div>' +
+                  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+                    '<button type="button" id="btnHelpWa" style="padding:10px;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:#0F172A;cursor:pointer;">' +
+                      '<i class="fa-brands fa-whatsapp" style="font-size:15px;color:#16A34A;"></i><span>Bantuan</span>' +
+                    '</button>' +
+                    '<button type="button" id="btnShareResi" style="padding:10px;border-radius:10px;background:#EA580C;color:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">' +
+                      '<span class="material-icons-round" style="font-size:15px;">share</span><span>Bagikan Resi</span>' +
+                    '</button>' +
+                  '</div>' +
+
+                  (canCancelOrder && !canSelfCancelByTime ? (
+                    '<div style="margin-top:8px;padding:10px;border-radius:10px;background:#FFFBEB;border:1px solid #FDE68A;">' +
+                      '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<span class="material-icons-round" style="font-size:15px;color:#D97706;">lock_clock</span>' +
+                        '<span style="font-size:11.5px;font-weight:700;color:#92400E;">Pembatalan Mandiri Terkunci (≤ 2 Jam)</span>' +
+                      '</div>' +
+                      '<div style="font-size:10.5px;color:#78350F;line-height:1.35;margin-top:3px;">Pembatalan mandiri tidak dapat dilakukan jika jadwal pickup tersisa ≤ 2 jam. Hubungi admin City Courier untuk bantuan.</div>' +
+                    '</div>'
+                  ) : '') +
+
+                  (canCancelOrder ? (
+                    '<button type="button" id="btnCancelOrder" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid ' + (canSelfCancelByTime ? '#FECACA' : '#CBD5E1') + ';background:' + (canSelfCancelByTime ? '#FEF2F2' : '#F8FAFC') + ';color:' + (canSelfCancelByTime ? '#DC2626' : '#64748B') + ';display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">' +
+                      '<span class="' + (canSelfCancelByTime ? 'material-icons-outlined' : 'material-icons-round') + '" style="font-size:15px;">' + (canSelfCancelByTime ? 'cancel' : 'lock_outline') + '</span>' +
+                      '<span>Batalkan Pesanan</span>' +
+                    '</button>'
+                  ) : '') +
+
+                  (isCancelled ? (
+                    '<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#FEF2F2;border:1px solid #FECACA;">' +
+                      '<div style="display:flex;align-items:center;gap:6px;">' +
+                        '<span class="material-icons-round" style="font-size:15px;color:#DC2626;">info_outline</span>' +
+                        '<span style="font-size:12px;font-weight:700;color:#DC2626;">Pengiriman ini telah dibatalkan</span>' +
+                      '</div>' +
+                      '<div style="font-size:11px;color:#991B1B;margin-top:4px;">Alasan: ' + cancelReasonSaved + '</div>' +
+                    '</div>'
+                  ) : '') +
+                '</div>' +
+
+                /* Review Section when Delivered */
+                (isDelivered ? '<div id="reviewHost" style="margin-bottom:16px;"></div>' : '') +
+
+                /* Footer */
+                '<div style="text-align:center;font-size:10.5px;color:#94A3B8;padding-bottom:8px;">© 2026 City Courier • Pengiriman Kilat Dalam Kota</div>' +
+              '</div>' +
+            '</section>' +
+          '</div>';
+
+        var mapInst = CCMaps.createMap('trackMap', {
+          center: [-7.324, 112.764],
+          zoom: 13,
+          routeColor: '#1976D2',
+          route: [[-7.3502, 112.7420], [-7.3340, 112.7595], [-7.3210, 112.7660], [-7.2985, 112.7852]],
+          markers: buildMarkersForState(viewState)
+        });
+
+        document.getElementById('btnBack').addEventListener('click', function () { CCNav.back('tracking.html'); });
+        document.getElementById('btnCopyResi').addEventListener('click', function () { CCNav.copyText(resi, 'Nomor resi'); });
+        document.getElementById('btnRecenter').addEventListener('click', function () {
+          if (mapInst && mapInst.recenter) mapInst.recenter();
+          document.getElementById('lblUpdatedTime').textContent = 'Diperbarui: ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+          CCToast.show('Peta dipusatkan ke rute aktif.', 'dark');
+        });
+        document.getElementById('btnZoomIn').addEventListener('click', function () { if (mapInst && mapInst.zoomIn) mapInst.zoomIn(); });
+        document.getElementById('btnZoomOut').addEventListener('click', function () { if (mapInst && mapInst.zoomOut) mapInst.zoomOut(); });
+
+        var waCourier = document.getElementById('btnWaCourier');
+        if (waCourier) waCourier.addEventListener('click', function () { CCNav.openWhatsApp(st.activeOrder.courier_phone, 'Kurir', resi, st.activeOrder.courier_name); });
+        document.getElementById('btnWaSender').addEventListener('click', function () { CCNav.openWhatsApp(st.activeOrder.sender_phone, 'Pengirim', resi, st.activeOrder.sender_name); });
+        document.getElementById('btnWaReceiver').addEventListener('click', function () { CCNav.openWhatsApp(st.activeOrder.recipient_phone, 'Penerima', resi, st.activeOrder.recipient_name); });
+        document.getElementById('btnHelpWa').addEventListener('click', function () { CCNav.openWhatsApp('085234567881', 'Customer Service City Courier', resi, 'Admin City Courier'); });
+        document.getElementById('btnShareResi').addEventListener('click', function () {
+          CCNav.copyText('Lacak kiriman City Courier resi ' + resi + ' — ' + cfg.label, 'Link lacak resi');
+        });
+
+        root.querySelectorAll('[data-proof-open]').forEach(function (card) {
+          card.addEventListener('click', function () {
+            CCDialog.photoLightbox('../../assets/images/Single_Order.png', 'Dokumentasi Bukti Pengiriman');
+          });
+        });
+
+        /* Draggable Sheet Controls */
+        var sheetEl = document.getElementById('tdSheet');
+        var grabEl = document.getElementById('tdGrab');
+        var hintEl = document.getElementById('btnExpandHint');
+        var dragStartY = 0;
+        var dragStartPct = sheetPct;
+        var moved = false;
+
+        grabEl.addEventListener('pointerdown', function (ev) {
+          dragStartY = ev.clientY;
+          dragStartPct = sheetPct;
+          moved = false;
+          sheetEl.classList.add('dragging');
+          grabEl.setPointerCapture(ev.pointerId);
+        });
+        grabEl.addEventListener('pointermove', function (ev) {
+          if (!sheetEl.classList.contains('dragging')) return;
+          var dy = dragStartY - ev.clientY;
+          if (Math.abs(dy) > 4) moved = true;
+          var stageH = sheetEl.parentElement.clientHeight || 788;
+          sheetPct = Math.max(22, Math.min(90, dragStartPct + (dy / stageH) * 100));
+          sheetEl.style.height = sheetPct + '%';
+        });
+        grabEl.addEventListener('pointerup', function () {
+          if (!sheetEl.classList.contains('dragging')) return;
+          sheetEl.classList.remove('dragging');
+          if (!moved) {
+            sheetPct = sheetPct > 65 ? 38 : 88;
+            sheetEl.style.height = sheetPct + '%';
+          }
+        });
+        hintEl.addEventListener('click', function () {
+          sheetPct = sheetPct > 70 ? 38 : 88;
+          sheetEl.style.height = sheetPct + '%';
+        });
+
+        var revHost = document.getElementById('reviewHost');
+        if (revHost) {
+          CCWidgets.renderReviewSection(revHost, { initialRating: 5, courierName: st.activeOrder.courier_name });
+          var hTitle = revHost.querySelector('div[style*="font-size:14.5px"]');
+          if (hTitle) hTitle.textContent = 'Berikan Penilaian untuk Courier';
+        }
+
+        var cbtn = document.getElementById('btnCancelOrder');
+        if (cbtn) cbtn.addEventListener('click', function () { openCancelFlow(canSelfCancelByTime); });
+      }
+
+      render();
+
+      CCShell.init({
+        role: 'Customer',
+        screenName: 'TrackingDetailScreen',
+        currentState: viewState,
+        states: [
+          { id: 'pending', label: 'Pending (Bisa Batal)' },
+          { id: 'assigned', label: 'Assigned (Lock 2 Jam)' },
+          { id: 'delivering', label: 'Dalam Pengiriman' },
+          { id: 'delivered', label: 'Selesai + Ulasan' },
+          { id: 'cancelled', label: 'Dibatalkan' }
+        ],
+        onStateChange: function (next) { viewState = next; render(); },
+        links: [
+          { label: 'Lacak Paket', href: 'tracking.html' },
+          { label: 'Riwayat Pengiriman', href: 'shipping-history.html' }
+        ]
+      });
+    })();
+  </script>
+</body>
+</html>
