@@ -169,6 +169,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         );
       }
     } else {
+      // getProfile() mengembalikan null untuk 401 DAN kegagalan jaringan/5xx.
+      // Jika token masih tersimpan, berarti gagal jaringan: jangan buka kunci biometrik.
+      final stillLoggedIn = (await TokenStore.read()) != null;
+      if (stillLoggedIn) return;
       if (mounted && (_userData != null || _biometricLocked)) {
         setState(() {
           _userData = null;

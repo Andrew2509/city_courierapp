@@ -14,6 +14,21 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+val releaseSigningReady = keystorePropertiesFile.exists() &&
+    listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+        .all { keystoreProperties.getProperty(it) != null }
+
+// Keamanan: build rilis WAJIB memakai release keystore, tidak boleh jatuh ke debug keystore.
+gradle.taskGraph.whenReady {
+    val releaseBuild = allTasks.any {
+        it.name.matches(Regex("(assemble|bundle|package)Release.*"))
+    }
+    if (releaseBuild && !releaseSigningReady) {
+        throw GradleException(
+            "Release signing belum lengkap: pastikan android/key.properties berisi keyAlias, keyPassword, storeFile, storePassword."
+        )
+    }
+}
 
 android {
     namespace = "com.example.city_courier"
@@ -54,11 +69,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

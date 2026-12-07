@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:city_courierapp/services/token_store.dart';
 import 'package:city_courierapp/services/auth_service.dart';
 import 'package:city_courierapp/services/security/biometric_guard_service.dart';
@@ -477,6 +478,10 @@ class ApiService {
     await TokenStore.clear();
     await ActiveOrderService.clearActiveOrder();
     await BiometricGuardService.clearSessionUnlock(clearPreference: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('tracking_history');
+    } catch (_) {}
     try {
       await AuthService.signOut().timeout(
         const Duration(milliseconds: 300),
