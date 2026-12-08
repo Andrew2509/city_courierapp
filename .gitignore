@@ -53,11 +53,11 @@ Mockup/
 scratch_*.py
 stitch_screens/
 ui_prototypes/
-/scripts/
+scripts/
 tools/
 node_modules/
 jsconfig.json
-/documentation/
+documentation/
 simulation_data/
 *.docx
 ~$*
@@ -76,3 +76,8 @@ PPT_SIDANG_CITY_COURIER/
 .city-courier-validation*.json
 STRUKTUR_DIREKTORI.txt
 docs/*.html
+
+# Excluded from GitHub repository per user preference
+city_courier_html/
+test/
+docs/
