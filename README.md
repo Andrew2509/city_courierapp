@@ -10,12 +10,12 @@
 
 <br />
 
-[![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-0095FC?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.10.4%2B-111827?style=for-the-badge&logo=dart&logoColor=white)](https://dart.dev)
-[![Android](https://img.shields.io/badge/Android-API%2024%2B-111827?style=for-the-badge&logo=android&logoColor=3DDC84)](#download)
-[![iOS](https://img.shields.io/badge/iOS-Supported-111827?style=for-the-badge&logo=apple&logoColor=white)](#instalasi)
-[![Web](https://img.shields.io/badge/Web-Supported-111827?style=for-the-badge&logo=googlechrome&logoColor=white)](#instalasi)
-[![API Status](https://img.shields.io/badge/API-HTTPS%20Only-FF5A00?style=for-the-badge&logo=letsencrypt&logoColor=white)](#keamanan)
+[![Flutter](.github/badges/flutter.svg)](https://flutter.dev)
+[![Dart](.github/badges/dart.svg)](https://dart.dev)
+[![Android](.github/badges/android.svg)](#download)
+[![iOS](.github/badges/ios.svg)](#instalasi)
+[![Web](.github/badges/web.svg)](#instalasi)
+[![API Status](.github/badges/api-status.svg)](#keamanan)
 
 <br />
 
@@ -72,7 +72,7 @@ Rilis APK Android (`v1.0.0-r2`) dapat diunduh langsung dengan memindai QR Code d
 
 | Scan QR Code | Detail Rilis Android |
 | :---: | :--- |
-| <img src=".github/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0-r2` (`CityCourier-Android-v1.0.0-r2.apk`)<br>**Ukuran APK:** `137,8 MB` (`144.445.850 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `9825C652F72A110DEE7EA057303D8D5B0A2A0AD74D8167C3F4B008B4F895A39B`<br><br>[![Download APK](https://img.shields.io/badge/Download_APK-Google_Drive-FF5A00?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/file/d/1BbP4lW9q95-rGOlxNsolutv8SorLhu5E/view?usp=drivesdk) &nbsp; [![Folder Distribusi](https://img.shields.io/badge/Folder_Drive-Panduan_%26_Checksum-111827?style=for-the-badge&logo=google&logoColor=white)](https://drive.google.com/drive/folders/1Rx7vJPOAKkoNKq3Bt1ctLCFeNWVDXXGd) |
+| <img src=".github/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0-r2` (`CityCourier-Android-v1.0.0-r2.apk`)<br>**Ukuran APK:** `137,8 MB` (`144.445.850 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `9825C652F72A110DEE7EA057303D8D5B0A2A0AD74D8167C3F4B008B4F895A39B`<br><br><a href="https://drive.google.com/file/d/1BbP4lW9q95-rGOlxNsolutv8SorLhu5E/view?usp=drivesdk"><img src=".github/badges/download-apk.svg" alt="Download APK - Google Drive" /></a> &nbsp; <a href="https://drive.google.com/drive/folders/1Rx7vJPOAKkoNKq3Bt1ctLCFeNWVDXXGd"><img src=".github/badges/folder-drive.svg" alt="Folder Drive - Panduan & Checksum" /></a> |
 
 </div>
 
