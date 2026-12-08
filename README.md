@@ -66,19 +66,19 @@
 
 ## Download Aplikasi
 
-Rilis APK Android (`v1.0.0`) dapat diunduh langsung dengan memindai QR Code distribusi (Google Drive) menggunakan kamera Android atau melalui halaman **GitHub Releases**:
+Rilis APK Android (`v1.0.0-r2`) dapat diunduh langsung dengan memindai QR Code distribusi (Google Drive) menggunakan kamera Android atau melalui tautan **Google Drive** di bawah:
 
 <div align="center">
 
 | Scan QR Code | Detail Rilis Android |
 | :---: | :--- |
-| <img src="docs/assets/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0` (`CityCourier-Android-v1.0.0.apk`)<br>**Ukuran APK:** `137,46 MB` (`144.134.610 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `9BC603A0B1AA1EA6F6D9BD4D2DE59F1B021A789C159B80B6894C9611A5862A1E`<br><br>[![Download APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-FF5A00?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Andrew2509/city_courierapp/releases/latest) |
+| <img src="docs/assets/citycourier-download-qr.png" alt="QR Code Download APK City Courier" width="180" height="180" /> | **Release Terbaru:** `v1.0.0-r2` (`CityCourier-Android-v1.0.0-r2.apk`)<br>**Ukuran APK:** `137,8 MB` (`144.445.850 bytes`)<br>**Minimum Android:** Android 7.0 Nougat (`API 24`)<br>**Target SDK:** Android 16 (`API 36`)<br>**Format:** Universal Release APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`)<br>**SHA-256:** `9825C652F72A110DEE7EA057303D8D5B0A2A0AD74D8167C3F4B008B4F895A39B`<br><br>[![Download APK](https://img.shields.io/badge/Download_APK-Google_Drive-FF5A00?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/file/d/1BbP4lW9q95-rGOlxNsolutv8SorLhu5E/view?usp=drivesdk) &nbsp; [![Folder Distribusi](https://img.shields.io/badge/Folder_Drive-Panduan_%26_Checksum-111827?style=for-the-badge&logo=google&logoColor=white)](https://drive.google.com/drive/folders/1Rx7vJPOAKkoNKq3Bt1ctLCFeNWVDXXGd) |
 
 </div>
 
 **Petunjuk Instalasi Singkat:**
 
-1. Pindai QR Code di atas (tautan unduhan Google Drive) atau buka halaman [GitHub Releases terbaru](https://github.com/Andrew2509/city_courierapp/releases/latest), lalu unduh file `CityCourier-Android-v1.0.0.apk`.
+1. Pindai QR Code di atas atau buka tautan [Google Drive APK (`CityCourier-Android-v1.0.0-r2.apk`)](https://drive.google.com/file/d/1BbP4lW9q95-rGOlxNsolutv8SorLhu5E/view?usp=drivesdk), lalu ketuk **Download / Tetap download** *(arsip folder panduan & checksum tersedia di [Folder Distribusi Drive](https://drive.google.com/drive/folders/1Rx7vJPOAKkoNKq3Bt1ctLCFeNWVDXXGd))*.
 2. Buka file APK dari notifikasi unduhan atau folder **Download** pada perangkat Android.
 3. Jika Android meminta izin pemasangan dari browser/aplikasi pengunduh, aktifkan **Izinkan dari sumber ini** (*Allow from this source*).
 4. Ketuk **Instal**, lalu buka aplikasi **City Courier** dan berikan izin lokasi serta kamera saat diminta.
@@ -260,7 +260,8 @@ flutter test
 ## Security & Privacy
 
 - **Komunikasi HTTPS Wajib** — Seluruh koneksi API produksi (`https://www.neonflux.my.id/api`) menggunakan HTTPS dengan `android:usesCleartextTraffic="false"` pada `AndroidManifest.xml`.
-- **Proteksi Backup Lokal** — `android:allowBackup="false"` diaktifkan untuk mencegah ekstraksi data lokal aplikasi melalui ADB backup, sementara token sesi disimpan menggunakan `flutter_secure_storage`.
+- **Proteksi Backup Lokal & Kunci Biometrik** — `android:allowBackup="false"` diaktifkan untuk mencegah ekstraksi data melalui ADB backup, token sesi disimpan menggunakan `flutter_secure_storage`, kunci biometrik bertahan *fail-closed* saat offline, dan riwayat tracking lokal dibersihkan saat logout.
+- **Keamanan Log & Build Release** — Pemanggilan `print()`/`debugPrint()` dibungkam pada mode release (`kReleaseMode`), serta build release Gradle mewajibkan keystore release resmi (`android/key.properties`) tanpa fallback ke debug key.
 - **Pengelolaan API Key di Backend** — Kunci API sensitif pihak ketiga (seperti TomTom Traffic/Routing dan gerbang pembayaran) dikelola melalui proxy backend Laravel, bukan ditanam pada kode klien Flutter.
 - **Perlindungan File Rahasia** — Keystore (`*.jks`, `*.keystore`), `android/key.properties`, `android/local.properties`, dan folder artefak distribusi dikecualikan melalui `.gitignore`.
 - **Praktik Keamanan Distribusi APK** — Build distribusi menggunakan mode release yang ditandatangani dengan release keystore khusus (APK Signature Scheme v2) dan hanya meminta izin Android yang benar-benar diperlukan (tanpa `ACCESS_BACKGROUND_LOCATION`).
